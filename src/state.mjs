@@ -7,7 +7,8 @@
 //   cmd      for a shell command, its kind: test, build, install, git or look
 //   waiting  null, or { kind: 'permission' | 'question' | 'plan', tool, label, since }
 // A session also has a `phase`: 'working' during a turn, 'idle' between turns,
-// `title` (the name Claude Code gave the conversation, read from its log by
+// `turnTools` (tool calls this turn, by tool), `waits` (how often and how long
+// it has waited on you), `title` (the name Claude Code gave the conversation, read from its log by
 // the server), `tracked` (its process is being watched; see adopt), `plan`
 // and `steps` (its to-do list, and each step's status for the whiteboard), `task` (the to-do step in progress, when the session uses the
 // task tools) and `lastTurnMs` (how long the turn that just ended took).
@@ -44,6 +45,8 @@ function ensureSession(state, ev, ts) {
       steps: [],
       turnStart: null,
       lastTurnMs: null,
+      turnTools: {},
+      waits: { count: 0, ms: 0 },
       ...worker(),
       subagents: {},
     };
@@ -126,6 +129,23 @@ function trackTask(s, ev) {
   s.steps = s.plan ? s.plan.map((p) => p.s) : Object.values(s.taskStates);
 }
 
+const MAX_TOOL_KINDS = 40;
+
+/** Count a tool call in this turn (shell commands by kind: "Bash:test"). */
+function countTool(s, ev) {
+  if (!ev.tool) return;
+  const key = ev.tool === 'Bash' && ev.cmd ? `Bash:${ev.cmd}` : ev.tool;
+  if (key in s.turnTools || Object.keys(s.turnTools).length < MAX_TOOL_KINDS) s.turnTools[key] = (s.turnTools[key] ?? 0) + 1;
+}
+
+/** A wait is over (answered or abandoned): add it to the session's tally. */
+function endWait(s, w, ts) {
+  if (!w.waiting) return;
+  s.waits.count++;
+  s.waits.ms += Math.max(0, ts - w.waiting.since);
+  w.waiting = null;
+}
+
 function wait(w, kind, ev, ts) {
   if (!w.waiting) w.waiting = { kind, tool: ev.tool ?? w.tool, label: ev.label ?? w.label, since: ts };
 }
@@ -148,7 +168,8 @@ export function apply(state, ev, ts) {
     case 'UserPromptSubmit':
       s.phase = 'working';
       s.turnStart = ts;
-      s.waiting = null;
+      endWait(s, s, ts);
+      s.turnTools = {};
       // A finished list comes off the whiteboard when the next request starts.
       if (s.steps.length && s.steps.every((x) => x === 'completed')) {
         s.plan = null;
@@ -159,7 +180,8 @@ export function apply(state, ev, ts) {
 
     case 'PreToolUse': {
       const w = target(s, ev, ts);
-      w.waiting = null; // moving on means whatever it waited for was answered
+      endWait(s, w, ts); // moving on means whatever it waited for was answered
+      countTool(s, ev);
       w.tool = ev.tool ?? null;
       w.label = ev.label ?? null;
       w.cmd = ev.cmd ?? null; // the kind of shell command (test, git, …)
@@ -182,7 +204,7 @@ export function apply(state, ev, ts) {
     case 'PostToolUse':
     case 'PostToolUseFailure': {
       const w = target(s, ev, ts);
-      w.waiting = null;
+      endWait(s, w, ts);
       w.tool = null;
       w.cmd = null;
       break;
@@ -201,7 +223,7 @@ export function apply(state, ev, ts) {
       s.turnStart = null;
       s.phase = 'idle';
       s.tool = null;
-      s.waiting = null;
+      endWait(s, s, ts);
       break;
 
     default:

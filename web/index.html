@@ -59,6 +59,28 @@
   /* Small windows (?mini, the pop-out, a narrow main window): no text labels
      over heads, so you can see what everyone is doing. */
   body.compact .tag { display: none !important; }
+  /* The card for a coworker you clicked. */
+  #card { position: absolute; top: 112px; right: 26px; width: 300px; max-height: calc(100% - 280px); overflow: auto;
+    padding: 14px 16px 12px; z-index: 20; pointer-events: auto; font-size: 12.5px; }
+  #card .head { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; }
+  #card .head .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  #card .head .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #card .head .proj { font-weight: 400; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  #card .x { margin-left: auto; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 2px; }
+  #card .now { margin-top: 8px; color: #4a4560; }
+  #card .now.waiting { color: var(--amber); font-weight: 600; }
+  #card .task { margin-top: 3px; color: #7a6aa8; font-size: 12px; }
+  #card .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 11px; }
+  #card .k { display: block; font-size: 10.5px; color: var(--muted); }
+  #card .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  #card .steps { height: 4px; border-radius: 3px; background: #eee7f6; margin-top: 4px; overflow: hidden; }
+  #card .steps i { display: block; height: 100%; border-radius: 3px; }
+  #card .tools-title { margin-top: 12px; }
+  #card .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  #card .chip { padding: 2px 8px; border-radius: 999px; background: rgba(143, 134, 184, 0.13); font-size: 11.5px; white-space: nowrap; }
+  #card .chip b { font-weight: 600; color: var(--muted); margin-left: 3px; }
+  #card .none { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+  body.compact #card { top: 8px; right: 8px; left: 8px; width: auto; max-height: calc(100% - 16px); padding: 10px 12px; font-size: 11.5px; }
   #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
   #title .badge {
     display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
@@ -208,6 +230,10 @@ const STRINGS = {
       stop: '🛑 停掉任务', watch: '👀 盯着输出', shot: '📸 截图', browse: '🌐 操作网页', repo: '🌿 处理 PR/Issue', db: '🗄 查数据库',
       term: '🖥 终端', docs: '🌐 查资料', files: '📂 翻文件', session: '🧑‍🤝‍🧑 安排会话', bugs: '🐞 查线上报错', design: '🎨 看设计稿', other: '🔌 用工具' },
     turnFor: (d) => `这一轮已经干了 ${d}`,
+    card: { turn: '这一轮', lastTurn: '上一轮用时', steps: '待办进度', waited: '等过你', onDuty: '在岗', tools: '这一轮用过的工具',
+      noTools: '这一轮还没用过工具', times: (n, d) => `${n} 次 · 共 ${d}`, never: '还没等过', none: '—', close: '关闭（Esc）',
+      waitingNow: (what, d) => `⏳ ${what} · 已等 ${d}` },
+    hours: (h, m) => `${h}小时${m ? m + '分' : ''}`,
     writingPlan: '📝 在白板上写计划', boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
@@ -246,6 +272,10 @@ const STRINGS = {
       repo: '🌿 PRs & issues', db: '🗄 Querying a database', term: '🖥 Terminal', docs: '🌐 Reading docs', files: '📂 Going through files',
       session: '🧑‍🤝‍🧑 Organising sessions', bugs: '🐞 Checking error reports', design: '🎨 Reading a design', other: '🔌 Using a tool' },
     turnFor: (d) => `Working on this for ${d}`,
+    card: { turn: 'This turn', lastTurn: 'Last turn took', steps: 'To-do progress', waited: 'Waited on you', onDuty: 'On duty', tools: 'Tools used this turn',
+      noTools: 'No tools yet this turn', times: (n, d) => `${n}× · ${d} in all`, never: 'Never yet', none: '—', close: 'Close (Esc)',
+      waitingNow: (what, d) => `⏳ ${what} · waiting ${d}` },
+    hours: (h, m) => `${h}h${m ? ' ' + m + 'm' : ''}`,
     writingPlan: '📝 Writing the plan on the board', boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
@@ -1245,6 +1275,10 @@ class Agent {
     if (this.wait) return;
     const key = spotFor(tool, cmd);
     this.status = `${toolName(tool, cmd)} ${detail}`;
+    if (this.info) {
+      const k = tool === 'Bash' && cmd ? `Bash:${cmd}` : tool;
+      this.info.turnTools[k] = (this.info.turnTools[k] ?? 0) + 1;
+    }
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${this.status}`);
     this.activity = null;
     if (key) await this.goTo(SPOTS[key].pos, SPOTS[key].face);
@@ -1271,6 +1305,10 @@ class Agent {
     if (!this.wait) return;
     const { sec, kind } = this.wait;
     totalWaitSec += sec;
+    if (this.demo && this.info) {
+      this.info.waits.count++;
+      this.info.waits.ms += sec * 1000;
+    }
     this.wait = null;
     this.activity = null;
     this.tag.position.y = this.baseTagY;
@@ -1784,6 +1822,7 @@ async function popOut() {
   win.document.body.append(app, pipChip);
   fitTo(win.innerWidth, win.innerHeight);
   win.addEventListener('resize', () => fitTo(win.innerWidth, win.innerHeight));
+  win.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
   win.addEventListener('pagehide', () => {
     document.body.prepend(app);
     pipChip.remove();
@@ -1840,6 +1879,120 @@ function targetFps(now) {
 }
 const fpsMeter = { frames: 0, since: performance.now(), fps: 0 }; // for checking in the console
 
+// ── Click a coworker: a card with what it's doing and how its turn is going ──
+const card = document.createElement('div');
+card.id = 'card';
+card.className = 'panel';
+card.hidden = true;
+app.append(card);
+let cardAgent = null, cardDrawnAt = 0;
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+ring.rotation.x = -Math.PI / 2;
+ring.visible = false;
+scene.add(ring);
+
+const span = (sec) => (sec >= 3600 ? T.hours(Math.floor(sec / 3600), Math.floor((sec % 3600) / 60)) : fmt(sec));
+
+/** Tool calls this turn, by what they were ("🌐 Using a web page" ×12), most first. */
+function toolChips(turnTools = {}) {
+  const by = new Map();
+  for (const [key, n] of Object.entries(turnTools)) {
+    const [tool, cmd] = key.split(':');
+    const name = toolInfo(tool, cmd).name.split(' · ')[0];
+    by.set(name, (by.get(name) ?? 0) + n);
+  }
+  return [...by].sort((x, y) => y[1] - x[1]).slice(0, 8);
+}
+
+function renderCard() {
+  const a = cardAgent;
+  const info = a.info ?? {};
+  const now = a.wait
+    ? `<div class="now waiting">${esc(T.card.waitingNow(T.ask[a.wait.kind] ?? T.ask.permission, fmt(a.wait.sec)))}</div>`
+    : `<div class="now">${esc(a.status)}</div>`;
+  const turn = a.turnStartedAt
+    ? [T.card.turn, span((Date.now() - a.turnStartedAt) / 1000)]
+    : [T.card.lastTurn, info.lastTurnMs != null ? span(info.lastTurnMs / 1000) : T.card.none];
+  const steps = a.steps ?? [];
+  const done = steps.filter((x) => x === 'completed').length;
+  const waits = info.waits ?? { count: 0, ms: 0 };
+  const chips = toolChips(info.turnTools);
+  card.innerHTML =
+    `<div class="head"><span class="dot" style="background:${css(a.shirt)}"></span><span class="nm">${esc(a.name)}</span>` +
+    `<span class="proj">${esc(a.project ?? '')}</span><button class="x" title="${esc(T.card.close)}">×</button></div>` +
+    now +
+    (a.task ? `<div class="task">📋 ${esc(a.task)}</div>` : '') +
+    `<div class="grid">` +
+    `<div><span class="k">${turn[0]}</span><span class="v">${esc(turn[1])}</span></div>` +
+    `<div><span class="k">${T.card.steps}</span><span class="v">${steps.length ? `${done} / ${steps.length}` : T.card.none}</span>` +
+    (steps.length ? `<div class="steps"><i style="width:${((done / steps.length) * 100).toFixed(0)}%;background:${css(a.shirt)}"></i></div>` : '') + `</div>` +
+    `<div><span class="k">${T.card.waited}</span><span class="v">${waits.count ? esc(T.card.times(waits.count, span(waits.ms / 1000))) : T.card.never}</span></div>` +
+    `<div><span class="k">${T.card.onDuty}</span><span class="v">${a.firstSeenAt ? esc(span((Date.now() - a.firstSeenAt) / 1000)) : T.card.none}</span></div>` +
+    `</div>` +
+    `<div class="k tools-title">${T.card.tools}</div>` +
+    (chips.length
+      ? `<div class="chips">${chips.map(([name, n]) => `<span class="chip">${esc(name)}<b>×${n}</b></span>`).join('')}</div>`
+      : `<div class="none">${T.card.noTools}</div>`);
+}
+
+function openCard(a) {
+  cardAgent = a;
+  card.hidden = false;
+  ring.material.color.set(a.shirt);
+  renderCard();
+}
+function closeCard() {
+  cardAgent = null;
+  card.hidden = true;
+  ring.visible = false;
+}
+card.addEventListener('click', (e) => { if (e.target.closest('.x')) closeCard(); });
+const onEsc = (e) => { if (e.key === 'Escape') closeCard(); };
+addEventListener('keydown', onEsc);
+
+/** The coworker under the pointer: the nearest body or head within reach on screen. */
+const pickV = new THREE.Vector3();
+function agentAt(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const pxPerUnit = (rect.height * camera.zoom) / view();
+  let best = null, bestD = 0.55 * pxPerUnit;
+  for (const a of agents) {
+    for (const y of [0.6, 1.2]) {
+      pickV.set(a.pos.x, y, a.pos.z).project(camera);
+      const d = Math.hypot(rect.left + ((pickV.x + 1) / 2) * rect.width - clientX, rect.top + ((1 - pickV.y) / 2) * rect.height - clientY);
+      if (d < bestD) { bestD = d; best = a; }
+    }
+  }
+  return best;
+}
+// A click (not a drag to turn the camera) picks a coworker, or closes the card.
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX, e.clientY]));
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  downAt = null;
+  const a = agentAt(e.clientX, e.clientY);
+  if (a) openCard(a);
+  else closeCard();
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.buttons) return;
+  renderer.domElement.style.cursor = agentAt(e.clientX, e.clientY) ? 'pointer' : '';
+});
+
+/** Each frame: keep the card fresh (twice a second) and the ring under its coworker. */
+function updateCard(now, t) {
+  if (!cardAgent) return;
+  if (!agents.includes(cardAgent)) return closeCard();
+  ring.visible = true;
+  ring.position.set(cardAgent.pos.x, 0.07, cardAgent.pos.z);
+  ring.scale.setScalar(1 + 0.06 * Math.sin(t * 4));
+  if (now - cardDrawnAt > 500) {
+    cardDrawnAt = now;
+    renderCard();
+  }
+}
+
 // ── Shared ──────────────────────────────────────────────────────
 const deskOf = new Map();
 const OVERFLOW = { n: 0 };   // live sessions waiting for a free desk
@@ -1858,6 +2011,11 @@ function runDemo() {
   const nova = new Agent({ name: 'Nova', color: 0xff8fc8, look: { hairColor: 0xf3c56b }, home: DESKS[1].spot, project: 'api-server' });
   const echo = new Agent({ name: 'Echo', color: 0x9be38a, look: { hairColor: 0x6b4430 }, home: DESKS[2].spot, project: 'blog' });
   deskOf.set(atlas, DESKS[0]).set(nova, DESKS[1]).set(echo, DESKS[2]);
+  for (const a of [atlas, nova, echo]) {
+    a.demo = true;
+    a.firstSeenAt = Date.now() - (20 + Math.random() * 90) * 60_000;
+    a.info = { turnTools: { Read: 4, Edit: 6, 'Bash:test': 2, Grep: 3 }, waits: { count: 1, ms: 42_000 }, lastTurnMs: null };
+  }
   atlas.turnStartedAt = Date.now() - 754_000; // a long one
   nova.turnStartedAt = Date.now() - 95_000;
   echo.turnStartedAt = Date.now() - 12_000;
@@ -2064,7 +2222,11 @@ function runLive() {
 
   /** Bring a coworker in line with the server's view of its session. */
   /** When the current turn started (client clock), while the session is working. */
-  const applyTurn = (a, sess) => (a.turnStartedAt = sess.phase === 'working' && sess.turnStart != null ? toClient(sess.turnStart) : null);
+  const applyTurn = (a, sess) => {
+    a.turnStartedAt = sess.phase === 'working' && sess.turnStart != null ? toClient(sess.turnStart) : null;
+    a.firstSeenAt = toClient(sess.firstSeen);
+    a.info = { turnTools: sess.turnTools ?? {}, waits: sess.waits ?? { count: 0, ms: 0 }, lastTurnMs: sess.lastTurnMs };
+  };
 
   function sync(a, sess) {
     a.applySession(sess, false); // a snapshot: lists already up don't need writing
@@ -2262,6 +2424,7 @@ function frame(now = performance.now()) {
 
   for (const a of agents) a.update(dt);
   updateBoard(dt);
+  updateCard(now, t);
   for (const s of subs) s.update(dt);
   updateParticles(dt);
   renderApprovals(false);
