@@ -952,8 +952,8 @@ const SPARE_SEATS = [
 const SPOTS = {
   plan: { pos: new THREE.Vector3(-6.45, 0, -2.2), face: -Math.PI / 2, act: 'write' },
   test: { pos: new THREE.Vector3(3.5, 0, -3.95), face: Math.PI, act: 'type' },
-  mail: { pos: new THREE.Vector3(6.2, 0, 3.3), face: Math.PI / 2, act: 'post', subOff: new THREE.Vector3(0, 0, -0.8) },
-  boxes: { pos: new THREE.Vector3(-1.7, 0, 4.0), face: 0, act: 'carry', subOff: new THREE.Vector3(0.8, 0, 0) },
+  mail: { pos: new THREE.Vector3(6.2, 0, 3.3), face: Math.PI / 2, act: 'post' },
+  boxes: { pos: new THREE.Vector3(-1.7, 0, 4.0), face: 0, act: 'carry' },
   files: { pos: new THREE.Vector3(-4.4, 0, -3.65), face: Math.PI, act: 'read' },
   terminal: { pos: new THREE.Vector3(5.5, 0, -3.55), face: Math.PI, act: 'type' },
   web: { pos: new THREE.Vector3(-5.25, 0, 1.4), face: -Math.PI / 2, act: 'point' },
@@ -977,9 +977,34 @@ const IDLE_SPOTS = [
   { pos: new THREE.Vector3(-4.9, 0, 3.3), face: -Math.PI / 2 },
   { pos: new THREE.Vector3(-4.2, 0, 4.3), face: -Math.PI / 2 },
   { pos: new THREE.Vector3(-3.6, 0, 3.2), face: -Math.PI * 0.6 },
+  { pos: new THREE.Vector3(-5.5, 0, 3.0), face: -Math.PI * 0.85 },
+  { pos: new THREE.Vector3(-3.0, 0, 4.35), face: -Math.PI * 0.55 },
 ];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const YOU_SLOTS = [[1.75, 3.0], [1.75, 4.25], [0.6, 3.6]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const YOU_SLOTS = [[1.75, 3.0], [1.75, 4.25], [0.6, 3.6], [0.6, 2.75], [0.6, 4.5]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+
+// Each station has a few places to stand: in front, either side, then a row
+// behind ([sideways, back], metres). Whoever comes first takes the front.
+const SLOT_OFFSETS = [[0, 0], [0.85, 0], [-0.85, 0], [1.3, 0.65], [-1.3, 0.65]]; // heads are wide: keep clear
+const slotCache = {};
+function stationSlots(key) {
+  if (slotCache[key]) return slotCache[key];
+  const { pos, face } = SPOTS[key];
+  const fwd = new THREE.Vector3(Math.sin(face), 0, Math.cos(face));
+  const side = new THREE.Vector3(Math.cos(face), 0, -Math.sin(face));
+  return (slotCache[key] = SLOT_OFFSETS.map(([l, b]) => pos.clone().addScaledVector(side, l).addScaledVector(fwd, -b)));
+}
+/** A free place at a station for `me` (helpers leave the front to the agents). */
+function freeSlot(key, me) {
+  const slots = stationSlots(key);
+  if (me.claim && slots.some((s) => s.distanceTo(me.claim) < 0.05)) return me.claim; // staying put
+  const others = agents.concat(subs).filter((a) => a !== me && a.claim);
+  const order = me.sub ? [1, 2, 3, 4, 0] : [0, 1, 2, 3, 4];
+  const i = order.find((k) => !others.some((a) => a.claim.distanceTo(slots[k]) < 0.2));
+  return slots[i ?? order[0]];
+}
+// Walking past someone: step aside a little instead of walking through them.
+const AVOID_R = 0.6, AVOID_PUSH = 0.35;
 
 // ── Characters (the original chibi figures) ─────────────────────
 const SKIN = 0xffdcc4;
@@ -1125,7 +1150,6 @@ function toolInfo(tool, cmd) {
 }
 const spotFor = (tool, cmd) => toolInfo(tool, cmd).spot;
 const toolName = (tool, cmd) => toolInfo(tool, cmd).name;
-const SUB_OFF = new THREE.Vector3(0.8, 0, 0.2);
 
 // The test bench's signal tower: yellow blinking while tests run, then green
 // or red for a while. The mailbox flag goes up while someone uses git.
@@ -1290,6 +1314,7 @@ class Agent {
   }
 
   async goTo(spot, face) {
+    this.claim = spot;
     const cheering = this.cheerUntil - this.t;
     if (cheering > 0) await sleep(cheering * 1000);
     if (this.pos.distanceTo(spot) < 0.05) {
@@ -1311,7 +1336,7 @@ class Agent {
     }
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${this.status}`);
     this.activity = null;
-    if (key) await this.goTo(SPOTS[key].pos, SPOTS[key].face);
+    if (key) await this.goTo(freeSlot(key, this), SPOTS[key].face);
     else await this.goTo(this.home, this.homeFace);
     this.activity = key ? SPOTS[key].act : 'type';
     if (cmd === 'test') {
@@ -1355,6 +1380,7 @@ class Agent {
 
   // ── Live mode: react to events without awaiting the walk ──
   walkTo(spot, face, activity) {
+    this.claim = spot;
     clearTimeout(this.walkTimer);
     const go = () => {
       this.arriveActivity = activity;
@@ -1396,7 +1422,7 @@ class Agent {
       return;
     }
     if (key === null) return; // just the label changes
-    if (key) this.intend(SPOTS[key].pos.clone().add(this.sub ? SPOTS[key].subOff ?? SUB_OFF : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
+    if (key) this.intend(freeSlot(key, this), SPOTS[key].face, SPOTS[key].act);
     else if (this.sub) this.activity = 'type';
     else this.intend(this.home, this.homeFace, 'type');
   }
@@ -1434,7 +1460,8 @@ class Agent {
     this.status = T.writingPlan;
     this.thinkAt = null;
     log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> ${esc(this.status)}`);
-    this.intend(SPOTS.plan.pos, SPOTS.plan.face, 'write');
+    this.planning.spot = freeSlot('plan', this);
+    this.intend(this.planning.spot, SPOTS.plan.face, 'write');
   }
 
   finishPlanning() {
@@ -1442,7 +1469,7 @@ class Agent {
     this.planning = null;
     if (this.wait) return;
     if (nextStatus) this.status = nextStatus;
-    if (next?.key) this.intend(SPOTS[next.key].pos, SPOTS[next.key].face, SPOTS[next.key].act);
+    if (next?.key) this.intend(freeSlot(next.key, this), SPOTS[next.key].face, SPOTS[next.key].act);
     else if (next) this.intend(this.home, this.homeFace, 'type');
     else this.think();
   }
@@ -1450,6 +1477,7 @@ class Agent {
   /** Vanish in a burst of sparkles and pop up at `spot` — no walking.
    *  Used when an agent needs you: it shouldn't keep you waiting to arrive. */
   teleportTo(spot, face, activity) {
+    this.claim = spot;
     clearTimeout(this.walkTimer);
     this.intent = null;
     sparkle(this.pos, this.shirt);
@@ -1467,6 +1495,7 @@ class Agent {
    *  the walk waits until the agent has stayed MIN_DWELL_SEC where it is, and
    *  only the latest intention counts. Waiting on you skips this (walkTo). */
   intend(spot, face, activity) {
+    this.claim = spot;
     if (this.path.length === 0 && this.pos.distanceTo(spot) < 0.05) {
       this.intent = null;
       this.activity = activity;
@@ -1553,7 +1582,7 @@ class Agent {
     const walking = this.path.length > 0 && mood !== 'strike';
     if (this.planning) {
       const p = this.planning;
-      if (!walking && !this.intent && this.pos.distanceTo(SPOTS.plan.pos) < 0.1) p.wroteAt ??= this.t;
+      if (!walking && !this.intent && this.pos.distanceTo(p.spot) < 0.1) p.wroteAt ??= this.t;
       if (this.wait || (p.wroteAt !== null && this.t - p.wroteAt >= PLAN_WRITE_SEC) || this.t - p.since > PLAN_GIVE_UP_SEC) this.finishPlanning();
     }
 
@@ -1606,7 +1635,26 @@ class Agent {
     const seated = !this.sub && !walking && this.pos.distanceTo(this.home) < 0.05 && SIT_ANIMS.has(anim) && seatAt(this.home);
     this.sitK = (this.sitK ?? 0) + ((seated ? 1 : 0) - (this.sitK ?? 0)) * (1 - Math.exp(-dt * 10));
     this.pose(anim, dt);
-    root.position.set(this.pos.x, 0, this.pos.z);
+    // Step aside for anyone close by while walking (seated agents stay put).
+    this.avoid ??= new THREE.Vector3();
+    let pushX = 0, pushZ = 0;
+    const weight = walking ? 1 : (this.sitK ?? 0) > 0.5 ? 0 : 0.6;
+    if (weight) {
+      for (const o of agents.concat(subs)) {
+        if (o === this) continue;
+        let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
+        let d = Math.hypot(dx, dz);
+        if (d >= AVOID_R) continue;
+        if (d < 1e-3) { dx = agents.indexOf(this) < agents.indexOf(o) ? 1 : -1; dz = 0; d = 1; } // exactly on top: split
+        const k = (AVOID_R - Math.min(d, AVOID_R)) / AVOID_R;
+        pushX += (dx / d) * k;
+        pushZ += (dz / d) * k;
+      }
+    }
+    const ka = 1 - Math.exp(-dt * 6);
+    this.avoid.x += (Math.max(-1, Math.min(1, pushX)) * AVOID_PUSH * weight - this.avoid.x) * ka;
+    this.avoid.z += (Math.max(-1, Math.min(1, pushZ)) * AVOID_PUSH * weight - this.avoid.z) * ka;
+    root.position.set(this.pos.x + this.avoid.x, 0, this.pos.z + this.avoid.z);
     // Popping in after a teleport.
     this.baseScale ??= root.scale.x;
     const pop = this.appearAt === undefined ? 1 : Math.min(1, (this.t - this.appearAt) / TELEPORT_POP_SEC);
@@ -2090,7 +2138,7 @@ function runDemo() {
     a.planGen = (a.planGen ?? 0) + 1;
     a.status = T.writingPlan;
     log(`<b style="color:${css(a.shirt)}">${a.name}</b> ${a.status}`);
-    await a.goTo(SPOTS.plan.pos, SPOTS.plan.face);
+    await a.goTo(freeSlot('plan', a), SPOTS.plan.face);
     a.activity = 'write';
     await sleep(PLAN_WRITE_SEC * 1000);
     a.activity = null;
@@ -2110,7 +2158,7 @@ function runDemo() {
     log(`<b style="color:${css(parent.shirt)}">${parent.name}</b> ${esc(T.spawned(name.replace(T.helper, '').trim()))}`);
     for (let i = 0; i < 2; i++) {
       const key = pick(['files', 'web']);
-      const spot = SPOTS[key].pos.clone().add(new THREE.Vector3(0.7 + Math.random() * 0.4, 0, 0.3 * i));
+      const spot = freeSlot(key, s);
       await s.goTo(spot, SPOTS[key].face);
       s.activity = SPOTS[key].act;
       await sleep(2200);
