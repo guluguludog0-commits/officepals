@@ -26,6 +26,15 @@
       radial-gradient(ellipse at 85% 90%, #d9ecff 0%, transparent 55%),
       linear-gradient(160deg, #ffe7d4 0%, #f3dcff 48%, #d3e8ff 100%);
   }
+  /* Evening and night: a dusky layer over the page background (--night, 0–1). */
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none;
+    background: linear-gradient(160deg, #3d3b6e 0%, #4b3f74 48%, #2f4a70 100%);
+    opacity: calc(var(--night, 0) * 0.62);
+  }
+  /* Text straight on the page background turns light when it's dark out. */
+  body.night #title h1 { color: #f5f2ff; }
+  body.night #title p { color: #d9d3f2; }
   #app { position: fixed; inset: 0; }
   .hud { position: fixed; z-index: 10; pointer-events: none; }
   .panel {
@@ -407,7 +416,8 @@ addEventListener('resize', () => {
   if (!pipWindow) fitTo(innerWidth, innerHeight);
 });
 
-scene.add(new THREE.HemisphereLight(0xfff3e6, 0xc8b6ff, 1.25));
+const hemi = new THREE.HemisphereLight(0xfff3e6, 0xc8b6ff, 1.25);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
 sun.position.set(9, 16, 7);
 sun.castShadow = true;
@@ -489,28 +499,77 @@ at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.04, 3.4);            // rug unde
 
 // Window: the view outside is painted on the glass (sky with drifting clouds,
 // and the city across the street), so it stays outside, inside the frame.
-let skyTex;
+let skyTex, drawSky, drawCity;
+
+// ── Day and night, by the local clock (or ?time=21 to preview an hour) ──
+// Keyframes through the day; everything in between is blended.
+const DAY_KEYS = [
+  [0, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
+  [5, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
+  [6.5, { top: '#9fb3e8', bottom: '#ffcfa6', cloud: 'rgba(255,233,220,0.9)', dark: 0.35 }],
+  [8, { top: '#8ec9ff', bottom: '#dcefff', cloud: 'rgba(255,255,255,0.95)', dark: 0 }],
+  [16.5, { top: '#8ec9ff', bottom: '#dcefff', cloud: 'rgba(255,255,255,0.95)', dark: 0 }],
+  [18.2, { top: '#8fa6e6', bottom: '#ffb889', cloud: 'rgba(255,227,210,0.9)', dark: 0.25 }],
+  [19.5, { top: '#4b4f8f', bottom: '#f29a83', cloud: 'rgba(201,179,201,0.75)', dark: 0.7 }],
+  [21, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
+  [24, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
+];
+const TIME_PARAM = new URLSearchParams(location.search).get('time');
+/** Hours since midnight, local (fractional). */
+function localHour() {
+  if (TIME_PARAM !== null && Number.isFinite(+TIME_PARAM)) return ((+TIME_PARAM % 24) + 24) % 24;
+  const d = new Date();
+  return d.getHours() + d.getMinutes() / 60;
+}
+const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+function mixRgba(a, b, k) {
+  const pa = a.match(/[\d.]+/g).map(Number), pb = b.match(/[\d.]+/g).map(Number);
+  const v = pa.map((x, i) => x + (pb[i] - x) * k);
+  return `rgba(${v.slice(0, 3).map(Math.round).join(',')},${v[3].toFixed(2)})`;
+}
+/** The look of the sky at an hour: colours and how dark it is (0 day … 1 night). */
+function daylight(hour) {
+  const i = DAY_KEYS.findIndex(([h], n) => n < DAY_KEYS.length - 1 && hour >= h && hour < DAY_KEYS[n + 1][0]);
+  const [h0, a] = DAY_KEYS[Math.max(0, i)], [h1, b] = DAY_KEYS[Math.max(0, i) + 1];
+  const k = Math.min(1, Math.max(0, (hour - h0) / (h1 - h0)));
+  return { top: mixHex(a.top, b.top, k), bottom: mixHex(a.bottom, b.bottom, k), cloud: mixRgba(a.cloud, b.cloud, k), dark: a.dark + (b.dark - a.dark) * k };
+}
 {
   const W = 512, H = 256;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#8ec9ff');
-  sky.addColorStop(1, '#dcefff');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, W, H);
-  // Clouds drawn three times across so they wrap seamlessly as they drift.
-  g.fillStyle = 'rgba(255,255,255,0.95)';
-  for (const [x, y, r] of [[70, 70, 26], [250, 46, 20], [400, 96, 30]]) {
-    for (const dx of [-W, 0, W]) {
-      for (const [ox, oy, k] of [[0, 0, 1], [r * 0.9, -r * 0.35, 1.15], [r * 1.9, 0, 0.9], [r * 0.9, r * 0.25, 1]]) {
-        g.beginPath();
-        g.arc(x + dx + ox, y + oy, r * k, 0, Math.PI * 2);
-        g.fill();
+  // Sky colours, clouds and stars for a time of day (see daylight()).
+  drawSky = (look) => {
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, look.top);
+    sky.addColorStop(1, look.bottom);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, H);
+    if (look.dark > 0.55) {
+      // Stars: the same ones every night.
+      let seed = 3;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      g.fillStyle = `rgba(255, 250, 230, ${((look.dark - 0.55) / 0.45).toFixed(2)})`;
+      for (let i = 0; i < 46; i++) {
+        const r = rnd() < 0.2 ? 1.6 : 1;
+        g.fillRect(rnd() * W, rnd() * H * 0.75, r, r);
       }
     }
-  }
+    // Clouds drawn three times across so they wrap seamlessly as they drift.
+    g.fillStyle = look.cloud;
+    for (const [x, y, r] of [[70, 70, 26], [250, 46, 20], [400, 96, 30]]) {
+      for (const dx of [-W, 0, W]) {
+        for (const [ox, oy, k] of [[0, 0, 1], [r * 0.9, -r * 0.35, 1.15], [r * 1.9, 0, 0.9], [r * 0.9, r * 0.25, 1]]) {
+          g.beginPath();
+          g.arc(x + dx + ox, y + oy, r * k, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+    if (skyTex) skyTex.needsUpdate = true;
+  };
+  drawSky(daylight(12));
   skyTex = new THREE.CanvasTexture(c);
   skyTex.colorSpace = THREE.SRGBColorSpace;
   skyTex.wrapS = THREE.RepeatWrapping;
@@ -526,26 +585,36 @@ let skyTex;
     const cc = document.createElement('canvas');
     cc.width = CW; cc.height = CH;
     const cg = cc.getContext('2d');
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const row = (base, minH, maxH, body, win, minW, maxW) => {
-      let x = -10;
-      while (x < CW) {
-        const w = minW + rnd() * (maxW - minW);
-        const h = minH + rnd() * (maxH - minH);
-        cg.fillStyle = body;
-        cg.fillRect(x, base - h, w, h + 2);
-        if (rnd() < 0.25) cg.fillRect(x + w * 0.35, base - h - 10, w * 0.3, 10);   // rooftop box
-        cg.fillStyle = win;
-        for (let wy = base - h + 8; wy < base - 8; wy += 14) {
-          for (let wx = x + 6; wx < x + w - 9; wx += 12) cg.fillRect(wx, wy, 6, 7);
+    let cityTex = null;
+    // The same buildings every time (a fixed seed); at night, some windows light up.
+    drawCity = (dark) => {
+      cg.clearRect(0, 0, CW, CH);
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const lit = `rgba(255, 221, 140, ${(0.25 + 0.75 * dark).toFixed(2)})`;
+      const row = (base, minH, maxH, body, win, minW, maxW) => {
+        let x = -10;
+        while (x < CW) {
+          const w = minW + rnd() * (maxW - minW);
+          const h = minH + rnd() * (maxH - minH);
+          cg.fillStyle = body;
+          cg.fillRect(x, base - h, w, h + 2);
+          if (rnd() < 0.25) cg.fillRect(x + w * 0.35, base - h - 10, w * 0.3, 10);   // rooftop box
+          for (let wy = base - h + 8; wy < base - 8; wy += 14) {
+            for (let wx = x + 6; wx < x + w - 9; wx += 12) {
+              cg.fillStyle = dark > 0.3 && rnd() < 0.38 ? lit : win;
+              cg.fillRect(wx, wy, 6, 7);
+            }
+          }
+          x += w + 4 + rnd() * 10;
         }
-        x += w + 4 + rnd() * 10;
-      }
+      };
+      row(CH, 90, 170, mixHex('#d3deec', '#4d5680', dark), mixHex('#e4ecf6', '#5b6590', dark), 40, 80);   // far
+      row(CH, 50, 110, mixHex('#b9c9de', '#3a4268', dark), mixHex('#d6e2f0', '#474f78', dark), 50, 95);   // near
+      if (cityTex) cityTex.needsUpdate = true;
     };
-    row(CH, 90, 170, '#d3deec', '#e4ecf6', 40, 80);    // far
-    row(CH, 50, 110, '#b9c9de', '#d6e2f0', 50, 95);    // near
-    const cityTex = new THREE.CanvasTexture(cc);
+    drawCity(0);
+    cityTex = new THREE.CanvasTexture(cc);
     cityTex.colorSpace = THREE.SRGBColorSpace;
     const city = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ map: cityTex, transparent: true }));
     at(city, 0.9, 2.05, -5.103);
@@ -2146,6 +2215,7 @@ async function popOut() {
   win.document.title = 'cozy-agents';
   win.document.documentElement.lang = document.documentElement.lang;
   win.document.body.classList.add('compact', 'pip');
+  win.document.body.style.setProperty('--night', document.body.style.getPropertyValue('--night') || '0');
   win.document.body.append(app, pipChip);
   fitTo(win.innerWidth, win.innerHeight);
   win.addEventListener('resize', () => fitTo(win.innerWidth, win.innerHeight));
@@ -2205,6 +2275,33 @@ function targetFps(now) {
   return doc.hasFocus() ? FPS_CALM : FPS_CALM_AWAY;
 }
 const fpsMeter = { frames: 0, since: performance.now(), fps: 0 }; // for checking in the console
+
+// Apply the time of day: the view outside, the light inside, the page behind.
+// Redrawn once a minute (and only when it has changed).
+const LIGHT_DAY = { sun: [0xfff1dd, 2.4], hemi: [0xfff3e6, 0xc8b6ff, 1.25], fill: 0.7 };
+const LIGHT_NIGHT = { sun: [0xffd2a6, 1.55], hemi: [0xffe2c4, 0x9a8fd0, 1.05], fill: 0.45 };
+let lastDaylight = null;
+function applyDaylight() {
+  const look = daylight(localHour());
+  const key = `${look.top}${look.bottom}${look.dark.toFixed(2)}`;
+  if (key === lastDaylight) return;
+  lastDaylight = key;
+  drawSky(look);
+  drawCity(look.dark);
+  const d = look.dark;
+  sun.color.set(LIGHT_DAY.sun[0]).lerp(new THREE.Color(LIGHT_NIGHT.sun[0]), d);
+  sun.intensity = LIGHT_DAY.sun[1] + (LIGHT_NIGHT.sun[1] - LIGHT_DAY.sun[1]) * d;
+  hemi.color.set(LIGHT_DAY.hemi[0]).lerp(new THREE.Color(LIGHT_NIGHT.hemi[0]), d);
+  hemi.groundColor.set(LIGHT_DAY.hemi[1]).lerp(new THREE.Color(LIGHT_NIGHT.hemi[1]), d);
+  hemi.intensity = LIGHT_DAY.hemi[2] + (LIGHT_NIGHT.hemi[2] - LIGHT_DAY.hemi[2]) * d;
+  fill.intensity = LIGHT_DAY.fill + (LIGHT_NIGHT.fill - LIGHT_DAY.fill) * d;
+  for (const doc of [document, pipWindow?.document].filter(Boolean)) {
+    doc.body.style.setProperty('--night', d.toFixed(3));
+    doc.body.classList.toggle('night', d > 0.5);
+  }
+}
+applyDaylight();
+setInterval(applyDaylight, 60_000);
 
 // ── Labels: lift overlapping ones clear of each other ──────────
 // Each frame, labels are placed from the bottom of the screen (nearest the
