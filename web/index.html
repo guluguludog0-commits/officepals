@@ -204,6 +204,7 @@ const STRINGS = {
     kinds: { note: '🗒 更新任务清单', sum: '📋 写总结', ui: '🪟 整理窗口', msg: '💬 发消息', file: '📎 发文件给你', skill: '🧩 查技能',
       stop: '🛑 停掉任务', watch: '👀 盯着输出', shot: '📸 截图', browse: '🌐 操作网页', repo: '🌿 处理 PR/Issue', db: '🗄 查数据库',
       term: '🖥 终端', docs: '🌐 查资料', files: '📂 翻文件', session: '🧑‍🤝‍🧑 安排会话', bugs: '🐞 查线上报错', design: '🎨 看设计稿', other: '🔌 用工具' },
+    writingPlan: '📝 在白板上写计划', boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
@@ -240,6 +241,7 @@ const STRINGS = {
       skill: '🧩 Looking up a skill', stop: '🛑 Stopping a task', watch: '👀 Watching output', shot: '📸 Screenshot', browse: '🌐 Using a web page',
       repo: '🌿 PRs & issues', db: '🗄 Querying a database', term: '🖥 Terminal', docs: '🌐 Reading docs', files: '📂 Going through files',
       session: '🧑‍🤝‍🧑 Organising sessions', bugs: '🐞 Checking error reports', design: '🎨 Reading a design', other: '🔌 Using a tool' },
+    writingPlan: '📝 Writing the plan on the board', boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
@@ -660,22 +662,75 @@ let globe;
   at(g, -6.4, 0, 1.4);
 }
 
-// Whiteboard on the left wall: a sprint board with sticky notes
+// Whiteboard on the left wall: everyone's to-do lists as sticky notes, in
+// three columns (to do, doing, done), each agent's notes in its own colour.
+// Seen from the room, the board's +z end is on the left.
+const board = new THREE.Group();
 {
-  const g = new THREE.Group();
-  at(rbox(0.08, 1.45, 2.6, 0.04, 0xd9d2e6), 0, 0, 0, 0, g);                 // frame
-  at(rbox(0.04, 1.33, 2.48, 0.02, 0xffffff), 0.03, 0, 0, 0, g);             // board
-  at(rbox(0.12, 0.05, 1.2, 0.02, 0xd9d2e6), 0.06, -0.74, 0, 0, g);           // marker tray
-  for (const [c, z] of [[0xff8f70, -0.3], [0x7cc8ff, -0.15]]) at(rbox(0.05, 0.04, 0.12, 0.015, c), 0.1, -0.7, z, 0, g);
-  const notes = [0xffd36b, 0xff9ec7, 0xb8e986, 0x9fd3ff, 0xffd36b, 0xc7a8ff, 0xb8e986];
-  // Three columns (to do / doing / done), separated by marker lines.
-  for (const z of [-0.41, 0.41]) at(rbox(0.01, 1.15, 0.015, 0.005, 0xb3adc8), 0.055, -0.02, z, 0, g);
-  notes.forEach((c, i) => {
-    const col = i % 3, row = Math.floor(i / 3);
-    const note = at(rbox(0.02, 0.24, 0.24, 0.01, c), 0.06, 0.38 - row * 0.34, -0.82 + col * 0.82 + (row % 2 ? 0.1 : -0.06), 0, g);
-    note.rotation.x = ((i * 37) % 9 - 4) * 0.03;
-  });
-  at(g, -7.17, 2.0, -2.2);
+  at(rbox(0.08, 1.45, 2.6, 0.04, 0xd9d2e6), 0, 0, 0, 0, board);              // frame
+  at(rbox(0.04, 1.33, 2.48, 0.02, 0xffffff), 0.03, 0, 0, 0, board);          // board
+  at(rbox(0.12, 0.05, 1.2, 0.02, 0xd9d2e6), 0.06, -0.74, 0, 0, board);        // marker tray
+  for (const [c, z] of [[0xff8f70, -0.3], [0x7cc8ff, -0.15]]) at(rbox(0.05, 0.04, 0.12, 0.015, c), 0.1, -0.7, z, 0, board);
+  for (const z of [-0.41, 0.41]) at(rbox(0.01, 1.02, 0.015, 0.005, 0xb3adc8), 0.055, -0.08, z, 0, board);
+  // Column headings, written across the top.
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 90;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#8f86b8';
+  g.font = `700 46px -apple-system, "PingFang SC", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  T.boardCols.forEach((label, i) => g.fillText(label, (c.width / 6) * (1 + 2 * i), c.height / 2 + 2));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const heading = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.21), new THREE.MeshBasicMaterial({ map: tex }));
+  heading.position.set(0.052, 0.53, 0);
+  heading.rotation.y = Math.PI / 2;
+  board.add(heading);
+  at(board, -7.17, 2.0, -2.2);
+}
+const BOARD_COL = { pending: 0, in_progress: 1, completed: 2 };
+const BOARD_COL_Z = [0.82, 0, -0.82];        // to do on the left, as seen from the room
+const BOARD_PER_COL = 12;                    // 3 across, 4 down
+const boardNotes = new Map();                // key -> note mesh
+function boardSlot(col, n) {
+  return { y: 0.3 - Math.floor(n / 3) * 0.25, z: BOARD_COL_Z[col] + [0.25, 0, -0.25][n % 3] };
+}
+/** Lay the notes out from everyone's lists; notes glide when a step moves column. */
+function updateBoard(dt) {
+  const want = new Map();
+  const counts = [0, 0, 0];
+  for (const a of agents) {
+    (a.steps ?? []).forEach((status, i) => {
+      const col = BOARD_COL[status] ?? 0;
+      const n = counts[col]++;
+      if (n < BOARD_PER_COL) want.set(`${a.session ?? a.name}:${a.planGen ?? 0}:${i}`, { col, n, color: a.shirt });
+    });
+  }
+  for (const [key, m] of boardNotes) {
+    if (want.has(key)) continue;
+    board.remove(m);
+    m.geometry.dispose();
+    boardNotes.delete(key);
+  }
+  const k = 1 - Math.exp(-dt * 8);
+  for (const [key, w] of want) {
+    const { y, z } = boardSlot(w.col, w.n);
+    let m = boardNotes.get(key);
+    if (!m) {
+      m = rbox(0.02, 0.2, 0.2, 0.01, w.color);
+      m.castShadow = false;
+      m.rotation.x = (((key.length * 37 + w.n * 13) % 9) - 4) * 0.03;
+      m.position.set(0.068, y, z);
+      board.add(m);
+      boardNotes.set(key, m);
+    }
+    m.position.y += (y - m.position.y) * k;
+    m.position.z += (z - m.position.z) * k;
+  }
 }
 
 // A little lounge on the right: a sofa facing you and a round coffee table
@@ -837,6 +892,7 @@ const SPARE_SEATS = [
 ];
 
 const SPOTS = {
+  plan: { pos: new THREE.Vector3(-6.45, 0, -2.2), face: -Math.PI / 2, act: 'write' },
   test: { pos: new THREE.Vector3(3.5, 0, -3.95), face: Math.PI, act: 'type' },
   mail: { pos: new THREE.Vector3(6.2, 0, 3.3), face: Math.PI / 2, act: 'post', subOff: new THREE.Vector3(0, 0, -0.8) },
   boxes: { pos: new THREE.Vector3(-1.7, 0, 4.0), face: 0, act: 'carry', subOff: new THREE.Vector3(0.8, 0, 0) },
@@ -852,6 +908,9 @@ const MIN_DWELL_SEC = 2.5;
 const THINK_AFTER_SEC = 1.2;
 // How long the head-scratching after a failed tool call lasts.
 const OOPS_SEC = 2.5;
+// Writing a new plan on the whiteboard takes this long (and is given up on
+// after PLAN_GIVE_UP_SEC, should it never get there).
+const PLAN_WRITE_SEC = 3.5, PLAN_GIVE_UP_SEC = 20;
 
 // Where agents hang out between turns (the coffee corner).
 const IDLE_SPOTS = [
@@ -1105,6 +1164,12 @@ class Agent {
       case 'point':
         armRx = -1.6 + Math.sin(T * 3) * 0.1;
         break;
+      case 'write':
+        // writing on the whiteboard
+        armRx = -2.25 + Math.sin(T * 7) * 0.12; armRz = -0.12 + Math.sin(T * 3.5) * 0.08;
+        armLx = -0.25;
+        headYaw = Math.sin(T * 1.3) * 0.12;
+        break;
       case 'post':
         // posting a letter: reaching into the mailbox
         armRx = -1.75 + Math.sin(T * 2.5) * 0.15; armLx = -0.3;
@@ -1248,6 +1313,13 @@ class Agent {
       log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> ${esc(this.status)}`);
       this.lastLogged = this.status;
     }
+    if (this.planning) {
+      // At the whiteboard: note what's next and get to it once the plan is up.
+      if (key !== null) this.planning.next = { key };
+      this.planning.nextStatus = this.status;
+      this.status = T.writingPlan;
+      return;
+    }
     if (key === null) return; // just the label changes
     if (key) this.intend(SPOTS[key].pos.clone().add(this.sub ? SPOTS[key].subOff ?? SUB_OFF : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
     else if (this.sub) this.activity = 'type';
@@ -1256,12 +1328,39 @@ class Agent {
 
   /** Live mode: take the session's title as the name (folder beside it) and
    *  its to-do step in progress, when it has one. */
-  applySession(sess) {
+  applySession(sess, live = true) {
     if (sess.title && sess.title !== this.name) {
       this.name = sess.title;
       this.project = this.baseName ?? '';
     }
     this.task = sess.task ?? null;
+    // The to-do list: a new or longer one is written up on the whiteboard.
+    const steps = sess.steps ?? [];
+    const grew = steps.length > (this.steps?.length ?? 0);
+    if (grew) this.planGen = (this.planGen ?? 0) + 1;
+    if (grew && live) this.planningPending = true;
+    this.steps = steps.slice();
+  }
+
+  /** Walk to the whiteboard and write the new plan up, then carry on with
+   *  whatever came in meanwhile. */
+  startPlanning() {
+    if (this.sub || this.wait || this.planning) return;
+    this.planning = { since: this.t, wroteAt: null, next: null, nextStatus: null };
+    this.status = T.writingPlan;
+    this.thinkAt = null;
+    log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> ${esc(this.status)}`);
+    this.intend(SPOTS.plan.pos, SPOTS.plan.face, 'write');
+  }
+
+  finishPlanning() {
+    const { next, nextStatus } = this.planning;
+    this.planning = null;
+    if (this.wait) return;
+    if (nextStatus) this.status = nextStatus;
+    if (next?.key) this.intend(SPOTS[next.key].pos, SPOTS[next.key].face, SPOTS[next.key].act);
+    else if (next) this.intend(this.home, this.homeFace, 'type');
+    else this.think();
   }
 
   /** Vanish in a burst of sparkles and pop up at `spot` — no walking.
@@ -1300,6 +1399,7 @@ class Agent {
 
   think() {
     this.thinkAt = null;
+    if (this.planning) return; // it'll think once the plan is up
     this.status = T.thinking;
     // Start thinking where it stands (put the book down); walk back later.
     if (this.path.length === 0) this.activity = 'think';
@@ -1324,6 +1424,7 @@ class Agent {
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
     log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}${detail ? ': ' + esc(detail) : ''}</span>`);
     this.thinkAt = null;
+    this.planning = null;
     this.teleportTo(slot, Math.PI / 2, 'wait');
     alertWaiting(this);
     renderApprovals(true);
@@ -1334,6 +1435,7 @@ class Agent {
     this.idleSpot = IDLE_SPOTS.find((p) => !taken.has(p)) ?? IDLE_SPOTS[0];
     this.status = T.idle;
     this.thinkAt = null;
+    this.planning = null;
     this.intend(this.idleSpot.pos, this.idleSpot.face, null);
   }
 
@@ -1365,6 +1467,11 @@ class Agent {
       this.walkTo(spot, face, activity);
     }
     const walking = this.path.length > 0 && mood !== 'strike';
+    if (this.planning) {
+      const p = this.planning;
+      if (!walking && !this.intent && this.pos.distanceTo(SPOTS.plan.pos) < 0.1) p.wroteAt ??= this.t;
+      if (this.wait || (p.wroteAt !== null && this.t - p.wroteAt >= PLAN_WRITE_SEC) || this.t - p.since > PLAN_GIVE_UP_SEC) this.finishPlanning();
+    }
 
     if (walking) {
       const next = this.path[0];
@@ -1408,6 +1515,7 @@ class Agent {
     else if (this.activity === 'read') anim = 'read';
     else if (this.activity === 'point') anim = 'point';
     else if (this.activity === 'post') anim = 'post';
+    else if (this.activity === 'write') anim = 'write';
     else if (this.activity === 'carry') anim = 'carry';
     else anim = 'idle';
     // At its own desk it sits down (helpers have no chair).
@@ -1734,6 +1842,29 @@ function runDemo() {
   const nova = new Agent({ name: 'Nova', color: 0xff8fc8, look: { hairColor: 0xf3c56b }, home: DESKS[1].spot, project: 'api-server' });
   const echo = new Agent({ name: 'Echo', color: 0x9be38a, look: { hairColor: 0x6b4430 }, home: DESKS[2].spot, project: 'blog' });
   deskOf.set(atlas, DESKS[0]).set(nova, DESKS[1]).set(echo, DESKS[2]);
+  atlas.steps = ['completed', 'completed', 'in_progress', 'pending', 'pending'];
+  nova.steps = ['completed', 'in_progress', 'pending'];
+  echo.steps = ['in_progress', 'pending', 'pending', 'pending'];
+  /** Now and then a step gets done; a finished list is followed by a new one,
+   *  written up on the whiteboard. */
+  async function progress(a) {
+    if (Math.random() < 0.45) return;
+    const s = a.steps;
+    const cur = s.indexOf('in_progress');
+    if (cur >= 0) s[cur] = 'completed';
+    const next = s.indexOf('pending');
+    if (next >= 0) s[next] = 'in_progress';
+    if (next >= 0) return;
+    await sleep(2500);
+    a.steps = Array.from({ length: 3 + Math.floor(Math.random() * 3) }, (_, k) => (k ? 'pending' : 'in_progress'));
+    a.planGen = (a.planGen ?? 0) + 1;
+    a.status = T.writingPlan;
+    log(`<b style="color:${css(a.shirt)}">${a.name}</b> ${a.status}`);
+    await a.goTo(SPOTS.plan.pos, SPOTS.plan.face);
+    a.activity = 'write';
+    await sleep(PLAN_WRITE_SEC * 1000);
+    a.activity = null;
+  }
   const FILES = ['App.tsx', 'cli.ts', 'mood.ts', 'README.md', 'renderer.ts'];
   const randomWork = () => pick([
     ['Edit', pick(FILES)], ['Edit', pick(FILES)], ['Read', pick(FILES)], ['Bash', 'npm test', 'test'],
@@ -1764,12 +1895,12 @@ function runDemo() {
 
   (async function atlasLoop() {
     await sleep(1800);
-    for (;;) { await atlas.work(...randomWork()); await sleep(2200 + Math.random() * 1600); }
+    for (;;) { await atlas.work(...randomWork()); await sleep(2200 + Math.random() * 1600); await progress(atlas); }
   })();
   (async function novaLoop() {
     await sleep(2600);
     for (;;) {
-      for (let i = 0; i < 2; i++) { await nova.work(...randomWork()); await sleep(2400); }
+      for (let i = 0; i < 2; i++) { await nova.work(...randomWork()); await sleep(2400); await progress(nova); }
       await nova.goTo(nova.home, nova.homeFace);
       nova.ask('permission', 'npm publish --access public');
       await until(() => !nova.wait, 60000);
@@ -1786,7 +1917,7 @@ function runDemo() {
       spawnSub(echo, `${T.helper} Explore`);
       await sleep(900);
       spawnSub(echo, `${T.helper} Plan`);
-      for (let i = 0; i < 3; i++) { await echo.work(...randomWork()); await sleep(2600); }
+      for (let i = 0; i < 3; i++) { await echo.work(...randomWork()); await sleep(2600); await progress(echo); }
       echo.ask('question', T.demoQuestion);
       await until(() => !echo.wait, 9000);
       echo.resolve();
@@ -1914,7 +2045,7 @@ function runLive() {
 
   /** Bring a coworker in line with the server's view of its session. */
   function sync(a, sess) {
-    a.applySession(sess);
+    a.applySession(sess, false); // a snapshot: lists already up don't need writing
     const w = sess.waiting;
     if (w && !a.wait) a.liveAsk(w.kind, w.label ?? w.tool, toClient(w.since));
     else if (!w && a.wait) a.resolve({ quiet: true });
@@ -2016,6 +2147,10 @@ function runLive() {
       default:
         break;
     }
+    if (a.planningPending) {
+      a.planningPending = false;
+      a.startPlanning();
+    }
     renderApprovals(true);
   }
 
@@ -2102,6 +2237,7 @@ function frame(now = performance.now()) {
   deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : 0;
 
   for (const a of agents) a.update(dt);
+  updateBoard(dt);
   for (const s of subs) s.update(dt);
   updateParticles(dt);
   renderApprovals(false);

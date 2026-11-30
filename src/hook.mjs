@@ -27,6 +27,36 @@ const clip = (s, max = MAX_LABEL) => {
   return one.length > max ? one.slice(0, max - 1) + '…' : one || undefined;
 };
 
+const MAX_STEPS = 30;
+const STEP_STATUS = new Set(['pending', 'in_progress', 'completed']);
+const steps = (list, text) =>
+  list.slice(0, MAX_STEPS).filter((x) => x && typeof x === 'object').map((x) => ({
+    t: clip(text(x), 40) ?? '',
+    s: STEP_STATUS.has(x.status) ? x.status : 'pending',
+  }));
+
+/**
+ * A to-do list being written or ticked off, from whichever tool the session
+ * keeps it with: the whole list ({ plan }) or a change to it ({ planStep }).
+ *   TodoWrite                  { todos: [{ content, status }] }
+ *   …__update_plan (Claude app) { items: [{ content, status }] } | { advance } | { done: [n], start: n }
+ *   …__wrap_up (Claude app)     ticks the whole list off
+ */
+export function planOf(tool, input) {
+  if (typeof tool !== 'string' || !input || typeof input !== 'object') return undefined;
+  if (tool === 'TodoWrite' && Array.isArray(input.todos)) return { plan: steps(input.todos, (x) => x.content ?? x.activeForm) };
+  if (tool.startsWith('mcp__') && tool.endsWith('__update_plan')) {
+    if (Array.isArray(input.items)) return { plan: steps(input.items, (x) => x.content) };
+    const step = {};
+    if (input.advance === true) step.advance = true;
+    if (Array.isArray(input.done)) step.done = input.done.filter(Number.isInteger).slice(0, MAX_STEPS);
+    if (Number.isInteger(input.start)) step.start = input.start;
+    return Object.keys(step).length ? { planStep: step } : undefined;
+  }
+  if (tool.startsWith('mcp__') && tool.endsWith('__wrap_up')) return { planStep: { finish: true } };
+  return undefined;
+}
+
 /** The step a to-do tool says is in progress (TodoWrite on older setups). */
 export function todoInProgress(tool, input) {
   if (tool !== 'TodoWrite' || !input || !Array.isArray(input.todos)) return undefined;
@@ -153,6 +183,9 @@ export function toEvent(raw) {
   // To-do steps (only when the session has the task tools): what it's on now.
   const todo = todoInProgress(raw.tool_name, raw.tool_input);
   if (todo) out.todo = todo;
+  // The whole to-do list, so the office's whiteboard can show it (PreToolUse only:
+  // that's when it changes).
+  if (event === 'PreToolUse') Object.assign(out, planOf(raw.tool_name, raw.tool_input));
   if (typeof raw.task_id === 'string') out.taskId = raw.task_id;
   if (typeof raw.task_subject === 'string') out.taskSubject = clip(raw.task_subject);
   const input = raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : null;

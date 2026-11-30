@@ -8,7 +8,8 @@
 //   waiting  null, or { kind: 'permission' | 'question' | 'plan', tool, label, since }
 // A session also has a `phase`: 'working' during a turn, 'idle' between turns,
 // `title` (the name Claude Code gave the conversation, read from its log by
-// the server), `tracked` (its process is being watched; see adopt), `task` (the to-do step in progress, when the session uses the
+// the server), `tracked` (its process is being watched; see adopt), `plan`
+// and `steps` (its to-do list, and each step's status for the whiteboard), `task` (the to-do step in progress, when the session uses the
 // task tools) and `lastTurnMs` (how long the turn that just ended took).
 
 /** Tools that are themselves a request for the user's input. */
@@ -38,6 +39,9 @@ function ensureSession(state, ev, ts) {
       title: null,
       task: null,
       tasks: {},
+      taskStates: {},
+      plan: null,
+      steps: [],
       turnStart: null,
       lastTurnMs: null,
       ...worker(),
@@ -66,23 +70,60 @@ function work(s, ts) {
 
 const MAX_TASKS = 50;
 
-/** Track the to-do step in progress from whichever task tool the session uses. */
+const STEP_STATUS = new Set(['pending', 'in_progress', 'completed']);
+
+/** Apply a change to the to-do list: next step, some done / one started, or all done. */
+function stepPlan(plan, { advance, done, start, finish }) {
+  if (finish) for (const p of plan) p.s = 'completed';
+  if (advance) {
+    const cur = plan.find((p) => p.s === 'in_progress');
+    if (cur) cur.s = 'completed';
+    const next = plan.find((p) => p.s === 'pending');
+    if (next) next.s = 'in_progress';
+  }
+  if (Array.isArray(done)) for (const n of done) if (plan[n - 1]) plan[n - 1].s = 'completed';
+  if (Number.isInteger(start) && plan[start - 1]) {
+    for (const p of plan) if (p.s === 'in_progress') p.s = 'pending';
+    plan[start - 1].s = 'in_progress';
+  }
+}
+
+/** Track the to-do list (and the step in progress) from whichever task tool the session uses. */
 function trackTask(s, ev) {
   if (ev.todo) s.task = ev.todo;
+  // A whole list (TodoWrite, the Claude app's task list), or a change to it.
+  if (Array.isArray(ev.plan)) {
+    s.plan = ev.plan.slice(0, MAX_TASKS).map((p) => ({ t: typeof p?.t === 'string' ? p.t : '', s: STEP_STATUS.has(p?.s) ? p.s : 'pending' }));
+  } else if (ev.planStep && s.plan) {
+    stepPlan(s.plan, ev.planStep);
+  }
+  if (ev.plan || ev.planStep) {
+    const cur = s.plan?.find((p) => p.s === 'in_progress');
+    if (!ev.todo) s.task = cur?.t || null;
+  }
+  // Task tools: created, started, completed one at a time.
   if (ev.event === 'TaskCreated' && ev.taskId && ev.taskSubject) {
     s.tasks[ev.taskId] = ev.taskSubject;
+    s.taskStates[ev.taskId] ??= 'pending';
     const ids = Object.keys(s.tasks);
-    if (ids.length > MAX_TASKS) delete s.tasks[ids[0]];
+    if (ids.length > MAX_TASKS) {
+      delete s.tasks[ids[0]];
+      delete s.taskStates[ids[0]];
+    }
   }
   if (ev.event === 'PreToolUse' && ev.tool === 'TaskUpdate') {
     const subject = ev.taskSubject ?? (ev.taskId ? s.tasks[ev.taskId] : undefined);
+    if (ev.taskId && STEP_STATUS.has(ev.taskStatus)) s.taskStates[ev.taskId] = ev.taskStatus;
     if (ev.taskStatus === 'in_progress' && subject) s.task = subject;
     if (ev.taskStatus === 'completed' && subject && s.task === subject) s.task = null;
   }
   if (ev.event === 'TaskCompleted') {
     const subject = ev.taskSubject ?? (ev.taskId ? s.tasks[ev.taskId] : undefined);
+    if (ev.taskId) s.taskStates[ev.taskId] = 'completed';
     if (subject && s.task === subject) s.task = null;
   }
+  // What the whiteboard shows: each step's status, from the list or the task tools.
+  s.steps = s.plan ? s.plan.map((p) => p.s) : Object.values(s.taskStates);
 }
 
 function wait(w, kind, ev, ts) {
@@ -108,6 +149,12 @@ export function apply(state, ev, ts) {
       s.phase = 'working';
       s.turnStart = ts;
       s.waiting = null;
+      // A finished list comes off the whiteboard when the next request starts.
+      if (s.steps.length && s.steps.every((x) => x === 'completed')) {
+        s.plan = null;
+        s.taskStates = {};
+        s.steps = [];
+      }
       break;
 
     case 'PreToolUse': {
