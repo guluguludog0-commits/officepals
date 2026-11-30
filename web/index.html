@@ -179,6 +179,7 @@
 // three.js ships with the package (web/vendor/three), so the office works
 // offline and loads nothing from third parties.
 const THREE = await import('three');
+const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
 
 // ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
 const LANG = (() => {
@@ -200,6 +201,9 @@ const STRINGS = {
     askCalm: '❓ 有个问题想问你',
     tools: { Read: '📖 读', Grep: '🔍 搜', Glob: '🔍 找', LS: '📂 看目录', Edit: '⌨️ 改', MultiEdit: '⌨️ 改', Write: '📝 写', NotebookEdit: '⌨️ 改', Bash: '🖥 执行', BashOutput: '🖥 看输出', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索', Task: '🧑‍🤝‍🧑 派活', Agent: '🧑‍🤝‍🧑 派活', TodoWrite: '🗒 列计划' },
     cmds: { test: '🧪 跑测试', git: '🌿 git', install: '📦 装依赖', build: '🔨 构建', look: '👀 查看' },
+    kinds: { note: '🗒 更新任务清单', sum: '📋 写总结', ui: '🪟 整理窗口', msg: '💬 发消息', file: '📎 发文件给你', skill: '🧩 查技能',
+      stop: '🛑 停掉任务', watch: '👀 盯着输出', shot: '📸 截图', browse: '🌐 操作网页', repo: '🌿 处理 PR/Issue', db: '🗄 查数据库',
+      term: '🖥 终端', docs: '🌐 查资料', files: '📂 翻文件', session: '🧑‍🤝‍🧑 安排会话', bugs: '🐞 查线上报错', design: '🎨 看设计稿', other: '🔌 用工具' },
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
@@ -232,6 +236,10 @@ const STRINGS = {
     askCalm: '❓ Got a question for you',
     tools: { Read: '📖 Reading', Grep: '🔍 Searching', Glob: '🔍 Finding', LS: '📂 Listing', Edit: '⌨️ Editing', MultiEdit: '⌨️ Editing', Write: '📝 Writing', NotebookEdit: '⌨️ Editing', Bash: '🖥 Running', BashOutput: '🖥 Checking', WebFetch: '🌐 Reading', WebSearch: '🌐 Searching', Task: '🧑‍🤝‍🧑 Delegating', Agent: '🧑‍🤝‍🧑 Delegating', TodoWrite: '🗒 Planning' },
     cmds: { test: '🧪 Testing', git: '🌿 git', install: '📦 Installing', build: '🔨 Building', look: '👀 Looking' },
+    kinds: { note: '🗒 Updating the plan', sum: '📋 Writing a summary', ui: '🪟 Arranging windows', msg: '💬 Messaging', file: '📎 Sending you a file',
+      skill: '🧩 Looking up a skill', stop: '🛑 Stopping a task', watch: '👀 Watching output', shot: '📸 Screenshot', browse: '🌐 Using a web page',
+      repo: '🌿 PRs & issues', db: '🗄 Querying a database', term: '🖥 Terminal', docs: '🌐 Reading docs', files: '📂 Going through files',
+      session: '🧑‍🤝‍🧑 Organising sessions', bugs: '🐞 Checking error reports', design: '🎨 Reading a design', other: '🔌 Using a tool' },
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
@@ -976,9 +984,28 @@ const TOOL_SPOT = { Read: 'files', Grep: 'files', Glob: 'files', LS: 'files', No
 const TOOL_CN = T.tools;
 /** Shell commands by kind (from the hook relay): where they're done. */
 const CMD_SPOT = { test: 'test', git: 'mail', install: 'boxes', build: 'terminal', look: 'files' };
-const spotFor = (tool, cmd) => (tool === 'Bash' && CMD_SPOT[cmd]) || TOOL_SPOT[tool];
-const toolName = (tool, cmd) =>
-  tool.startsWith('mcp__') ? '🔌 ' + tool.split('__').pop().replace(/_/g, ' ') : (tool === 'Bash' && T.cmds[cmd]) || TOOL_CN[tool] || '🛠 ' + tool;
+
+// Every other tool, by what it does: where it's done (a SPOTS key), or `stay`
+// for quick bookkeeping that shouldn't send anyone walking (updating the task
+// list happens alongside nearly every step).
+const KIND_SPOT = {
+  note: null, sum: null, ui: null, session: null, other: undefined, design: undefined, // undefined: back to the desk
+  msg: 'mail', file: 'mail', repo: 'mail', skill: 'files', files: 'files', bugs: 'terminal',
+  stop: 'terminal', watch: 'terminal', term: 'terminal', db: 'terminal', shot: 'web', browse: 'web', docs: 'web',
+};
+/** What to call a tool call, and where it's done: a SPOTS key, null (stay
+ *  put), or undefined (at the desk). */
+function toolInfo(tool, cmd) {
+  if (tool === 'Bash' && CMD_SPOT[cmd]) return { name: T.cmds[cmd], spot: CMD_SPOT[cmd] };
+  const kind = kindOfTool(tool);
+  if (!kind) return { name: TOOL_CN[tool] ?? '🛠 ' + tool, spot: TOOL_SPOT[tool] };
+  const name = T.kinds[kind];
+  // For MCP tools, add the tool itself, readably ("📸 Screenshot · preview screenshot").
+  const detail = tool.startsWith('mcp__') && !STAY_KINDS.has(kind) ? ' · ' + tool.split('__').pop().replace(/[_-]+/g, ' ') : '';
+  return { name: name + detail, spot: KIND_SPOT[kind] };
+}
+const spotFor = (tool, cmd) => toolInfo(tool, cmd).spot;
+const toolName = (tool, cmd) => toolInfo(tool, cmd).name;
 const SUB_OFF = new THREE.Vector3(0.8, 0, 0.2);
 
 // The test bench's signal tower: yellow blinking while tests run, then green
@@ -1209,7 +1236,7 @@ class Agent {
   }
 
   liveWork(tool, label, cmd) {
-    const key = spotFor(tool, cmd);
+    const key = spotFor(tool, cmd); // null: quick bookkeeping, stay put
     // MCP tools arrive as mcp__<server>__<tool>; show just the tool, readably.
     this.status = `${toolName(tool, cmd)}${label ? ' ' + label : ''}`;
     if (tool === 'Bash' && cmd === 'test') testRunning();
@@ -1221,6 +1248,7 @@ class Agent {
       log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> ${esc(this.status)}`);
       this.lastLogged = this.status;
     }
+    if (key === null) return; // just the label changes
     if (key) this.intend(SPOTS[key].pos.clone().add(this.sub ? SPOTS[key].subOff ?? SUB_OFF : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
     else if (this.sub) this.activity = 'type';
     else this.intend(this.home, this.homeFace, 'type');
@@ -1695,7 +1723,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
