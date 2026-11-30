@@ -23,6 +23,13 @@ And when an agent needs **you** — a permission prompt, a question, a plan to a
 
 Approve it and it jumps up, cheers, and gets back to work.
 
+### Made to sit in the corner of your screen
+
+You won't watch it all day — it's there for a glance:
+
+- **🔔 Alerts.** Turn them on and an agent that starts waiting on you plays a chime; if the page is out of sight you also get a system notification, and another one if it goes on strike. The tab title shows how many are waiting.
+- **⧉ Pop out.** Shrink the office into an always-on-top mini window (Chrome / Edge 116+) and keep it next to your editor. Other browsers get a small window you can park in a corner.
+
 ### Run it
 
 Requires Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
@@ -86,6 +93,11 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 | 3 分钟 | 躺倒在地，旁边插着「罢工！」牌子 |
 
 点一下「批准」，它会跳起来欢呼，然后回去继续干活。
+
+它不需要你一直盯着看，而是放在屏幕角落用余光扫一眼：
+
+- **🔔 提醒**：开启后，有 Agent 开始等你时会响提示音；页面不在眼前时还会弹系统通知，等到罢工时再提醒一次。浏览器标签标题也会显示有几位在等你。
+- **⧉ 悬浮小窗**：一键把办公室缩成置顶小窗（Chrome / Edge 116+），放在编辑器旁边。其他浏览器会打开一个可以拖到屏幕角落的小窗口。
 
 界面支持中文和英文：默认跟随浏览器语言，也可以点左上角状态旁的按钮切换（或在网址后加 `?lang=zh` / `?lang=en`）。
 

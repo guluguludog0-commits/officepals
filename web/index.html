@@ -40,11 +40,29 @@
   #title { top: 22px; left: 26px; }
   #title h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
   #title h1 .dot { color: #a07bff; }
-  #lang-toggle {
+  #title button, #pip-back {
     pointer-events: auto; cursor: pointer; margin: 10px 0 0 6px; padding: 3px 10px; font-size: 11px; font-weight: 600;
     border-radius: 999px; border: 1px solid rgba(160, 123, 255, 0.35); background: rgba(255, 255, 255, 0.7); color: #a07bff;
   }
-  #lang-toggle:hover { background: #fff; }
+  #title button:hover, #pip-back:hover { background: #fff; }
+  #title button:disabled { opacity: 0.45; cursor: not-allowed; }
+  #title button.on { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.35); }
+  #pip-note { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; pointer-events: auto; }
+  #pip-back { font-size: 13px; padding: 6px 16px; margin-top: 12px; }
+  #pip-chip {
+    position: fixed; top: 8px; left: 8px; z-index: 10; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(255, 255, 255, 0.8); color: var(--muted); box-shadow: 0 3px 10px rgba(90, 60, 140, 0.15); pointer-events: none;
+  }
+  #pip-chip.alert { color: var(--red); background: rgba(255, 238, 238, 0.92); }
+  /* ?mini: the compact window browsers without Document Picture-in-Picture get. */
+  body.mini .hud { display: none !important; }
+  /* Small windows (?mini and the pop-out): smaller labels so they don't cover the room. */
+  body.compact .tag { min-width: 0; padding: 3px 7px 4px; border-radius: 9px; }
+  body.compact .tag .name { font-size: 10px; gap: 4px; }
+  body.compact .tag .name span:last-child { display: none; }
+  body.compact .tag .status { font-size: 9.5px; }
+  body.compact .tag .bar { height: 3px; margin-top: 3px; }
+  body.compact .desk-tag { font-size: 10px; padding: 2px 7px; }
   #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
   #title .badge {
     display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
@@ -142,6 +160,8 @@
   <p data-t="subtitle"></p>
   <span class="badge" id="mode-badge" data-t="connecting"></span>
   <button id="lang-toggle" title="Language / 语言"></button>
+  <button id="alert-toggle"></button>
+  <button id="pip-toggle"></button>
 </div>
 <div id="stats" class="hud">
   <div class="stat panel"><div class="k" data-t="statRun"></div><div class="v" id="s-run">0</div></div>
@@ -150,6 +170,10 @@
 </div>
 <div id="log" class="hud panel"><h2 data-t="logTitle"></h2><ul id="log-list"></ul></div>
 <div id="approvals" class="hud panel"><h2 data-t="approvalsTitle"></h2><div id="req-list"></div></div>
+<div id="pip-note" class="hud panel" hidden>
+  <b data-t="pipActive"></b>
+  <p><button id="pip-back" data-t="pipBack"></button></p>
+</div>
 <div id="empty" class="hud panel" hidden>
   <b data-t="emptyTitle"></b>
   <p data-t="emptyBody"></p>
@@ -189,6 +213,13 @@ const STRINGS = {
     overflow: (n) => `另有 ${n} 个会话没有空工位`, planLabel: '审批计划', questionLabel: '回答问题',
     demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
     toggle: 'EN',
+    alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）',
+    alertsHint: 'Agent 等你时提示音提醒；页面不在眼前时再弹系统通知',
+    notifyTitle: (n) => `${n} 在等你`, strikeTitle: (n) => `${n} 罢工了 🪧`, strikeBody: '已经等了 3 分钟，快去终端看看吧',
+    titleWaiting: (n) => `(${n}) 等你中 · cozy-agents`,
+    pip: '⧉ 悬浮小窗', pipClose: '⧉ 收回小窗', pipUnsupported: '悬浮小窗需要 Chrome 或 Edge 116 以上版本',
+    pipHint: '把办公室缩成一个置顶小窗，写代码时余光就能看到', pipFallback: '这个浏览器不支持置顶，将在一个小窗口里打开（可以拖到屏幕角落）', pipActive: '办公室正在悬浮小窗里', pipBack: '收回到这里',
+    pipChip: (n) => (n ? `${n} 位在等你` : '大家都在干活'),
   },
   en: {
     brand: 'Agent Office',
@@ -211,6 +242,13 @@ const STRINGS = {
     overflow: (n) => `${n} more session${n > 1 ? 's have' : ' has'} no free desk`, planLabel: 'Approve the plan', questionLabel: 'Answer a question',
     demoHello: '☀️ Good morning! 3 AI coworkers have clocked in', demoQuestion: 'WebGL or Canvas 2D?', demoSearch: 'three.js shadows',
     toggle: '中',
+    alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)',
+    alertsHint: 'A chime when an agent waits on you, plus a system notification when this page is out of sight',
+    notifyTitle: (n) => `${n} needs you`, strikeTitle: (n) => `${n} went on strike 🪧`, strikeBody: 'Kept waiting for 3 minutes — check your terminal',
+    titleWaiting: (n) => `(${n}) waiting · cozy-agents`,
+    pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
+    pipHint: 'Shrink the office into an always-on-top window you can glance at while you code', pipFallback: "This browser can't keep a window on top, so this opens a small window you can park in a corner", pipActive: 'The office is in the pop-out window', pipBack: 'Bring it back here',
+    pipChip: (n) => (n ? `${n} waiting on you` : 'Everyone is working'),
   },
 };
 const T = STRINGS[LANG];
@@ -245,7 +283,9 @@ Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', point
 app.appendChild(labels.domElement);
 
 const scene = new THREE.Scene();
-const aspect = () => innerWidth / innerHeight;
+// The canvas follows the main window, or the pop-out window while it is open.
+let viewW = innerWidth, viewH = innerHeight;
+const aspect = () => viewW / viewH;
 // Frustum height: enough for the room's height, and its width on narrow screens.
 const view = () => Math.max(13.5, 21 / aspect());
 const camera = new THREE.OrthographicCamera((-view() * aspect()) / 2, (view() * aspect()) / 2, view() / 2, -view() / 2, 0.1, 200);
@@ -268,14 +308,19 @@ controls.maxZoom = 2.4;
 let userTook = false;
 controls.addEventListener('start', () => (userTook = true));
 
-addEventListener('resize', () => {
+function fitTo(w, h) {
+  viewW = w;
+  viewH = h;
   camera.left = (-view() * aspect()) / 2;
   camera.right = (view() * aspect()) / 2;
   camera.top = view() / 2;
   camera.bottom = -view() / 2;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  labels.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
+  labels.setSize(w, h);
+}
+addEventListener('resize', () => {
+  if (!pipWindow) fitTo(innerWidth, innerHeight);
 });
 
 scene.add(new THREE.HemisphereLight(0xfff3e6, 0xc8b6ff, 1.25));
@@ -831,10 +876,12 @@ class Agent {
   liveAsk(kind, detail, since) {
     if (this.wait) return;
     const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
-    this.wait = { kind, detail: detail ?? '', sec: 0, slot, since };
+    // A wait already past the strike when we first see it (a reload) doesn't alert again.
+    this.wait = { kind, detail: detail ?? '', sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
     log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}${detail ? ': ' + esc(detail) : ''}</span>`);
     this.walkTo(slot, Math.PI / 2, 'wait');
+    alertWaiting(this);
     renderApprovals(true);
   }
 
@@ -910,6 +957,10 @@ class Agent {
     for (const m of mats) m.emissive?.setRGB(heat, heat * 0.12, heat * 0.12);
 
     if (mood === 'strike' && !this.sign) this.makeSign();
+    if (mood === 'strike' && this.wait.since !== undefined && !this.wait.struck) {
+      this.wait.struck = true;
+      alertStrike(this);
+    }
 
     // Sweat and steam off the head.
     const top = new THREE.Vector3();
@@ -996,12 +1047,150 @@ function renderApprovals(force) {
   document.getElementById('s-run').innerHTML = `${agents.length + subs.length}${OVERFLOW.n ? ` <small title="${esc(T.overflow(OVERFLOW.n))}">+${OVERFLOW.n}</small>` : ''}`;
   document.getElementById('s-wait').textContent = waiting.length;
   document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
+  document.title = waiting.length ? T.titleWaiting(waiting.length) : 'cozy-agents';
+  pipChip.textContent = T.pipChip(waiting.length);
+  pipChip.classList.toggle('alert', waiting.length > 0);
   document.getElementById('s-total').textContent = fmt(totalWaitSec + waiting.reduce((n, a) => n + a.wait.sec, 0));
 }
 reqList.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) agents[Number(b.dataset.i)]?.resolve();
 });
+
+// ── Alerts: a chime, and a system notification when the page is out of sight ──
+const ALERTS_KEY = 'cozy-agents-alerts';
+const MOOD_SEC = { strike: 180 };
+const alertBtn = document.getElementById('alert-toggle');
+const canNotify = 'Notification' in window;
+const alerts = { on: localStorage.getItem(ALERTS_KEY) === '1' };
+let audioCtx = null;
+
+function unlockAudio() {
+  try {
+    audioCtx ??= new AudioContext();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {
+    /* no Web Audio */
+  }
+}
+// Browsers start audio only after a click; any click on the page will do.
+addEventListener('pointerdown', unlockAudio, { once: true });
+
+function chime(strike = false) {
+  if (!alerts.on || !audioCtx) return;
+  const notes = strike ? [587.33, 440, 349.23] : [659.25, 880];
+  notes.forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const t0 = audioCtx.currentTime + i * 0.15;
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.2, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.45);
+  });
+}
+
+function notify(title, body, tag) {
+  if (!alerts.on || !canNotify || Notification.permission !== 'granted') return;
+  // Only when you aren't looking: the page is hidden, unfocused, or popped out.
+  if (!document.hidden && document.hasFocus() && !pipWindow) return;
+  const n = new Notification(title, { body, tag, renotify: true });
+  n.onclick = () => {
+    window.focus();
+    n.close();
+  };
+}
+
+function alertWaiting(agent) {
+  const w = agent.wait;
+  if (!w || w.since === undefined || Date.now() - w.since > 10_000) return; // live, and just now
+  chime();
+  notify(T.notifyTitle(agent.name), `${T.ask[w.kind] ?? T.ask.permission}${w.detail ? ': ' + w.detail : ''}`, `wait-${agent.name}`);
+}
+
+function alertStrike(agent) {
+  chime(true);
+  notify(T.strikeTitle(agent.name), T.strikeBody, `strike-${agent.name}`);
+}
+
+function renderAlertButton() {
+  const soundOnly = alerts.on && (!canNotify || Notification.permission !== 'granted');
+  alertBtn.textContent = alerts.on ? (soundOnly ? T.alertsSoundOnly : T.alertsOn) : T.alertsOff;
+  alertBtn.classList.toggle('on', alerts.on);
+  alertBtn.title = T.alertsHint;
+}
+alertBtn.addEventListener('click', async () => {
+  unlockAudio();
+  if (alerts.on) {
+    alerts.on = false;
+  } else {
+    if (canNotify && Notification.permission === 'default') await Notification.requestPermission();
+    alerts.on = true;
+    chime(); // a sample, so you know what it sounds like
+  }
+  localStorage.setItem(ALERTS_KEY, alerts.on ? '1' : '0');
+  renderAlertButton();
+});
+renderAlertButton();
+
+// ── Pop-out: the office in an always-on-top window (Document Picture-in-Picture) ──
+let pipWindow = null;
+const pipBtn = document.getElementById('pip-toggle');
+const pipNote = document.getElementById('pip-note');
+const pipChip = document.createElement('div');
+pipChip.id = 'pip-chip';
+const canPip = 'documentPictureInPicture' in window;
+
+const MINI = new URLSearchParams(location.search).has('mini');
+if (MINI) {
+  document.body.classList.add('mini', 'compact');
+  document.body.append(pipChip);
+}
+
+function renderPipButton() {
+  pipBtn.textContent = pipWindow ? T.pipClose : T.pip;
+  pipBtn.title = canPip ? T.pipHint : T.pipFallback;
+  pipNote.hidden = !pipWindow;
+}
+
+async function popOut() {
+  if (pipWindow) return pipWindow.close();
+  if (!canPip) {
+    // No always-on-top windows here: open the compact view in a small window instead.
+    const url = new URL(location.href);
+    url.searchParams.set('mini', '');
+    url.searchParams.set('lang', LANG);
+    url.searchParams.delete('demo');
+    if (new URLSearchParams(location.search).has('demo')) url.searchParams.set('demo', '');
+    window.open(url.toString(), 'cozy-agents-mini', 'popup,width=460,height=340');
+    return;
+  }
+  const win = await documentPictureInPicture.requestWindow({ width: 460, height: 340 });
+  pipWindow = win;
+  for (const style of document.querySelectorAll('style')) win.document.head.append(style.cloneNode(true));
+  win.document.title = 'cozy-agents';
+  win.document.documentElement.lang = document.documentElement.lang;
+  win.document.body.classList.add('compact');
+  win.document.body.append(app, pipChip);
+  fitTo(win.innerWidth, win.innerHeight);
+  win.addEventListener('resize', () => fitTo(win.innerWidth, win.innerHeight));
+  win.addEventListener('pagehide', () => {
+    document.body.prepend(app);
+    pipChip.remove();
+    pipWindow = null;
+    fitTo(innerWidth, innerHeight);
+    renderPipButton();
+  });
+  renderPipButton();
+  renderApprovals(true);
+}
+pipBtn.addEventListener('click', popOut);
+document.getElementById('pip-back').addEventListener('click', () => pipWindow?.close());
+renderPipButton();
 
 // ── Shared ──────────────────────────────────────────────────────
 const deskOf = new Map();
@@ -1319,7 +1508,8 @@ function frame() {
 
   renderer.render(scene, camera);
   labels.render(scene, camera);
-  requestAnimationFrame(frame);
+  // The pop-out window keeps animating even when this tab is in the background.
+  (pipWindow ?? window).requestAnimationFrame(frame);
 }
 frame();
 </script>
