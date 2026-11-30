@@ -71,7 +71,7 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 - [x] Alerts, a pop-out window, a done chime for long jobs, risk hints on approvals
 - [x] Today's totals, kept across restarts
 - [ ] Daily stats page: how long did your agents wait on you this week?
-- [ ] Doors, day and night
+- [x] A door to come and go by; day and night on the office clock (or yours)
 - [ ] More agents: Codex, Gemini CLI, …
 
 ### Credits

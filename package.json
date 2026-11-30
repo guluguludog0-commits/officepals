@@ -1,6 +1,6 @@
 {
   "name": "cozy-agents",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A cozy 3D office for your AI coding agents — they'll go on strike if you keep them waiting.",
   "type": "module",
   "bin": {
