@@ -11,7 +11,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 
-import { serverFile, statsFile } from './paths.mjs';
+import { codexIndexPath, serverFile, statsFile } from './paths.mjs';
 import { runningSessions, registryDir } from './sessions.mjs';
 import { adopt, apply, createState, prune, setTitle } from './state.mjs';
 import { createStats, dayKey, loadStats, record, saveStats, today } from './stats.mjs';
@@ -29,6 +29,8 @@ const RUNNING_EVERY_MS = 4_000;
 const MISSES_TO_LEAVE = 2;
 /** A session that just said goodbye isn't let back in while its process exits. */
 const ENDED_GRACE_MS = 60_000;
+/** A rename lands in a file; react this soon after it changes (debounced). */
+const WATCH_DEBOUNCE_MS = 120;
 /** Stats are written this long after the last change (and on close). */
 const SAVE_STATS_AFTER_MS = 2_000;
 const TYPES = {
@@ -45,7 +47,7 @@ function loopbackHost(hostHeader, port) {
   return allowed.includes(String(hostHeader).toLowerCase());
 }
 
-export async function startServer({ port, webDir, log = () => {}, writeServerFile = true, sessionsDir = registryDir(), stats: statsPath = statsFile() }) {
+export async function startServer({ port, webDir, log = () => {}, writeServerFile = true, sessionsDir = registryDir(), stats: statsPath = statsFile(), codexIndex = codexIndexPath() }) {
   const token = crypto.randomBytes(24).toString('hex');
   const state = createState();
   // Daily stats: loaded from disk, saved shortly after each change.
@@ -66,6 +68,7 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
   const clients = new Set();
   const titleReadAt = new Map(); // session id -> last read
   const misses = new Map();      // tracked session id -> checks it was missing from
+  const registryName = new Map(); // session id -> the name Claude Code lists it under
   const endedAt = new Map();     // session id -> when SessionEnd arrived
 
   /** Let in sessions that are running but not here yet; see off those whose
@@ -85,6 +88,11 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
         changed = true;
         log(`found running session · ${r.project ?? r.id.slice(0, 8)}`);
       }
+      // Renamed in Claude Code: the list has the new name at once.
+      if (r.name && registryName.get(r.id) !== r.name) {
+        registryName.set(r.id, r.name);
+        if (setTitle(state, r.id, r.name) && !changed) announceTitle(r.id);
+      }
     }
     for (const [id, s] of Object.entries(state.sessions)) {
       if (!s.tracked || ids.has(id)) continue;
@@ -95,6 +103,7 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       }
       misses.delete(id);
       titleReadAt.delete(id);
+      registryName.delete(id);
       delete state.sessions[id];
       changed = true;
       log(`session gone · ${s.project ?? id.slice(0, 8)}`);
@@ -107,12 +116,41 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     const s = state.sessions[ev.session];
     const codex = ev.provider === 'codex';
     if (!s || (!codex && !ev.transcript)) return;
+    if (registryName.has(ev.session)) return; // Claude Code's own list has the current name
     const last = titleReadAt.get(ev.session) ?? 0;
     if (s.title && !TITLE_EVENTS.has(ev.event) && Date.now() - last < TITLE_EVERY_MS) return;
     titleReadAt.set(ev.session, Date.now());
     const title = codex ? await readCodexTitle(ev.session) : await readTitle(ev.transcript);
     if (title && setTitle(state, ev.session, title)) {
       broadcast({ type: 'update', ts: Date.now(), event: { session: ev.session, event: 'TitleChanged' }, session: state.sessions[ev.session] });
+    }
+  }
+
+  const announceTitle = (id) =>
+    broadcast({ type: 'update', ts: Date.now(), event: { session: id, event: 'TitleChanged' }, session: state.sessions[id] });
+
+  /** Codex's session index changed (a rename, a new title): re-read its sessions' titles. */
+  async function refreshCodexTitles() {
+    for (const [id, s] of Object.entries(state.sessions)) {
+      if (s.provider !== 'codex') continue;
+      const title = await readCodexTitle(id, codexIndex);
+      if (title && setTitle(state, id, title)) announceTitle(id);
+    }
+  }
+
+  /** Watch a folder for changes (to one file, if named), debounced; null if it can't be watched. */
+  function watch(dir, file, onChange) {
+    let timer = null;
+    try {
+      const w = fs.watch(dir, (_, name) => {
+        if (file && name && name !== file) return;
+        clearTimeout(timer);
+        timer = setTimeout(onChange, WATCH_DEBOUNCE_MS);
+      });
+      w.on('error', () => w.close());
+      return { close: () => { clearTimeout(timer); w.close(); } };
+    } catch {
+      return null; // missing folder: the timers still catch changes, just later
     }
   }
 
@@ -205,6 +243,11 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
   }
 
   syncRunning();
+  // Renames show up at once: watch the files the names live in.
+  const watchers = [
+    sessionsDir && watch(sessionsDir, null, syncRunning),
+    codexIndex && watch(path.dirname(codexIndex), path.basename(codexIndex), refreshCodexTitles),
+  ].filter(Boolean);
   const timers = [
     setInterval(syncRunning, RUNNING_EVERY_MS),
     setInterval(() => {
@@ -225,9 +268,11 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     token,
     state,
     syncRunning, // checks now (tests; it also runs on a timer)
+    refreshCodexTitles,
     stats,
     close() {
       timers.forEach(clearInterval);
+      watchers.forEach((w) => w.close());
       if (saveTimer) saveNow();
       clients.forEach((res) => res.end());
       if (writeServerFile) {

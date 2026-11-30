@@ -2246,17 +2246,16 @@ pipBtn.addEventListener('click', popOut);
 document.getElementById('pip-back').addEventListener('click', () => pipWindow?.close());
 renderPipButton();
 
-// ── Power: small windows draw less; the loop draws only as often as needed ──
-// A small window (the pop-out, ?mini, a narrow tab) can't show fine detail, so
-// it renders fewer pixels and a smaller shadow map.
-const SMALL_SHADOW = 1024, FULL_SHADOW = 2048;
-function applyQuality(w) {
-  const small = MINI || !!pipWindow || w < COMPACT_BELOW_PX;
+// ── Power: the loop draws only as often as needed ──────────────
+// Sharpness: every window, the pop-out included, renders at the screen's own
+// pixel density (up to 2×). A small window is few pixels even at 2×, so
+// dropping the density there saved little and made it blurry on Retina.
+const SHADOW_SIZE = 2048;
+function applyQuality() {
   const dpr = (pipWindow ?? window).devicePixelRatio || 1;
-  renderer.setPixelRatio(Math.min(dpr, small ? 1.25 : 2));
-  const size = small ? SMALL_SHADOW : FULL_SHADOW;
-  if (sun.shadow.mapSize.x !== size) {
-    sun.shadow.mapSize.set(size, size);
+  renderer.setPixelRatio(Math.min(dpr, 2));
+  if (sun.shadow.mapSize.x !== SHADOW_SIZE) {
+    sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
     sun.shadow.map?.dispose();
     sun.shadow.map = null; // rebuilt at the new size on the next draw
   }
