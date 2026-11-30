@@ -12,6 +12,8 @@ export const statsFile = () => path.join(homeDir(), 'stats.json');
 /** Where the earlier name, cozy-agents, kept its files (for moving them over). */
 export const legacyHomeDir = () => path.join(os.homedir(), '.cozy-agents');
 export const hookScriptPath = () => path.join(homeDir(), 'hooks', 'relay.mjs');
+/** The Node the office last ran with; the hook launcher runs the relay with it. */
+export const nodePathFile = () => path.join(homeDir(), 'node-path');
 /** Codex keeps its user hooks in $CODEX_HOME/hooks.json (~/.codex by default). */
 export const codexHome = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 export const codexHooksPath = () => process.env.OFFICEPALS_CODEX_HOOKS || path.join(codexHome(), 'hooks.json');

@@ -34,29 +34,52 @@ const EVENTS = { claude: HOOK_EVENTS, codex: CODEX_EVENTS };
 const fileFor = (provider) => (provider === 'codex' ? codexHooksPath() : claudeSettingsPath());
 
 export const BACKUP_SUFFIX = '.officepals.backup';
-// The relay in the default ~/.officepals location; Codex runs it with "codex".
-const DEFAULT_SCRIPT = {
-  claude: /[\\/]\.officepals[\\/]hooks[\\/]relay\.mjs"?$/,
-  codex: /[\\/]\.officepals[\\/]hooks[\\/]relay\.mjs"? codex$/,
-};
-// Entries written under the earlier name, cozy-agents: replaced on install,
-// removed on uninstall. (Its relay talks to a server that no longer exists.)
-const LEGACY_SCRIPT = {
-  claude: /[\\/]\.cozy-agents[\\/]hooks[\\/]claude-hook\.mjs"?$/,
-  codex: /[\\/]\.cozy-agents[\\/]hooks[\\/]claude-hook\.mjs"? codex$/,
-};
-const isLegacy = (h, provider = 'claude') => h && typeof h.command === 'string' && LEGACY_SCRIPT[provider].test(h.command.trim());
-/** The hook command. Forward slashes on Windows too: Node takes them, and
+// On macOS and Linux the hook runs a small launcher next to the relay
+// (hooks/run-relay). It starts the relay with the Node the office last ran
+// with (~/.officepals/node-path: the CLI's, or the Mac app's own), else `node`
+// on PATH — so agents whose PATH has no node still reach the office, and the
+// command stays the same whoever installed it (Codex trusts hooks by command).
+// Windows runs the relay with `node` directly.
+const IS_WIN = (platform) => platform === 'win32';
+const suffix = (provider) => (provider === 'codex' ? ' codex' : '');
+const pattern = (file, provider) => new RegExp(`[\\\\/]\\.officepals[\\\\/]hooks[\\\\/]${file.replace('.', '\\.')}"?${suffix(provider)}$`);
+/** Our entries in the default ~/.officepals location, for this platform. */
+const currentPattern = (provider, platform = process.platform) => pattern(IS_WIN(platform) ? 'relay.mjs' : 'run-relay', provider);
+// Entries from earlier versions: replaced on install, removed on uninstall.
+// cozy-agents (this project's earlier name), and `node ".../relay.mjs"`
+// commands from before the launcher (on macOS and Linux).
+const stalePatterns = (provider, platform = process.platform) => [
+  new RegExp(`[\\\\/]\\.cozy-agents[\\\\/]hooks[\\\\/]claude-hook\\.mjs"?${suffix(provider)}$`),
+  ...(IS_WIN(platform) ? [] : [pattern('relay.mjs', provider)]),
+];
+const isLegacy = (h, provider = 'claude') =>
+  h && typeof h.command === 'string' && stalePatterns(provider).some((re) => re.test(h.command.trim()));
+
+/** The launcher script, written next to the relay (macOS and Linux). */
+export const LAUNCHER = `#!/bin/sh
+# officepals hook launcher: runs the relay with the Node the office last ran
+# with (../node-path), else node on PATH. With no Node it does nothing.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+NODE="$(cat "$DIR/../node-path" 2>/dev/null)"
+[ -x "$NODE" ] || NODE="$(command -v node 2>/dev/null)"
+[ -n "$NODE" ] || exit 0
+exec "$NODE" "$DIR/relay.mjs" "$@"
+`;
+export const launcherFor = (script) => path.join(path.dirname(script), 'run-relay');
+
+/** The hook command. On Windows, forward slashes: Node takes them, and
  *  Claude Code may run hooks through Git Bash, where a backslash escapes. */
 export const commandFor = (script, platform = process.platform, provider = 'claude') =>
-  `node "${platform === 'win32' ? script.replace(/\\/g, '/') : script}"${provider === 'codex' ? ' codex' : ''}`;
+  IS_WIN(platform)
+    ? `node "${script.replace(/\\/g, '/')}"${suffix(provider)}`
+    : `"${launcherFor(script)}"${suffix(provider)}`;
 
 /** One of our entries: the command we write for this install's relay, or a
  *  relay in the default ~/.officepals location (installs made before a
  *  custom home was set). */
 const isOurs = (h, script, provider = 'claude') =>
   h && typeof h.command === 'string' &&
-  (h.command.trim() === commandFor(script, undefined, provider) || DEFAULT_SCRIPT[provider].test(h.command.trim()));
+  (h.command.trim() === commandFor(script, undefined, provider) || currentPattern(provider).test(h.command.trim()));
 
 export class SettingsError extends Error {}
 
@@ -105,7 +128,7 @@ function replaceFile(tmp, file) {
   }
 }
 
-/** Hooks left by cozy-agents (this project's earlier name). */
+/** Hooks left by an earlier version (cozy-agents, or the pre-launcher command). */
 export function hasLegacyHooks(file = claudeSettingsPath(), provider = 'claude') {
   let data;
   try {
@@ -143,10 +166,11 @@ export function installHooks({ provider = 'claude', file = fileFor(provider), sc
   // The relay lives outside any npx cache, so it keeps working after a clean-up.
   fs.mkdirSync(path.dirname(script), { recursive: true, mode: 0o700 });
   fs.copyFileSync(fileURLToPath(new URL('./hook.mjs', import.meta.url)), script);
+  if (!IS_WIN(process.platform)) fs.writeFileSync(launcherFor(script), LAUNCHER, { mode: 0o755 });
 
   if (fs.existsSync(file) && !fs.existsSync(file + BACKUP_SUFFIX)) fs.copyFileSync(file, file + BACKUP_SUFFIX);
 
-  // cozy-agents' entries make way for ours.
+  // Earlier versions' entries make way for ours.
   let migrated = 0;
   for (const event of Object.keys(hooks)) {
     if (!Array.isArray(hooks[event])) continue;

@@ -7,7 +7,7 @@ import * as readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
 import { areHooksInstalled, hasLegacyHooks, installHooks, SettingsError, uninstallHooks } from '../src/install.mjs';
-import { claudeSettingsPath, codexHome, codexHooksPath, DEFAULT_PORT, legacyHomeDir, statsFile } from '../src/paths.mjs';
+import { claudeSettingsPath, codexHome, codexHooksPath, DEFAULT_PORT, homeDir, legacyHomeDir, nodePathFile, statsFile } from '../src/paths.mjs';
 import { startServer } from '../src/server.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf-8'));
@@ -89,13 +89,28 @@ function doInstall() {
   console.log('  Sessions started from now on will appear in the office.');
 }
 
+/** Note which Node runs the office: the hook launcher runs the relay with it
+ *  (the Mac app's own Node, or this one), whatever PATH an agent has. */
+function rememberNode() {
+  fs.mkdirSync(homeDir(), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(nodePathFile(), process.execPath + '\n', { mode: 0o644 });
+}
+
 /**
- * Coming from cozy-agents (this project's earlier name): its hooks are
- * swapped for ours (Claude Code, and Codex if it had them), and its daily
- * stats are copied over. Its folder is left as it was.
+ * Hooks from earlier versions are swapped for the current ones (Claude Code,
+ * and Codex if it had them): cozy-agents' (this project's earlier name), and
+ * the `node relay.mjs` ones from before the launcher. cozy-agents' daily
+ * stats are copied over; its folder is left as it was.
  */
 function migrateFromCozyAgents() {
   let moved = false;
+  const wasCozy = [claudeSettingsPath(), codexHooksPath()].some((f) => {
+    try {
+      return fs.readFileSync(f, 'utf-8').includes('.cozy-agents');
+    } catch {
+      return false;
+    }
+  });
   if (hasLegacyHooks() && !areHooksInstalled()) {
     installHooks();
     moved = true;
@@ -110,10 +125,14 @@ function migrateFromCozyAgents() {
     fs.copyFileSync(oldStats, statsFile());
     moved = true;
   }
-  if (moved) console.log('✓ cozy-agents is now officepals: moved your hooks and stats over.');
+  if (moved) {
+    console.log(wasCozy ? '✓ cozy-agents is now officepals: moved your hooks and stats over.' : '✓ Updated your hooks to this version.');
+    if (fs.existsSync(codexHome())) console.log(CODEX_TRUST);
+  }
 }
 
 async function start(args) {
+  rememberNode();
   migrateFromCozyAgents();
   if (areHooksInstalled()) {
     // Keep an earlier install current: refresh the relay script and add any
@@ -156,6 +175,17 @@ async function start(args) {
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  // Started by the Mac app: stop when the app is gone, however it went.
+  const parent = Number(process.env.OFFICEPALS_PARENT_PID);
+  if (Number.isInteger(parent) && parent > 1) {
+    setInterval(() => {
+      try {
+        process.kill(parent, 0);
+      } catch (err) {
+        if (err.code === 'ESRCH') stop();
+      }
+    }, 2000).unref();
+  }
 }
 
 async function main() {
@@ -170,6 +200,7 @@ async function main() {
     if (args.cmd === 'help') console.log(HELP);
     else if (args.cmd === 'version') console.log(pkg.version);
     else if (args.cmd === 'install') {
+      rememberNode();
       migrateFromCozyAgents();
       doInstall();
     }

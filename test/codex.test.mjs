@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { patchFiles, toEvent } from '../src/hook.mjs';
-import { areHooksInstalled, CODEX_EVENTS, installHooks, uninstallHooks } from '../src/install.mjs';
+import { areHooksInstalled, CODEX_EVENTS, installHooks, launcherFor, uninstallHooks } from '../src/install.mjs';
 import { readCodexTitle } from '../src/title.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-codex-'));
@@ -52,7 +52,7 @@ describe('Codex hooks: install', () => {
     assert.equal(installHooks({ provider: 'codex', file, script }).added, CODEX_EVENTS.length);
     const data = JSON.parse(fs.readFileSync(file, 'utf-8'));
     assert.deepEqual(Object.keys(data.hooks).sort(), [...CODEX_EVENTS].sort());
-    assert.equal(data.hooks.SessionStart[1].hooks[0].command, `node "${script}" codex`);
+    assert.equal(data.hooks.SessionStart[1].hooks[0].command, `"${launcherFor(script)}" codex`);
     assert.equal(areHooksInstalled(file, script, 'codex'), true);
     assert.equal(areHooksInstalled(file, script, 'claude'), false, 'a Codex entry is not a Claude one');
     assert.equal(uninstallHooks({ provider: 'claude', file, script }).removed, 0);

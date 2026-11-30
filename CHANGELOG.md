@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **officepals for Mac** (Apple Silicon): a menu-bar app with its own Node.js. A borderless mini window that floats above your work, the full office in its own window, the number of agents waiting on you in the menu bar, native notifications. Not signed by Apple yet: the first open needs System Settings → Privacy & Security → Open Anyway. Built by `mac/build.sh`.
+- Hooks now run a small launcher (`~/.officepals/hooks/run-relay`) that finds Node by itself (the one the office last ran with, else `node` on PATH), so agents without `node` on their PATH still reach the office, and the hook command no longer changes between the app and the CLI. Earlier entries are replaced automatically; Codex asks you to trust the hooks once more.
+
 ## 0.3.2 — 2026-11-30
 
 - A README that leads with why you'd use it, with a table of what each kind of work looks like in the office (English and Chinese).

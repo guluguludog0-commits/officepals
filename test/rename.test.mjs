@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { areHooksInstalled, hasLegacyHooks, installHooks, uninstallHooks } from '../src/install.mjs';
+import { areHooksInstalled, hasLegacyHooks, installHooks, launcherFor, uninstallHooks } from '../src/install.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'officepals-rename-'));
 const OLD = 'node "/Users/me/.cozy-agents/hooks/claude-hook.mjs"';
@@ -30,7 +30,7 @@ describe('moving over from cozy-agents', () => {
     const data = JSON.parse(fs.readFileSync(file, 'utf-8'));
     assert.equal(data.model, 'opus');
     assert.ok(!JSON.stringify(data).includes('.cozy-agents'));
-    assert.deepEqual(data.hooks.Stop.flatMap((g) => g.hooks).map((h) => h.command), ['say done', `node "${script}"`]);
+    assert.deepEqual(data.hooks.Stop.flatMap((g) => g.hooks).map((h) => h.command), ['say done', `"${launcherFor(script)}"`]);
     assert.equal(hasLegacyHooks(file), false);
     assert.equal(areHooksInstalled(file, script), true);
   });

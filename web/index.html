@@ -2058,6 +2058,7 @@ function askDetail(tool, cmd, label) {
   return tool ? `${toolName(tool, cmd)}${label ? ' · ' + label : ''}` : label ?? '';
 }
 
+let lastWaitingSent = -1;
 function renderApprovals(force) {
   if (!force && --hudTick > 0) return;
   hudTick = 8;
@@ -2075,6 +2076,10 @@ function renderApprovals(force) {
       }).join('');
   document.getElementById('s-run').innerHTML = `${agents.length + subs.length}${OVERFLOW.n ? ` <small title="${esc(T.overflow(OVERFLOW.n))}">+${OVERFLOW.n}</small>` : ''}`;
   document.getElementById('s-wait').textContent = waiting.length;
+  if (IN_APP && ALERTS_OWNER && waiting.length !== lastWaitingSent) {
+    lastWaitingSent = waiting.length;
+    toApp({ type: 'waiting', count: waiting.length });
+  }
   document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
   document.title = waiting.length ? T.titleWaiting(waiting.length) : 'officepals';
   pipChip.textContent = T.pipChip(waiting.length);
@@ -2100,6 +2105,22 @@ reqList.addEventListener('click', (e) => {
 const ALERTS_KEY = 'officepals-alerts';
 const MOOD_SEC = { strike: 180 };
 const alertBtn = document.getElementById('alert-toggle');
+// ── Inside the Mac app (officepals.app) ──────────────────────────
+// The app shows this page in its own windows and talks to it through a
+// message handler. One page, the mini window's (?owner), speaks for the
+// office: it reports how many are waiting (for the menu bar) and asks the
+// app for chimes and notifications, which the app plays and shows natively.
+const appBridge = window.webkit?.messageHandlers?.officepals ?? null;
+const IN_APP = !!appBridge;
+const ALERTS_OWNER = !IN_APP || new URLSearchParams(location.search).has('owner');
+function toApp(msg) {
+  try {
+    appBridge?.postMessage(msg);
+  } catch {
+    /* the app went away */
+  }
+}
+
 const canNotify = 'Notification' in window;
 const alerts = { on: (localStorage.getItem(ALERTS_KEY) ?? localStorage.getItem('cozy-agents-alerts')) === '1' };
 let audioCtx = null;
@@ -2121,6 +2142,10 @@ const CHIMES = {
   done: [523.25, 659.25, 783.99],   // rising: all done
 };
 function chime(kind = 'wait') {
+  if (IN_APP) {
+    if (alerts.on && ALERTS_OWNER) toApp({ type: 'chime', kind });
+    return;
+  }
   if (!alerts.on || !audioCtx) return;
   const notes = CHIMES[kind] ?? CHIMES.wait;
   notes.forEach((freq, i) => {
@@ -2139,6 +2164,10 @@ function chime(kind = 'wait') {
 }
 
 function notify(title, body, tag) {
+  if (IN_APP) {
+    if (alerts.on && ALERTS_OWNER) toApp({ type: 'notify', title, body, tag });
+    return;
+  }
   if (!alerts.on || !canNotify || Notification.permission !== 'granted') return;
   // Only when you aren't looking: the page is hidden, unfocused, or popped out.
   if (!document.hidden && document.hasFocus() && !pipWindow) return;
@@ -2169,7 +2198,7 @@ function alertDone(agent, ms) {
 }
 
 function renderAlertButton() {
-  const soundOnly = alerts.on && (!canNotify || Notification.permission !== 'granted');
+  const soundOnly = !IN_APP && alerts.on && (!canNotify || Notification.permission !== 'granted');
   alertBtn.textContent = alerts.on ? (soundOnly ? T.alertsSoundOnly : T.alertsOn) : T.alertsOff;
   alertBtn.classList.toggle('on', alerts.on);
   alertBtn.title = T.alertsHint;
@@ -2179,7 +2208,8 @@ alertBtn.addEventListener('click', async () => {
   if (alerts.on) {
     alerts.on = false;
   } else {
-    if (canNotify && Notification.permission === 'default') await Notification.requestPermission();
+    if (IN_APP) toApp({ type: 'askNotify' }); // the app asks macOS
+    else if (canNotify && Notification.permission === 'default') await Notification.requestPermission();
     alerts.on = true;
     chime(); // a sample, so you know what it sounds like
   }
@@ -2187,6 +2217,12 @@ alertBtn.addEventListener('click', async () => {
   renderAlertButton();
 });
 renderAlertButton();
+// The app's other window (or the menu) switched alerts: follow it.
+addEventListener('storage', (e) => {
+  if (e.key !== ALERTS_KEY) return;
+  alerts.on = e.newValue === '1';
+  renderAlertButton();
+});
 
 // ── Pop-out: the office in an always-on-top window (Document Picture-in-Picture) ──
 let pipWindow = null;
@@ -2210,6 +2246,7 @@ function renderPipButton() {
 }
 
 async function popOut() {
+  if (IN_APP) return toApp({ type: 'showMini' }); // the app has its own floating window
   if (pipWindow) return pipWindow.close();
   if (!canPip) {
     // No always-on-top windows here: open the compact view in a small window instead.

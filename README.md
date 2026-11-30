@@ -43,6 +43,19 @@ The first run asks to add officepals' hooks to `~/.claude/settings.json` — and
 | `npx officepals uninstall` | remove the hooks (nothing else is touched) |
 | `npx officepals --help` | all options |
 
+### Mac app
+
+Prefer an app to a terminal? **officepals for Mac** (Apple Silicon) brings its own Node.js, so there's nothing else to install.
+
+1. Download `officepals-<version>-arm64.dmg` from [Releases](https://github.com/guluguludog0-commits/officepals/releases) and drag officepals into Applications.
+2. The app isn't signed by Apple yet, so the first time macOS says it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** (once).
+3. It asks once to add the hooks, then lives in the menu bar:
+   - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner, ↗ opens the full office, × hides it;
+   - the **menu bar icon** shows how many agents are waiting on you; its menu shows or hides the mini window, opens the office, turns alerts on or off, adds or removes the hooks;
+   - alerts come as native notifications.
+
+The app and `npx officepals` share the same hooks; if an office is already running, the app uses it. Build it yourself with `mac/build.sh` (needs the Xcode Command Line Tools).
+
 ### What you'll see
 
 | Your agent… | In the office |
@@ -151,6 +164,19 @@ npx officepals
 | `npx officepals status` | 查看 hooks 装好了没有 |
 | `npx officepals uninstall` | 卸载 hooks（其他配置不动） |
 | `npx officepals --help` | 全部选项 |
+
+### Mac 小程序
+
+不想开终端？**officepals Mac 版**（Apple 芯片）自带 Node.js，不用再装别的。
+
+1. 从 [Releases](https://github.com/guluguludog0-commits/officepals/releases) 下载 `officepals-<版本>-arm64.dmg`，把 officepals 拖进"应用程序"。
+2. 这个应用还没有经过苹果签名，第一次打开时 macOS 会提示"无法验证开发者"。打开**系统设置 → 隐私与安全性**，往下翻，点**仍要打开**（只需一次）。
+3. 第一次运行会询问是否添加 hooks，之后它待在菜单栏里：
+   - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小，↗ 打开完整办公室，× 隐藏；
+   - **菜单栏图标**显示有几个 Agent 在等你；菜单里可以显示或隐藏小窗、打开办公室、开关提醒、添加或卸载 hooks；
+   - 提醒以系统原生通知的形式弹出。
+
+小程序和 `npx officepals` 用的是同一套 hooks；如果已经有办公室在运行，小程序会直接用它。想自己打包，运行 `mac/build.sh`（需要 Xcode Command Line Tools）。
 
 ### 你会看到什么
 
