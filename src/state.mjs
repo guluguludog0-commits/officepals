@@ -152,7 +152,9 @@ function endWait(s, w, ts) {
 }
 
 function wait(w, kind, ev, ts) {
-  if (!w.waiting) w.waiting = { kind, tool: ev.tool ?? w.tool, label: ev.label ?? w.label, since: ts };
+  if (!w.waiting) {
+    w.waiting = { kind, tool: ev.tool ?? w.tool, label: ev.label ?? w.label, cmd: ev.cmd ?? null, risk: ev.risk ?? null, since: ts };
+  }
 }
 
 /**

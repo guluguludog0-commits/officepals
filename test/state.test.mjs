@@ -59,7 +59,7 @@ describe('office state', () => {
       [1, ev('PreToolUse', { tool: 'Bash', label: 'npm' })],
       [2, ev('PermissionRequest', { tool: 'Bash', label: 'npm' })],
     ]);
-    assert.deepEqual(st.sessions.s1.waiting, { kind: 'permission', tool: 'Bash', label: 'npm', since: 2 });
+    assert.deepEqual(st.sessions.s1.waiting, { kind: 'permission', tool: 'Bash', label: 'npm', cmd: null, risk: null, since: 2 });
     apply(st, ev('PostToolUse', { tool: 'Bash' }), 30);
     assert.equal(st.sessions.s1.waiting, null);
   });

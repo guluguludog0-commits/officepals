@@ -80,7 +80,9 @@
   #card .chip { padding: 2px 8px; border-radius: 999px; background: rgba(143, 134, 184, 0.13); font-size: 11.5px; white-space: nowrap; }
   #card .chip b { font-weight: 600; color: var(--muted); margin-left: 3px; }
   #card .none { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
-  body.compact #card { top: 8px; right: 8px; left: 8px; width: auto; max-height: calc(100% - 16px); padding: 10px 12px; font-size: 11.5px; }
+  /* A narrow main window: below the title bar. The pop-out and ?mini have none. */
+  body.compact #card { top: 96px; right: 8px; left: 8px; width: auto; max-height: calc(100% - 104px); padding: 10px 12px; font-size: 11.5px; }
+  body.mini #card, body.pip #card { top: 8px; max-height: calc(100% - 16px); }
   #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
   #title .badge {
     display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
@@ -118,6 +120,11 @@
   .req .who { font-size: 13px; font-weight: 700; }
   .req .what { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
   .req .waited { font-size: 11.5px; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .risk { font-size: 11.5px; font-weight: 600; justify-self: start; padding: 1px 8px; border-radius: 999px; }
+  .risk.high { color: #c4383d; background: rgba(229, 72, 77, 0.12); }
+  .risk.medium { color: #b06a10; background: rgba(232, 145, 45, 0.14); }
+  .risk.low { color: #3f8f55; background: rgba(76, 175, 110, 0.13); }
+  #card .risk { display: inline-block; margin-top: 4px; }
   .req.hot .waited { color: var(--red); }
   .req button {
     grid-column: 2; grid-row: 1 / span 3; cursor: pointer; border: 0; border-radius: 12px;
@@ -237,6 +244,11 @@ const STRINGS = {
       waitingNow: (what, d) => `⏳ ${what} · 已等 ${d}` },
     hours: (h, m) => `${h}小时${m ? m + '分' : ''}`,
     statSub: (n, d) => `${n} 次 · 最长 ${d}`,
+    risk: { delete: '会删除文件', 'force-push': '强制推送，会覆盖远程历史', push: '推送到远程仓库', discard: '会丢掉没提交的改动',
+      publish: '会发布出去', sudo: '要管理员权限', 'pipe-shell': '下载脚本直接运行', perms: '改文件权限', kill: '结束进程',
+      'db-drop': '删数据库表', deploy: '部署到线上', network: '联网', install: '安装依赖', 'read-only': '只是查看，不改东西',
+      git: 'git 操作', 'runs-code': '运行项目代码', 'sensitive-write': '改密钥或配置文件', 'sensitive-read': '读密钥或配置文件',
+      'outside-write': '改项目外的文件', 'outside-read': '读项目外的文件', edit: '改项目里的文件', read: '读项目里的文件', web: '上网查资料' },
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
@@ -281,6 +293,11 @@ const STRINGS = {
       waitingNow: (what, d) => `⏳ ${what} · waiting ${d}` },
     hours: (h, m) => `${h}h${m ? ' ' + m + 'm' : ''}`,
     statSub: (n, d) => `${n}× · longest ${d}`,
+    risk: { delete: 'Deletes files', 'force-push': 'Force-push: rewrites remote history', push: 'Pushes to the remote', discard: 'Throws away uncommitted changes',
+      publish: 'Publishes', sudo: 'Needs admin rights', 'pipe-shell': 'Runs a downloaded script', perms: 'Changes file permissions', kill: 'Stops a process',
+      'db-drop': 'Drops a database table', deploy: 'Deploys to production', network: 'Goes online', install: 'Installs packages', 'read-only': 'Just looks, changes nothing',
+      git: 'A git command', 'runs-code': "Runs the project's code", 'sensitive-write': 'Edits keys or config', 'sensitive-read': 'Reads keys or config',
+      'outside-write': 'Edits a file outside the project', 'outside-read': 'Reads a file outside the project', edit: 'Edits a project file', read: 'Reads a project file', web: 'Looks something up online' },
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
@@ -1304,9 +1321,9 @@ class Agent {
     if (cmd === 'git') raiseFlag();
   }
 
-  async ask(kind, detail) {
+  async ask(kind, detail, risk = null) {
     const slot = YOU_SLOTS.find((s) => !agents.some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
-    this.wait = { kind, detail, sec: 0, slot };
+    this.wait = { kind, detail, risk, sec: 0, slot };
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}: ${esc(detail)}</span>`);
     renderApprovals(true);
     this.activity = null;
@@ -1483,11 +1500,11 @@ class Agent {
     this.thinkAt = null;
   }
 
-  liveAsk(kind, detail, since) {
+  liveAsk(kind, detail, since, risk = null) {
     if (this.wait) return;
     const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
     // A wait already past the strike when we first see it (a reload) doesn't alert again.
-    this.wait = { kind, detail: detail ?? '', sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
+    this.wait = { kind, detail: detail ?? '', risk, sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
     log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}${detail ? ': ' + esc(detail) : ''}</span>`);
     this.thinkAt = null;
@@ -1674,6 +1691,17 @@ function log(html) {
 }
 const reqList = document.getElementById('req-list');
 let hudTick = 0;
+const RISK_ICON = { high: '🔴', medium: '🟠', low: '🟢' };
+/** "🔴 Deletes files" for a permission request, judged by the hook relay. */
+function riskChip(risk) {
+  if (!risk || !RISK_ICON[risk.level] || !T.risk[risk.why]) return '';
+  return `<span class="risk ${risk.level}">${RISK_ICON[risk.level]} ${esc(T.risk[risk.why])}</span>`;
+}
+/** What a permission request is for: the tool, readably, and its label. */
+function askDetail(tool, cmd, label) {
+  return tool ? `${toolName(tool, cmd)}${label ? ' · ' + label : ''}` : label ?? '';
+}
+
 function renderApprovals(force) {
   if (!force && --hudTick > 0) return;
   hudTick = 8;
@@ -1685,6 +1713,7 @@ function renderApprovals(force) {
         return `<div class="req${m === 'steaming' || m === 'strike' ? ' hot' : ''}">` +
           `<span class="who" style="color:${css(a.shirt)}">${esc(a.name)}</span>` +
           `<span class="what">${esc(a.wait.detail)}</span>` +
+          riskChip(a.wait.risk) +
           `<span class="waited">${T.waited(fmt(a.wait.sec), MOOD_TEXT[m].replace(/^\S+\s/, ''))}</span>` +
           (a.wait.since !== undefined ? `<span class="go">${T.goTerminal}</span></div>` : `<button data-i="${agents.indexOf(a)}">${a.wait.kind === 'question' ? T.btnAnswer : T.btnApprove}</button></div>`);
       }).join('');
@@ -1841,7 +1870,7 @@ async function popOut() {
   for (const style of document.querySelectorAll('style')) win.document.head.append(style.cloneNode(true));
   win.document.title = 'cozy-agents';
   win.document.documentElement.lang = document.documentElement.lang;
-  win.document.body.classList.add('compact');
+  win.document.body.classList.add('compact', 'pip');
   win.document.body.append(app, pipChip);
   fitTo(win.innerWidth, win.innerHeight);
   win.addEventListener('resize', () => fitTo(win.innerWidth, win.innerHeight));
@@ -1932,6 +1961,7 @@ function renderCard() {
   const now = a.wait
     ? `<div class="now waiting">${esc(T.card.waitingNow(T.ask[a.wait.kind] ?? T.ask.permission, fmt(a.wait.sec)))}</div>`
     : `<div class="now">${esc(a.status)}</div>`;
+  const askLine = a.wait ? `<div class="task">${esc(a.wait.detail)}</div>${riskChip(a.wait.risk)}` : '';
   const turn = a.turnStartedAt
     ? [T.card.turn, span((Date.now() - a.turnStartedAt) / 1000)]
     : [T.card.lastTurn, info.lastTurnMs != null ? span(info.lastTurnMs / 1000) : T.card.none];
@@ -1943,6 +1973,7 @@ function renderCard() {
     `<div class="head"><span class="dot" style="background:${css(a.shirt)}"></span><span class="nm">${esc(a.name)}</span>` +
     `<span class="proj">${esc(a.project ?? '')}</span><button class="x" title="${esc(T.card.close)}">×</button></div>` +
     now +
+    askLine +
     (a.task ? `<div class="task">📋 ${esc(a.task)}</div>` : '') +
     `<div class="grid">` +
     `<div><span class="k">${turn[0]}</span><span class="v">${esc(turn[1])}</span></div>` +
@@ -2101,7 +2132,7 @@ function runDemo() {
     for (;;) {
       for (let i = 0; i < 2; i++) { await nova.work(...randomWork()); await sleep(2400); await progress(nova); }
       await nova.goTo(nova.home, nova.homeFace);
-      nova.ask('permission', 'npm publish --access public');
+      nova.ask('permission', askDetail('Bash', null, 'npm publish --access public'), { level: 'high', why: 'publish' });
       await until(() => !nova.wait, 60000);
       nova.resolve();
       await sleep(800);
@@ -2254,7 +2285,7 @@ function runLive() {
     a.applySession(sess, false); // a snapshot: lists already up don't need writing
     applyTurn(a, sess);
     const w = sess.waiting;
-    if (w && !a.wait) a.liveAsk(w.kind, w.label ?? w.tool, toClient(w.since));
+    if (w && !a.wait) a.liveAsk(w.kind, w.kind === 'permission' ? askDetail(w.tool, w.cmd, w.label) : w.label ?? w.tool, toClient(w.since), w.risk);
     else if (!w && a.wait) a.resolve({ quiet: true });
     if (!w) {
       if (sess.tool) a.liveWork(sess.tool, sess.label, sess.cmd);
@@ -2263,7 +2294,8 @@ function runLive() {
     }
     for (const [id, sub] of Object.entries(sess.subagents ?? {})) {
       const h = helper(a, id, sub.type);
-      if (sub.waiting && !h.wait) h.liveAsk(sub.waiting.kind, sub.waiting.label ?? sub.waiting.tool, toClient(sub.waiting.since));
+      const sw = sub.waiting;
+      if (sw && !h.wait) h.liveAsk(sw.kind, sw.kind === 'permission' ? askDetail(sw.tool, sw.cmd, sw.label) : sw.label ?? sw.tool, toClient(sw.since), sw.risk);
       else if (sub.tool && !h.wait) h.liveWork(sub.tool, sub.label, sub.cmd);
     }
     for (const [id, h] of helpers) if (h.parent === a && !(id in (sess.subagents ?? {}))) { h.leave(); helpers.delete(id); }
@@ -2301,7 +2333,7 @@ function runLive() {
         if (QUESTION[ev.tool]) h.liveAsk(QUESTION[ev.tool], ev.label ?? ev.tool, now);
         else h.liveWork(ev.tool, ev.label, ev.cmd);
       } else if (ev.event === 'PermissionRequest' || (ev.event === 'Notification' && ev.notification === 'permission_prompt')) {
-        h.liveAsk('permission', ev.label ?? ev.tool, now);
+        h.liveAsk('permission', askDetail(ev.tool, ev.cmd, ev.label), now, ev.risk);
       } else if (ev.event === 'PostToolUse' || ev.event === 'PostToolUseFailure') {
         if (ev.tool === 'Bash' && ev.cmd === 'test') testResult(ev.event === 'PostToolUse', h);
         if (h.wait) h.resolve();
@@ -2324,7 +2356,7 @@ function runLive() {
         else a.liveWork(ev.tool, ev.label, ev.cmd);
         break;
       case 'PermissionRequest':
-        a.liveAsk('permission', [ev.tool, ev.label].filter(Boolean).join(' · '), now);
+        a.liveAsk('permission', askDetail(ev.tool, ev.cmd, ev.label), now, ev.risk);
         break;
       case 'Notification':
         if (ev.notification === 'permission_prompt') a.liveAsk('permission', ev.tool ?? '', now);

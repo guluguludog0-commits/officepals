@@ -59,7 +59,7 @@ node bin/cozy-agents.mjs
 
 ### Privacy
 
-Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the kind of a shell command (test, build, install, git or look, never the command itself), the session's to-do list (each step's title, clipped, and its status) and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. It also checks Claude Code's list of running sessions (`~/.claude/sessions`: session ids, folders, names, busy or idle) so that sessions already open show up at once and closed ones leave within seconds. Daily totals (how often and how long agents waited on you, how many turns they finished) are kept in `~/.cozy-agents/stats.json`, numbers only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
+Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the kind of a shell command (test, build, install, git or look, never the command itself), for a permission request how risky it looks (judged inside the relay, e.g. "deletes files"), the question or plan title it asks you about, the session's to-do list (each step's title, clipped, and its status) and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. It also checks Claude Code's list of running sessions (`~/.claude/sessions`: session ids, folders, names, busy or idle) so that sessions already open show up at once and closed ones leave within seconds. Daily totals (how often and how long agents waited on you, how many turns they finished) are kept in `~/.cozy-agents/stats.json`, numbers only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
 
 ### Roadmap
 
@@ -105,7 +105,7 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 
 **一条命令启动：** `npx cozy-agents`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx cozy-agents uninstall` 即可完整卸载。
 
-所有数据只在你的电脑上，不记录提示词、代码和命令内容（终端命令只转发类型，比如"测试""git"）。待办清单会转发每一步的标题（截短）和状态，用来画白板。每天的统计（等了你几次、多久，完成几轮）只记数字，存在 `~/.cozy-agents/stats.json`。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。服务器还会查看 Claude Code 正在运行的会话列表（`~/.claude/sessions` 里的会话 id、文件夹、名字和忙闲状态），这样已经开着的会话一启动就能看到，关掉的会话几秒内就会离开。
+所有数据只在你的电脑上，不记录提示词、代码和命令内容（终端命令只转发类型，比如"测试""git"；需要你批准时，风险由 hook 脚本在本地判断，只转发"会删除文件"这类结论；提问和审批计划会转发问题本身和计划标题）。待办清单会转发每一步的标题（截短）和状态，用来画白板。每天的统计（等了你几次、多久，完成几轮）只记数字，存在 `~/.cozy-agents/stats.json`。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。服务器还会查看 Claude Code 正在运行的会话列表（`~/.claude/sessions` 里的会话 id、文件夹、名字和忙闲状态），这样已经开着的会话一启动就能看到，关掉的会话几秒内就会离开。
 
 ## License
 

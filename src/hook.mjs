@@ -127,6 +127,57 @@ export function commandKind(command) {
   return KIND_ORDER.find((k) => kinds.has(k));
 }
 
+// How risky a permission request is, judged here so the command itself never
+// has to leave: only { level: 'high' | 'medium' | 'low', why } does.
+const SENSITIVE_FILE = /(^|[\\/])(\.env(\.[\w.-]+)?$|\.ssh[\\/]|id_(rsa|ed25519|ecdsa|dsa)\b|\.aws[\\/]|\.npmrc$|\.netrc$|\.pypirc$|\.git-credentials$|[^\\/]*(credential|secret)[^\\/]*$|[^\\/]+\.(pem|key|p12|pfx)$|\.(zsh|bash)rc$|\.(bash_)?profile$|\.claude[\\/]settings[^\\/]*\.json$)/i;
+const BASH_RISKS = [
+  [/\bsudo\b/, 'high', 'sudo'],
+  [/\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(ba|z)?sh\b/, 'high', 'pipe-shell'],
+  [/\brm\s+(-[a-zA-Z]*[rRf][a-zA-Z]*\s+)+/, 'high', 'delete'],
+  [/\bgit\s+push\b[^;&|]*(--force\b|--force-with-lease\b|\s-f\b)/, 'high', 'force-push'],
+  [/\bgit\s+(reset\s+--hard|clean\s+-[a-zA-Z]*f|checkout\s+--\s|restore\s+(\.|--staged\s+\.|--worktree))/, 'high', 'discard'],
+  [/\b(npm|yarn|pnpm|bun)\s+publish\b|\bcargo\s+publish\b|\btwine\s+upload\b|\bgh\s+release\s+create\b|\bgem\s+push\b/, 'high', 'publish'],
+  [/\b(drop\s+(table|database|schema)|truncate\s+table)\b/i, 'high', 'db-drop'],
+  [/\bterraform\s+(apply|destroy)\b|\bkubectl\s+(apply|delete)\b|\bvercel\b[^;&|]*--prod\b|\bfly(ctl)?\s+deploy\b|\bfirebase\s+deploy\b|\bnetlify\s+deploy\b[^;&|]*--prod\b/, 'high', 'deploy'],
+  [/\bgit\s+push\b/, 'medium', 'push'],
+  [/\b(chmod|chown)\b/, 'medium', 'perms'],
+  [/\b(kill|pkill|killall)\b/, 'medium', 'kill'],
+  [/\brm\b/, 'medium', 'delete'],
+  [/\b(curl|wget|ssh|scp|rsync|nc)\b/, 'medium', 'network'],
+];
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+
+/** Is `file` inside the project folder `cwd`? (Unknown: assume so.) */
+function insideProject(file, cwd) {
+  if (typeof cwd !== 'string' || !cwd) return true;
+  const rel = path.relative(cwd, path.resolve(cwd, file));
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+export function riskOf(tool, input, cwd) {
+  if (!input || typeof input !== 'object') return undefined;
+  if (tool === 'Bash') {
+    const line = String(input.command ?? '');
+    for (const [re, level, why] of BASH_RISKS) if (re.test(line)) return { level, why };
+    const kind = commandKind(line);
+    if (kind === 'install') return { level: 'medium', why: 'install' };
+    if (kind === 'look') return { level: 'low', why: 'read-only' };
+    if (kind === 'git') return { level: 'low', why: 'git' };
+    if (kind === 'test' || kind === 'build') return { level: 'low', why: 'runs-code' };
+    return undefined;
+  }
+  const writes = WRITE_TOOLS.has(tool);
+  if (writes || tool === 'Read') {
+    const file = input.file_path ?? input.notebook_path;
+    if (typeof file !== 'string' || !file) return undefined;
+    if (SENSITIVE_FILE.test(file)) return { level: 'high', why: writes ? 'sensitive-write' : 'sensitive-read' };
+    if (!insideProject(file, cwd)) return { level: 'medium', why: writes ? 'outside-write' : 'outside-read' };
+    return { level: 'low', why: writes ? 'edit' : 'read' };
+  }
+  if (tool === 'WebFetch' || tool === 'WebSearch') return { level: 'low', why: 'web' };
+  return undefined;
+}
+
 /** A short, harmless label for what a tool call is about. */
 export function labelFor(tool, input) {
   if (!input || typeof input !== 'object') return undefined;
@@ -151,6 +202,14 @@ export function labelFor(tool, input) {
     case 'Task':
     case 'Agent':
       return clip(input.subagent_type) ?? clip(input.description);
+    case 'AskUserQuestion':
+      // What it wants to know (Claude's own words, clipped).
+      return clip(Array.isArray(input.questions) ? input.questions[0]?.question : input.question, 60);
+    case 'ExitPlanMode': {
+      // The plan's title: its first line.
+      const first = String(input.plan ?? '').split('\n').find((l) => l.trim());
+      return clip(first?.replace(/^[#>*\-\s]+/, ''), 60);
+    }
     default:
       return undefined;
   }
@@ -176,6 +235,10 @@ export function toEvent(raw) {
   if (raw.tool_name === 'Bash') {
     const kind = commandKind(raw.tool_input?.command);
     if (kind) out.cmd = kind;
+  }
+  if (event === 'PermissionRequest') {
+    const risk = riskOf(raw.tool_name, raw.tool_input, raw.cwd);
+    if (risk) out.risk = risk;
   }
   // The session's own log, so the office can read the title Claude Code gave
   // the conversation. Only the path is sent; the server reads it locally.
