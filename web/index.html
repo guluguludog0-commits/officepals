@@ -55,6 +55,7 @@
   .stat { padding: 12px 16px; min-width: 104px; }
   .stat .k { font-size: 11px; color: var(--muted); }
   .stat .v { margin-top: 4px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 13px; font-weight: 600; color: var(--muted); cursor: help; }
   .stat.alert { background: rgba(255, 236, 236, 0.8); border-color: rgba(229, 72, 77, 0.35); }
   .stat.alert .v { color: var(--red); }
 
@@ -344,7 +345,7 @@ at(rbox(15.4, 3.6, 0.45, 0.15, 0xfaf1e7), 0, 1.75, -5.45);           // back wal
 at(rbox(0.45, 3.6, 11.4, 0.15, 0xf6ebe0), -7.45, 1.75, 0);           // left wall
 at(rbox(15.2, 0.24, 0.12, 0.05, 0xe7cdb2), 0, 0.12, -5.2);           // skirting
 at(rbox(0.12, 0.24, 11.2, 0.05, 0xe7cdb2), -7.2, 0.12, 0);
-at(rbox(10.6, 0.04, 3.4, 0.02, 0xcfd9ff), 0, 0.04, -0.45);           // rug under the desks
+at(rbox(10.6, 0.04, 4.4, 0.02, 0xcfd9ff), 0, 0.04, 0);               // rug under the desks
 at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.04, 3.4);            // rug under your desk
 
 // Window with sky light
@@ -392,22 +393,35 @@ plant(-6.6, 4.6, 0.9);
 plant(2.9, -4.7, 0.8);
 
 // Agent desks (agents sit behind them, facing you)
-const DESKS = [-3.3, 0, 3.3].map((x) => {
+// Agent desks: two rows back to back (pods). The back row faces you, so it
+// fills first; the front row sits facing it. Each desk's agent stands in
+// front of its chair, facing its monitor.
+const DESK_ROW_Z = 0.6;          // desk centres at z = ∓0.6
+const DESK_SPOT = 0.95;          // where the agent stands, from the desk centre
+const MUG_COLORS = [0xff9ec7, 0x9fd3ff, 0xb8e986, 0xffd36b, 0xc7a8ff, 0xff8f70];
+const DESKS = [
+  ...[-3.3, 0, 3.3].map((x) => ({ x, row: 'back' })),
+  ...[-3.3, 0, 3.3].map((x) => ({ x, row: 'front' })),
+].map(({ x, row }, i) => {
+  const back = row === 'back';
+  const z = back ? -DESK_ROW_Z : DESK_ROW_Z;
   const g = new THREE.Group();
   at(rbox(2.3, 0.12, 1.15, 0.05, 0xfffaf3), 0, 0.82, 0, 0, g);
   for (const [lx, lz] of [[-1, -0.45], [1, -0.45], [-1, 0.45], [1, 0.45]]) at(cyl(0.05, 0.05, 0.8, 0xd9c8b4), lx, 0.4, lz, 0, g);
-  const monitor = at(rbox(1.1, 0.66, 0.08, 0.04, 0x40445a), 0, 1.3, 0.18, 0, g);
+  at(rbox(1.1, 0.66, 0.08, 0.04, 0x40445a), 0, 1.3, 0.18, 0, g);
   at(cyl(0.04, 0.04, 0.3, 0x40445a), 0, 1.0, 0.18, 0, g);
   const logo = new THREE.Mesh(new THREE.CircleGeometry(0.09, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   at(logo, 0, 1.3, 0.225, 0, g);
   at(rbox(0.7, 0.04, 0.25, 0.02, 0xe9e4f0), 0, 0.9, -0.2, 0, g);       // keyboard
-  const mug = at(cyl(0.08, 0.07, 0.16, [0xff9ec7, 0x9fd3ff, 0xb8e986][Math.round(x / 3.3) + 1]), 0.8, 0.96, -0.2, 0, g);
+  const mug = at(cyl(0.08, 0.07, 0.16, MUG_COLORS[i % MUG_COLORS.length]), 0.8, 0.96, -0.2, 0, g);
   // chair
   at(rbox(0.7, 0.12, 0.7, 0.06, 0x8f86b8), 0, 0.5, -1.0, 0, g);
   at(rbox(0.7, 0.75, 0.12, 0.06, 0x8f86b8), 0, 0.88, -1.38, 0, g);
   at(cyl(0.05, 0.05, 0.45, 0x5b5470), 0, 0.22, -1.0, 0, g);
-  at(g, x, 0, 0);
-  return { x, logo, spot: new THREE.Vector3(x, 0, -0.95), mug };
+  // The desk is built for an agent on its -z side; the front row turns round.
+  at(g, x, 0, z, back ? 0 : Math.PI);
+  const face = back ? 0 : Math.PI;
+  return { x, row, logo, mug, face, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
 });
 
 // Bookshelf
@@ -505,7 +519,7 @@ let deskLamp;
 }
 
 // ── Walking: two aisles plus side aisles around the desks ───────
-const BACK_AISLE = -2.3, FRONT_AISLE = 2.0, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.7;
+const BACK_AISLE = -2.4, FRONT_AISLE = 2.45, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.7;
 function route(from, to) {
   const aisle = (p) => (p.z < 0.9 ? BACK_AISLE : FRONT_AISLE);
   const a = aisle(from), b = aisle(to);
@@ -637,13 +651,13 @@ let totalWaitSec = 0;
 const agents = [];
 
 class Agent {
-  constructor({ name, color, look, home, project, sub = false }) {
-    Object.assign(this, { name, shirt: color, project, home, sub, t: Math.random() * 10 });
+  constructor({ name, color, look, home, homeFace = 0, project, sub = false }) {
+    Object.assign(this, { name, shirt: color, project, home, homeFace, sub, t: Math.random() * 10 });
     this.ch = makeCharacter({ shirt: color, ...look }, sub ? 0.58 : 1);
     this.pos = home.clone();
     this.ch.root.position.copy(this.pos);
-    this.facing = 0;
-    this.faceTarget = 0;
+    this.facing = homeFace;
+    this.faceTarget = homeFace;
     this.path = [];
     this.activity = null;
     this.status = T.justArrived;
@@ -750,7 +764,7 @@ class Agent {
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${this.status}`);
     this.activity = null;
     if (key) await this.goTo(SPOTS[key].pos, SPOTS[key].face);
-    else await this.goTo(this.home, 0);
+    else await this.goTo(this.home, this.homeFace);
     this.activity = key ? SPOTS[key].act : 'type';
   }
 
@@ -811,7 +825,7 @@ class Agent {
     this.status = `${name}${label ? ' ' + label : ''}`;
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${esc(this.status)}`);
     if (key) this.walkTo(SPOTS[key].pos.clone().add(this.sub ? new THREE.Vector3(0.8, 0, 0.2) : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
-    else if (!this.sub) this.walkTo(this.home, 0, 'type');
+    else if (!this.sub) this.walkTo(this.home, this.homeFace, 'type');
   }
 
   liveAsk(kind, detail, since) {
@@ -979,7 +993,7 @@ function renderApprovals(force) {
           `<span class="waited">${T.waited(fmt(a.wait.sec), MOOD_TEXT[m].replace(/^\S+\s/, ''))}</span>` +
           (a.wait.since !== undefined ? `<span class="go">${T.goTerminal}</span></div>` : `<button data-i="${agents.indexOf(a)}">${a.wait.kind === 'question' ? T.btnAnswer : T.btnApprove}</button></div>`);
       }).join('');
-  document.getElementById('s-run').textContent = agents.length + subs.length;
+  document.getElementById('s-run').innerHTML = `${agents.length + subs.length}${OVERFLOW.n ? ` <small title="${esc(T.overflow(OVERFLOW.n))}">+${OVERFLOW.n}</small>` : ''}`;
   document.getElementById('s-wait').textContent = waiting.length;
   document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
   document.getElementById('s-total').textContent = fmt(totalWaitSec + waiting.reduce((n, a) => n + a.wait.sec, 0));
@@ -991,6 +1005,7 @@ reqList.addEventListener('click', (e) => {
 
 // ── Shared ──────────────────────────────────────────────────────
 const deskOf = new Map();
+const OVERFLOW = { n: 0 };   // live sessions waiting for a free desk
 const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
@@ -1041,12 +1056,12 @@ function runDemo() {
     await sleep(2600);
     for (;;) {
       for (let i = 0; i < 2; i++) { await nova.work(...randomWork()); await sleep(2400); }
-      await nova.goTo(nova.home, 0);
+      await nova.goTo(nova.home, nova.homeFace);
       nova.ask('permission', 'npm publish --access public');
       await until(() => !nova.wait, 60000);
       nova.resolve();
       await sleep(800);
-      await nova.goTo(nova.home, 0);
+      await nova.goTo(nova.home, nova.homeFace);
       nova.activity = 'type';
       await sleep(2500);
     }
@@ -1061,7 +1076,7 @@ function runDemo() {
       echo.ask('question', T.demoQuestion);
       await until(() => !echo.wait, 9000);
       echo.resolve();
-      await echo.goTo(echo.home, 0);
+      await echo.goTo(echo.home, echo.homeFace);
       echo.activity = 'type';
       await sleep(3000);
     }
@@ -1077,7 +1092,7 @@ function runLive() {
   const QUESTION = { AskUserQuestion: 'question', ExitPlanMode: 'plan' };
   const bySession = new Map();   // session id -> Agent
   const helpers = new Map();     // sub-agent id -> Agent
-  const overflow = new Set();    // sessions with no free desk
+  const overflow = new Map();    // sessions with no free desk: id -> latest session state
   let skew = 0;                  // server clock - client clock
 
   const hash = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -1085,14 +1100,16 @@ function runLive() {
 
   function updateEmpty() {
     emptyCard.hidden = bySession.size > 0;
-    if (overflow.size) document.getElementById('s-run').title = T.overflow(overflow.size);
+    OVERFLOW.n = overflow.size;
+    renderApprovals(true);
   }
 
   function coworker(sess) {
     if (bySession.has(sess.id)) return bySession.get(sess.id);
     const desk = DESKS.find((d) => ![...bySession.values()].some((a) => a.desk === d));
     if (!desk) {
-      overflow.add(sess.id);
+      overflow.set(sess.id, sess);
+      updateEmpty();
       return null;
     }
     const used = new Set([...bySession.values()].map((a) => a.shirt));
@@ -1103,6 +1120,7 @@ function runLive() {
       color,
       look: { hairColor: HAIR[(h >> 4) % HAIR.length] },
       home: desk.spot,
+      homeFace: desk.face,
       project: '#' + sess.id.slice(0, 4),
     });
     a.desk = desk;
@@ -1124,6 +1142,13 @@ function runLive() {
     log(`<b style="color:${css(a.shirt)}">${esc(a.name)}</b> ${T.left}`);
     a.leave();
     bySession.delete(sessionId);
+    // A desk just freed up: seat the longest-waiting overflow session.
+    const [nextId, nextSess] = overflow.entries().next().value ?? [];
+    if (nextId) {
+      overflow.delete(nextId);
+      const b = coworker(nextSess);
+      if (b) sync(b, nextSess);
+    }
     updateEmpty();
   }
 
@@ -1149,7 +1174,7 @@ function runLive() {
       else if (sess.phase === 'idle') a.goIdle();
       else {
         a.status = T.thinking;
-        a.walkTo(a.home, 0, 'type');
+        a.walkTo(a.home, a.homeFace, 'type');
       }
     }
     for (const [id, sub] of Object.entries(sess.subagents ?? {})) {
@@ -1162,6 +1187,7 @@ function runLive() {
 
   function onSnapshot(msg) {
     skew = msg.now - Date.now();
+    for (const id of [...overflow.keys()]) if (!(id in msg.sessions)) overflow.delete(id);
     for (const id of [...bySession.keys()]) if (!(id in msg.sessions)) dismiss(id);
     for (const sess of Object.values(msg.sessions).sort((x, y) => x.firstSeen - y.firstSeen)) {
       const a = coworker(sess);
@@ -1200,7 +1226,7 @@ function runLive() {
       case 'UserPromptSubmit':
         if (a.wait) a.resolve({ quiet: true });
         a.status = T.newTask;
-        a.walkTo(a.home, 0, 'type');
+        a.walkTo(a.home, a.homeFace, 'type');
         break;
       case 'PreToolUse':
         if (a.wait && !QUESTION[ev.tool]) a.resolve();
@@ -1217,7 +1243,7 @@ function runLive() {
       case 'PostToolUseFailure':
         if (a.wait) {
           a.resolve();
-          a.walkTo(a.home, 0, 'type'); // after the cheer, back to the desk
+          a.walkTo(a.home, a.homeFace, 'type'); // after the cheer, back to the desk
         }
         break;
       case 'Stop':

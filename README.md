@@ -52,7 +52,7 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 - [x] 3D office prototype: walking, working, moods, strike, approvals
 - [x] Live data from Claude Code hooks (sessions, tools, sub-agents, permission waits)
 - [ ] One-command start: `npx cozy-agents`
-- [ ] More than three desks
+- [x] Six desks in two pods; extra sessions wait for the next free desk
 - [ ] How long did your agents wait on you? Daily stats
 - [ ] More agents: Codex, Gemini CLI, …
 
