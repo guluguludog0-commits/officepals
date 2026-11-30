@@ -11,6 +11,8 @@ import WebKit
 
 let PORT = 4747
 let OFFICE = "http://127.0.0.1:\(PORT)/"
+/// Sent by a second copy that was opened: the running one shows its mini window.
+let SHOW_NOTE = Notification.Name("io.github.guluguludog0-commits.officepals.show")
 
 // MARK: - Strings (Chinese when the system prefers it)
 
@@ -164,13 +166,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".officepals")
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    // One at a time.
+    // One at a time: opened again (from anywhere), the running one shows its window.
     let mine = NSRunningApplication.current
-    if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
-      .first(where: { $0 != mine }) {
-      other.activate()
+    if NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+      .contains(where: { $0 != mine }) {
+      DistributedNotificationCenter.default().postNotificationName(SHOW_NOTE, object: nil, userInfo: nil, deliverImmediately: true)
       NSApp.terminate(nil)
       return
+    }
+    DistributedNotificationCenter.default().addObserver(forName: SHOW_NOTE, object: nil, queue: .main) { [weak self] _ in
+      self?.showMini()
     }
     UNUserNotificationCenter.current().delegate = self
     setUpMenuBar()

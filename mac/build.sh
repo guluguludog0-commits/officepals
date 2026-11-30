@@ -1,7 +1,10 @@
 #!/bin/bash
 # Build officepals.app and a DMG for Apple Silicon Macs.
 #
-#   mac/build.sh            → mac/dist/officepals.app, mac/dist/officepals-<version>-arm64.dmg
+#   mac/build.sh            → mac/dist/officepals-<version>-arm64.dmg
+#                             (and mac/dist/app.noindex/officepals.app; the .noindex
+#                             folder keeps it out of Spotlight, so searching for
+#                             officepals finds only the copy you installed)
 #
 # Needs the Command Line Tools (swiftc, codesign, iconutil, hdiutil) and curl.
 # The app bundles the official Node.js build (checked against nodejs.org's
@@ -17,7 +20,7 @@ ARCH=arm64
 VERSION="$(sed -nE 's/^  "version": "([^"]+)".*/\1/p' package.json)"
 DIST="$ROOT/mac/dist"
 CACHE="$ROOT/mac/.cache"
-APP="$DIST/officepals.app"
+APP="$DIST/app.noindex/officepals.app"
 
 echo "officepals $VERSION for Mac ($ARCH), with Node.js $NODE_VERSION"
 mkdir -p "$DIST" "$CACHE"
@@ -51,7 +54,7 @@ swiftc -swift-version 5 -O -target "$ARCH-apple-macos13.0" \
 
 # 3. The app bundle.
 echo "· assembling officepals.app"
-rm -rf "$APP"
+rm -rf "$APP" "$DIST/officepals.app" # (where earlier builds put it)
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/app"
 cp "$DIST/build/officepals" "$APP/Contents/MacOS/officepals"
 sed "s/__VERSION__/$VERSION/g" "$ROOT/mac/Info.plist" > "$APP/Contents/Info.plist"
@@ -74,13 +77,14 @@ codesign --verify --strict "$APP"
 
 # 5. The DMG: the app and a shortcut to Applications.
 echo "· making the DMG"
-STAGE="$DIST/build/dmg"
+STAGE="$DIST/build.noindex/dmg"
 rm -rf "$STAGE" && mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 DMG="$DIST/officepals-$VERSION-$ARCH.dmg"
 rm -f "$DMG"
 hdiutil create -quiet -volname "officepals" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+rm -rf "$STAGE" # its copy of the app would show up in Spotlight next to the real one
 
 echo "✓ $APP"
 echo "✓ $DMG ($(du -h "$DMG" | cut -f1))"
