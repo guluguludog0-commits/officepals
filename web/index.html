@@ -207,7 +207,7 @@ const STRINGS = {
     resolved: (kind, n, d) => `✓ 你${kind === 'question' ? '回答了' : '批准了'} ${n}（它等了 ${d}）`,
     allGood: '大家都在安心干活 ☕', waited: (d, m) => `已等 ${d} · ${m}`, goTerminal: '去终端处理 ↗', btnAnswer: '回答', btnApprove: '批准',
     arrived: '来上班了 👋', left: '下班了', helper: '小助手', spawned: (t) => `派出小助手${t ? '「' + t + '」' : ''}`,
-    overflow: (n) => `另有 ${n} 个会话没有空工位`, planLabel: '审批计划', questionLabel: '回答问题',
+    overflow: (n) => `另有 ${n} 个会话在排队，等空出位置`, planLabel: '审批计划', questionLabel: '回答问题',
     demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
     toggle: 'EN',
     alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）',
@@ -237,7 +237,7 @@ const STRINGS = {
     resolved: (kind, n, d) => `✓ You ${kind === 'question' ? 'answered' : 'approved'} ${n} (kept waiting ${d})`,
     allGood: 'Everyone is busy working ☕', waited: (d, m) => `Waiting ${d} · ${m}`, goTerminal: 'Answer in your terminal ↗', btnAnswer: 'Answer', btnApprove: 'Approve',
     arrived: 'clocked in 👋', left: 'clocked out', helper: 'Helper', spawned: (t) => `sent out a helper${t ? ' (' + t + ')' : ''}`,
-    overflow: (n) => `${n} more session${n > 1 ? 's have' : ' has'} no free desk`, planLabel: 'Approve the plan', questionLabel: 'Answer a question',
+    overflow: (n) => `${n} more session${n > 1 ? 's are' : ' is'} queuing for a free seat`, planLabel: 'Approve the plan', questionLabel: 'Answer a question',
     demoHello: '☀️ Good morning! 3 AI coworkers have clocked in', demoQuestion: 'WebGL or Canvas 2D?', demoSearch: 'three.js shadows',
     toggle: '中',
     alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)',
@@ -677,10 +677,10 @@ let globe;
   at(rbox(0.32, 0.32, 0.12, 0.06, 0xffd36b), 0.4, 0.68, -0.08, 0, g).rotation.z = 0.25;                 // pillow
   for (const [x, z] of [[-0.6, -0.33], [0.6, -0.33], [-0.6, 0.33], [0.6, 0.33]]) at(cyl(0.04, 0.03, 0.15, 0x8a5a3a), x, 0.075, z, 0, g);
   at(g, 6.55, 0, -0.5);
-  at(cyl(0.32, 0.32, 0.05, 0xfffaf3), 6.55, 0.45, 0.65);                     // coffee table
-  at(cyl(0.04, 0.04, 0.43, 0xd9c8b4), 6.55, 0.22, 0.65);
-  at(cyl(0.18, 0.22, 0.03, 0xd9c8b4), 6.55, 0.015, 0.65);
-  at(cyl(0.07, 0.06, 0.13, 0xff9ec7), 6.45, 0.54, 0.6);                      // a mug
+  at(cyl(0.32, 0.32, 0.05, 0xfffaf3), 6.55, 0.45, 0.9);                      // coffee table
+  at(cyl(0.04, 0.04, 0.43, 0xd9c8b4), 6.55, 0.22, 0.9);
+  at(cyl(0.18, 0.22, 0.03, 0xd9c8b4), 6.55, 0.015, 0.9);
+  at(cyl(0.07, 0.06, 0.13, 0xff9ec7), 6.45, 0.54, 0.85);                     // a mug
 }
 
 // Coffee corner
@@ -733,7 +733,20 @@ let deskLamp;
 // ── Walking: two aisles plus side aisles around the desks ───────
 // The right aisle runs between the desks and the lounge.
 const BACK_AISLE = -2.4, FRONT_AISLE = 2.45, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.25;
+/** Spots reached through waypoints (outer to inner), e.g. the sofa seats. */
+const approachTo = (p) => SPARE_SEATS.find((s) => s.approach && s.spot.distanceTo(p) < 0.05)?.approach;
 function route(from, to) {
+  const out = approachTo(from), into = approachTo(to);
+  if (!out && !into) return aisleRoute(from, to);
+  const pts = [];
+  let a = from;
+  if (out) { pts.push(...[...out].reverse().map((p) => p.clone())); a = out[0]; }
+  const b = into ? into[0] : to;
+  pts.push(...aisleRoute(a, b));
+  if (into) pts.push(...into.slice(1).map((p) => p.clone()), to.clone());
+  return pts.filter((p, i) => i === 0 ? p.distanceTo(from) > 0.01 : p.distanceTo(pts[i - 1]) > 0.01);
+}
+function aisleRoute(from, to) {
   const aisle = (p) => (p.z < 0.9 ? BACK_AISLE : FRONT_AISLE);
   const a = aisle(from), b = aisle(to);
   const pts = [new THREE.Vector3(from.x, 0, a)];
@@ -744,6 +757,15 @@ function route(from, to) {
   pts.push(new THREE.Vector3(to.x, 0, b), to.clone());
   return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 0.01);
 }
+
+// More sessions than desks: two sit on the sofa, two stand at the whiteboard.
+// When a desk frees up, the longest-seated of them moves over to it.
+const SPARE_SEATS = [
+  { spot: new THREE.Vector3(6.25, 0, -0.45), face: 0, approach: [new THREE.Vector3(5.5, 0, 0.25), new THREE.Vector3(6.25, 0, 0.25)] },
+  { spot: new THREE.Vector3(6.85, 0, -0.45), face: 0, approach: [new THREE.Vector3(5.5, 0, 0.25), new THREE.Vector3(6.85, 0, 0.25)] },
+  { spot: new THREE.Vector3(-6.5, 0, -1.65), face: -Math.PI / 2 },
+  { spot: new THREE.Vector3(-6.5, 0, -2.75), face: -Math.PI / 2 },
+];
 
 const SPOTS = {
   files: { pos: new THREE.Vector3(-4.4, 0, -3.65), face: Math.PI, act: 'read' },
@@ -868,6 +890,8 @@ const TELEPORT_POP_SEC = 0.4;
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
 const SIT_ANIMS = new Set(['type', 'think', 'oops', 'idle']);
+/** Homes with somewhere to sit: the desks' chairs and the sofa. */
+const seatAt = (p) => DESKS.some((d) => d.spot.distanceTo(p) < 0.05) || SPARE_SEATS.some((s) => s.approach && s.spot.distanceTo(p) < 0.05);
 const easeOutBack = (x) => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
 
 // ── Moods (same stages as the office: 20 s / 1 min / 3 min) ─────
@@ -1244,7 +1268,7 @@ class Agent {
     else if (this.activity === 'point') anim = 'point';
     else anim = 'idle';
     // At its own desk it sits down (helpers have no chair).
-    const seated = !this.sub && !walking && this.pos.distanceTo(this.home) < 0.05 && SIT_ANIMS.has(anim) && DESKS.some((d) => d.spot.distanceTo(this.home) < 0.05);
+    const seated = !this.sub && !walking && this.pos.distanceTo(this.home) < 0.05 && SIT_ANIMS.has(anim) && seatAt(this.home);
     this.sitK = (this.sitK ?? 0) + ((seated ? 1 : 0) - (this.sitK ?? 0)) * (1 - Math.exp(-dt * 10));
     this.pose(anim, dt);
     root.position.set(this.pos.x, 0, this.pos.z);
@@ -1653,7 +1677,8 @@ function runLive() {
 
   function coworker(sess) {
     if (bySession.has(sess.id)) return bySession.get(sess.id);
-    const desk = DESKS.find((d) => ![...bySession.values()].some((a) => a.desk === d));
+    const taken = (seat) => [...bySession.values()].some((a) => a.desk === seat);
+    const desk = DESKS.find((d) => !taken(d)) ?? SPARE_SEATS.find((d) => !taken(d));
     if (!desk) {
       overflow.set(sess.id, sess);
       updateEmpty();
@@ -1689,7 +1714,7 @@ function runLive() {
     a.hair = hair;
     a.baseName = base;
     a.session = sess.id;
-    deskOf.set(a, desk);
+    if (DESKS.includes(desk)) deskOf.set(a, desk);
     bySession.set(sess.id, a);
     overflow.delete(sess.id);
     puff(desk.spot);
@@ -1706,7 +1731,12 @@ function runLive() {
     log(`<b style="color:${css(a.shirt)}">${esc(a.name)}</b> ${T.left}`);
     a.leave();
     bySession.delete(sessionId);
-    // A desk just freed up: seat the longest-waiting overflow session.
+    // A desk freed up: whoever has been on the sofa or at the whiteboard longest moves over.
+    if (DESKS.includes(a.desk)) {
+      const spare = [...bySession.values()].find((x) => SPARE_SEATS.includes(x.desk));
+      if (spare) moveHome(spare, a.desk);
+    }
+    // A seat just freed up: seat the longest-waiting overflow session.
     const [nextId, nextSess] = overflow.entries().next().value ?? [];
     if (nextId) {
       overflow.delete(nextId);
@@ -1714,6 +1744,16 @@ function runLive() {
       if (b) sync(b, nextSess);
     }
     updateEmpty();
+  }
+
+  /** Give a coworker a new home seat, and walk it over when it's at home now. */
+  function moveHome(a, seat) {
+    const wasHome = a.pos.distanceTo(a.home) < 0.05 && a.path.length === 0;
+    a.desk = seat;
+    a.home = seat.spot;
+    a.homeFace = seat.face;
+    if (DESKS.includes(seat)) deskOf.set(a, seat);
+    if (wasHome && !a.wait) a.walkTo(seat.spot, seat.face, a.activity); // at once: someone may take its seat
   }
 
   function helper(parent, id, type) {

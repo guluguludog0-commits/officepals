@@ -29,7 +29,10 @@ export const HOOK_EVENTS = [
 ];
 export const BACKUP_SUFFIX = '.cozy-agents.backup';
 const DEFAULT_SCRIPT = /[\\/]\.cozy-agents[\\/]hooks[\\/]claude-hook\.mjs"?$/;
-const commandFor = (script) => `node "${script}"`;
+/** The hook command. Forward slashes on Windows too: Node takes them, and
+ *  Claude Code may run hooks through Git Bash, where a backslash escapes. */
+export const commandFor = (script, platform = process.platform) =>
+  `node "${platform === 'win32' ? script.replace(/\\/g, '/') : script}"`;
 
 /** One of our entries: the command we write for this install's relay, or a
  *  relay in the default ~/.cozy-agents location (installs made before a
@@ -61,7 +64,27 @@ function writeSettings(file, data) {
   const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
   const tmp = `${file}.cozy-agents.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode });
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
+}
+
+/** Move tmp over file. On Windows a rename fails while another program (an
+ *  editor, a virus scanner) has the file open, so retry, then copy over it. */
+function replaceFile(tmp, file) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(tmp, file);
+      return;
+    } catch (err) {
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+      if (attempt < 5) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * (attempt + 1)); // brief pause
+        continue;
+      }
+      fs.copyFileSync(tmp, file);
+      fs.unlinkSync(tmp);
+      return;
+    }
+  }
 }
 
 export function areHooksInstalled(file = claudeSettingsPath(), script = hookScriptPath()) {

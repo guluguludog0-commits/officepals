@@ -16,6 +16,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const TIMEOUT_MS = 800;
 const MAX_LABEL = 48;
@@ -147,7 +148,8 @@ async function main() {
 }
 
 // Run only when executed as a script (tests import labelFor/toEvent).
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('claude-hook.mjs')) {
+const script = process.argv[1];
+if (script && (import.meta.url === pathToFileURL(script).href || script.endsWith('claude-hook.mjs'))) {
   main()
     .catch(() => {})
     .finally(() => process.exit(0));

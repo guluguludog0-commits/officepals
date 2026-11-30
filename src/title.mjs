@@ -12,11 +12,12 @@ import * as path from 'node:path';
 const SCAN_BYTES = 128 * 1024;
 const MAX_TITLE = 40;
 
-/** Only transcripts under ~/.claude/projects are read (override for tests). */
-export function transcriptAllowed(file, root = process.env.COZY_AGENTS_TRANSCRIPTS || path.join(os.homedir(), '.claude', 'projects')) {
-  if (typeof file !== 'string' || !file.endsWith('.jsonl')) return false;
-  const resolved = path.resolve(file);
-  return resolved.startsWith(path.resolve(root) + path.sep);
+/** Only transcripts under ~/.claude/projects are read (override for tests).
+ *  Windows paths compare without regard to case or slash direction. */
+export function transcriptAllowed(file, root = process.env.COZY_AGENTS_TRANSCRIPTS || path.join(os.homedir(), '.claude', 'projects'), p = path) {
+  if (typeof file !== 'string' || !file.toLowerCase().endsWith('.jsonl')) return false;
+  const fold = p.sep === '\\' ? (s) => s.toLowerCase() : (s) => s;
+  return fold(p.resolve(file)).startsWith(fold(p.resolve(root) + p.sep));
 }
 
 function titlesIn(chunk) {
