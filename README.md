@@ -1,83 +1,118 @@
 # officepals
 
-**A cozy 3D office for your AI coding agents — they'll go on strike if you keep them waiting.**
+**See at a glance what every AI coding agent is doing — and which one is waiting on you.**
+
+A cozy 3D office for your Claude Code and Codex sessions. Each session is a little coworker; keep them waiting too long and they go on strike.
 
 [English](#english) · [中文](#中文)
 
 > Formerly **cozy-agents**. Already had it? Just run `npx officepals`: it moves your hooks and stats over. 原名 cozy-agents；之前装过的话，直接运行 `npx officepals`，会自动把 hooks 和统计搬过来。
 
-> 🚧 **Early preview** — it works, and it's still growing. Star the repo to follow along.
+<!-- A short GIF of the office goes here. -->
 
 ---
 
 ## English
 
-Every Claude Code session becomes a little coworker in a tiny 3D office. They walk to the bookshelf when they read files, type at their desks when they edit code, run to the server rack when they run commands, and send little helpers off when they spawn sub-agents. Each one is named after its conversation's title (the one Claude Code shows in its session list), and the label over its head shows the to-do step it's on and what it's doing right now. The whiteboard on the wall carries everyone's to-do lists as sticky notes (to do, doing, done), one colour each; a new plan gets written up there first.
+### Why
 
-And when an agent needs **you** — a permission prompt, a question, a plan to approve — it walks over to your desk and waits. Leave it hanging and it gets impatient:
+Run three or four agents at once and you lose track: one is stuck on a permission prompt you never saw, one finished ten minutes ago, one is quietly running your tests. officepals puts them all in one small window you can keep in the corner of your screen:
 
-| Waiting | What you see |
-| --- | --- |
-| just asked | raises a hand, a patience bar appears |
-| 20 s | waves harder, taps a foot, starts to sweat |
-| 1 min | red in the face, jumping up and down, steaming |
-| 3 min | lies down on the floor next to a **"strike!"** sign |
+- **Who needs you** — whoever is waiting walks to your desk, with what it wants and how risky it looks ("🔴 deletes files", "🟢 runs the tests"), and grows more impatient by the minute.
+- **What each one is doing** — reading, editing, testing, committing, installing, browsing, each in its own spot, with its to-do list on the whiteboard and a clock on how long this turn has run.
+- **When a long job is done** — a cheer, a chime, a notification.
 
-Approve it and it jumps up, cheers, and gets back to work.
+Everything stays on your machine.
 
-### Made to sit in the corner of your screen
+### Quick start
 
-You won't watch it all day — it's there for a glance:
-
-- **🔔 Alerts.** Turn them on and an agent that starts waiting on you plays a chime; if the page is out of sight you also get a system notification, and another one if it goes on strike. The tab title shows how many are waiting. When a job that took a minute or more is done, the agent cheers and you get a "done" chime and notification, so you can switch to something else meanwhile.
-- **⧉ Pop out.** Shrink the office into an always-on-top mini window (Chrome / Edge 116+) and keep it next to your editor. Other browsers get a small window you can park in a corner.
-
-### Run it
-
-Requires Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+Needs Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or Codex.
 
 ```bash
 npx officepals
 ```
 
-The first run asks to add officepals' hooks to `~/.claude/settings.json` (your existing settings are kept and backed up), then opens the office at `http://127.0.0.1:4747`. Start a Claude Code session in any terminal and your new coworker walks in.
+The first run asks to add officepals' hooks to `~/.claude/settings.json` — and to `~/.codex/hooks.json` if Codex is installed — then opens the office at `http://127.0.0.1:4747`. Your existing settings are kept and backed up. Start a session and your new coworker walks in through the door.
 
-**Codex works too.** If Codex is installed (CLI or app), the same step adds the hooks to `~/.codex/hooks.json`. Codex asks you to trust new hooks once: run `/hooks` in the Codex CLI, or open Settings → Hooks in the Codex app. Codex coworkers carry a small "Codex" tag.
+**Codex:** Codex asks you to trust new hooks once. Run `/hooks` in the Codex CLI, or open Settings → Hooks in the Codex app, and trust the officepals entries.
 
-- `npx officepals --demo` — scripted demo agents, no Claude Code needed
-- `npx officepals uninstall` — remove the hooks again
-- `npx officepals --help` — all options
+| Command | |
+| --- | --- |
+| `npx officepals --demo` | scripted demo coworkers, nothing to install |
+| `npx officepals status` | are the hooks installed? |
+| `npx officepals uninstall` | remove the hooks (nothing else is touched) |
+| `npx officepals --help` | all options |
 
-The office speaks English and Chinese: it follows your browser's language, and the button next to the status badge switches it (or add `?lang=en` / `?lang=zh` to the URL).
+### What you'll see
 
-Everything it needs ships in the package (three.js included), so it works offline.
+| Your agent… | In the office |
+| --- | --- |
+| reads files, greps, lists | browses the bookshelf |
+| edits code | sits at its desk and types; the screen lights up |
+| runs tests | goes to the test bench; the signal tower blinks, then turns green or red |
+| uses git | posts a letter at the mailbox; the flag goes up |
+| installs packages | carries a box from the pile |
+| builds, runs commands | works at the server rack |
+| browses, searches the web | at the globe |
+| writes a plan | writes it up on the whiteboard; its notes move from *to do* to *done* |
+| spawns a sub-agent | a little helper pops up beside it |
+| needs your approval or answer | teleports to your desk: raises a hand, then sweats (20 s), steams (1 min), lies down on **strike** (3 min) |
+| is between turns | coffee, the sofa, a stretch by the window, a chat; dozes off after 8 minutes |
+| starts or ends a session | walks in or out through the door |
+
+Click a coworker for its card: what it's doing, its to-do progress, this turn's time, how often it has waited on you, and the tools it used this turn.
+
+### Made for the corner of your screen
+
+- **⧉ Pop out** — an always-on-top mini window (Chrome / Edge 116+) to keep next to your editor.
+- **🔔 Alerts** — a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a job of a minute or more finishes.
+- **Today's totals** — how long your agents were kept waiting today, kept across restarts.
+- **Day and night** — on the office's wall clock (a day in 24 minutes) or your own; nights stay light.
+- **English and 中文** — follows your browser; the button by the status badge switches it.
+- **Light on your laptop** — it draws less when nothing moves and nothing at all when hidden; works offline.
+
+### Privacy
+
+Everything stays on your computer. The hook relay sends a server on `127.0.0.1` only what the office shows:
+
+- session ids, folder names, tool names and short labels (a file's name, a host, the description Claude gives a command)
+- for shell commands, their **kind** (test, build, install, git, look) — never the command itself
+- for approvals, a **risk** judged inside the relay ("deletes files") — still never the command
+- the question or plan title you're asked about, and each to-do step's title (clipped) and status
+
+The server reads conversation titles locally (Claude Code's session log and list, Codex's session index) and keeps daily totals in `~/.officepals/stats.json` — numbers only. Prompts, code and tool output never leave your agents. The hooks run in the background and never slow them down.
+
+### How it works
+
+```
+Claude Code / Codex ──hooks──▶ relay (node, async) ──HTTP──▶ local server ──SSE──▶ the office (three.js)
+```
+
+No dependencies beyond Node: the relay and server are plain Node.js, the office is one page with three.js bundled in. Tested on macOS.
 
 <details><summary>Run from source</summary>
 
 ```bash
 git clone https://github.com/guluguludog0-commits/officepals.git
 cd officepals
+npm test
 node bin/officepals.mjs
 ```
+
+Add `?demo` for demo coworkers or `?time=21` to preview an hour of the day.
 </details>
-
-### Privacy
-
-Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the kind of a shell command (test, build, install, git or look, never the command itself), for a permission request how risky it looks (judged inside the relay, e.g. "deletes files"), the question or plan title it asks you about, the session's to-do list (each step's title, clipped, and its status) and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. It also checks Claude Code's list of running sessions (`~/.claude/sessions`: session ids, folders, names, busy or idle) so that sessions already open show up at once and closed ones leave within seconds. Daily totals (how often and how long agents waited on you, how many turns they finished) are kept in `~/.officepals/stats.json`, numbers only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
 
 ### Roadmap
 
-- [x] 3D office prototype: walking, working, moods, strike, approvals
-- [x] Live data from Claude Code hooks (sessions, tools, sub-agents, permission waits)
-- [x] One-command start: `npx officepals`
-- [x] Six desks in two pods, plus the sofa and the whiteboard; the rest queue for a seat
-- [x] What each one is working on: its title, to-do list on the whiteboard, stations by kind of work
-- [x] Alerts, a pop-out window, a done chime for long jobs, risk hints on approvals
-- [x] Today's totals, kept across restarts
-- [ ] Daily stats page: how long did your agents wait on you this week?
-- [x] A door to come and go by; day and night on the office clock (or yours)
+- [x] Live 3D office from Claude Code hooks: moods, strike, approvals
+- [x] What each one is doing: titles, stations by kind of work, to-do whiteboard, turn clock, cards
+- [x] Alerts, pop-out, done chimes, risk hints, today's totals
+- [x] Room for ten, a door, idle life, day and night
 - [x] Codex (CLI and app)
+- [ ] Daily stats page: how long did your agents wait on you this week?
 - [ ] More agents: Gemini CLI, …
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ### Credits
 
@@ -88,35 +123,83 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 
 ## 中文
 
-**给你的 AI 编程助手一间舒适的 3D 小办公室。让它们等太久，它们会罢工。**
+### 为什么用它
 
-每个 Claude Code 会话都是办公室里的一位小同事：读文件时走到书架前，改代码时坐在工位上打字，执行命令时跑去服务器机柜，派出子 Agent 时会变出一个小助手帮忙。
+同时开三四个 Agent 时，很容易顾不过来：一个卡在你没看到的权限确认上，一个十分钟前就干完了，一个正在默默跑测试。officepals 把它们都放进一个小窗口，你可以把它放在屏幕角落：
 
-当 Agent 需要**你**（批准权限、回答问题、审批计划）时，它会走到你的工位旁边等着。晾着它不管，它会越来越着急：
+- **谁在等你**：等你批准或回答的同事会走到你的工位旁，写着它要干什么、风险高不高（"🔴 会删除文件""🟢 运行项目代码"），等得越久越着急。
+- **每个人在干什么**：读文件、改代码、跑测试、提交 git、装依赖、查资料，各有各的地方；白板上贴着它的待办清单，头顶显示这一轮干了多久。
+- **长任务什么时候干完**：小人欢呼，响提示音，弹通知。
 
-| 等了多久 | 你会看到 |
+所有数据只留在你的电脑上。
+
+### 快速开始
+
+需要 Node.js 18+，以及 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 或 Codex（两个都有更好）。
+
+```bash
+npx officepals
+```
+
+第一次运行会询问是否把 hooks 加到 `~/.claude/settings.json`（装了 Codex 的话，也加到 `~/.codex/hooks.json`），然后打开 `http://127.0.0.1:4747`。你原有的配置会保留并备份。开一个会话，你的新同事就会从门口走进来。
+
+**Codex：** Codex 要求新 hooks 先经你信任一次。在 Codex 命令行里输入 `/hooks`，或在 Codex 应用的"设置 → Hooks"里，把 officepals 的几条信任上。
+
+| 命令 | |
 | --- | --- |
-| 刚开始 | 举手示意，头顶出现耐心条 |
-| 20 秒 | 挥手、跺脚、开始冒汗 |
-| 1 分钟 | 脸涨得通红，原地蹦跳，头顶冒蒸汽 |
-| 3 分钟 | 躺倒在地，旁边插着「罢工！」牌子 |
+| `npx officepals --demo` | 演示模式，不用装任何东西 |
+| `npx officepals status` | 查看 hooks 装好了没有 |
+| `npx officepals uninstall` | 卸载 hooks（其他配置不动） |
+| `npx officepals --help` | 全部选项 |
 
-点一下「批准」，它会跳起来欢呼，然后回去继续干活。
+### 你会看到什么
 
-每个小人用会话标题当名字（就是 Claude Code 会话列表里显示的那个），头顶标签显示它正在做哪一步待办、手上在干什么。左墙的白板上贴着每个人的待办清单（待办 / 进行中 / 已完成），一人一种颜色；接到新计划时，小人会先走到白板前把计划写上去。
+| Agent 在… | 办公室里 |
+| --- | --- |
+| 读文件、搜索、看目录 | 在书架前翻书 |
+| 改代码 | 坐在工位上打字，屏幕亮起来 |
+| 跑测试 | 去测试台，信号灯闪黄灯，通过变绿、失败变红 |
+| 用 git | 去邮筒投信，小旗子竖起来 |
+| 装依赖 | 从纸箱堆里抱起一个箱子 |
+| 构建、执行命令 | 在服务器机柜前操作 |
+| 上网查资料 | 在地球仪旁边 |
+| 写计划 | 走到白板前写上，便利贴从"待办"挪到"已完成" |
+| 派出子 Agent | 身边冒出一个小助手 |
+| 需要你批准或回答 | 瞬移到你的工位旁：举手，20 秒冒汗，1 分钟冒蒸汽，3 分钟躺下**罢工** |
+| 一轮结束、等你的下一个指令 | 喝咖啡、坐沙发、在窗边伸懒腰、和同事闲聊；超过 8 分钟回工位打盹 |
+| 会话开始或结束 | 从门口走进来或走出去 |
 
-它不需要你一直盯着看，而是放在屏幕角落用余光扫一眼：
+点一下小人，会弹出它的卡片：在干什么、待办进度、这一轮用时、等过你几次、这一轮用过哪些工具。
 
-- **🔔 提醒**：开启后，有 Agent 开始等你时会响提示音；页面不在眼前时还会弹系统通知，等到罢工时再提醒一次。浏览器标签标题也会显示有几位在等你。干了一分钟以上的活完成时，小人会欢呼，同时响「完成」提示音并弹通知，等它的时候你可以放心去做别的事。
-- **⧉ 悬浮小窗**：一键把办公室缩成置顶小窗（Chrome / Edge 116+），放在编辑器旁边。其他浏览器会打开一个可以拖到屏幕角落的小窗口。
+### 适合放在屏幕角落
 
-界面支持中文和英文：默认跟随浏览器语言，也可以点左上角状态旁的按钮切换（或在网址后加 `?lang=zh` / `?lang=en`）。
+- **⧉ 悬浮小窗**：置顶的小窗（Chrome / Edge 116+），放在编辑器旁边。
+- **🔔 提醒**：有人开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次；干了一分钟以上的活完成时响"完成"提示音。
+- **今日统计**：今天 Agent 一共干等了你多久，重启也不清零。
+- **昼夜变化**：跟着办公室墙上的钟（24 分钟一整天）或你电脑的时间；夜里也不压抑。
+- **中英文界面**：默认跟随浏览器，左上角按钮可以切换。
+- **不费电**：画面不动时降低帧率，看不见时完全不画；断网也能用。
 
-**一条命令启动：** `npx officepals`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx officepals uninstall` 即可完整卸载。
+### 隐私
 
-**也支持 Codex：** 电脑上装了 Codex（命令行或桌面应用）时，会同时把 hooks 加到 `~/.codex/hooks.json`。Codex 要求新 hooks 先经你信任一次：在 Codex 命令行里输入 `/hooks`，或在 Codex 应用的"设置 → Hooks"里确认。Codex 的同事头顶会带一个小小的"Codex"标记。
+所有数据只在你的电脑上。hook 中转脚本只把办公室要显示的东西发给本机（`127.0.0.1`）上的服务器：
 
-所有数据只在你的电脑上，不记录提示词、代码和命令内容（终端命令只转发类型，比如"测试""git"；需要你批准时，风险由 hook 脚本在本地判断，只转发"会删除文件"这类结论；提问和审批计划会转发问题本身和计划标题）。待办清单会转发每一步的标题（截短）和状态，用来画白板。每天的统计（等了你几次、多久，完成几轮）只记数字，存在 `~/.officepals/stats.json`。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。服务器还会查看 Claude Code 正在运行的会话列表（`~/.claude/sessions` 里的会话 id、文件夹、名字和忙闲状态），这样已经开着的会话一启动就能看到，关掉的会话几秒内就会离开。
+- 会话 id、文件夹名、工具名和简短标签（文件名、网站域名、Claude 给命令写的说明）
+- 终端命令只发**类型**（测试、构建、装依赖、git、查看），从不发命令本身
+- 需要你批准时，附上中转脚本在本地判断出的**风险**（如"会删除文件"），同样不发命令本身
+- 向你提的问题、计划标题，以及每一步待办的标题（截短）和状态
+
+会话标题由服务器在本地读取（Claude Code 的会话记录和会话列表、Codex 的会话索引）。每天的统计只记数字，存在 `~/.officepals/stats.json`。提示词、代码和工具输出从不离开你的 Agent。hooks 在后台运行，不会拖慢它们。
+
+### 工作原理
+
+```
+Claude Code / Codex ──hooks──▶ 中转脚本（node，后台运行）──HTTP──▶ 本地服务器 ──SSE──▶ 办公室页面（three.js）
+```
+
+除了 Node.js 不依赖任何东西：中转脚本和服务器是纯 Node.js，办公室是一个网页，three.js 已打包在内。目前在 macOS 上测试。
+
+各版本的改动见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## License
 

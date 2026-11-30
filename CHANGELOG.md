@@ -1,0 +1,40 @@
+# Changelog
+
+## 0.3.1 — 2026-11-30
+
+- Renaming a session in Claude Code or Codex updates the name over its head right away (the server watches where the names live instead of waiting for the session's next event).
+- The pop-out and small windows render at full pixel density: no more blur on Retina screens.
+
+## 0.3.0 — 2026-11-30
+
+**cozy-agents is now officepals.** Run `npx officepals`: it replaces cozy-agents' hooks (Claude Code and Codex) and copies your daily stats over by itself.
+
+- **Codex** (CLI and app): its sessions join the office with their titles, plans on the whiteboard and a small "Codex" tag. `install`, `uninstall` and `status` cover `~/.codex/hooks.json`; Codex asks you to trust the hooks once.
+- The installed relay is now `~/.officepals/hooks/relay.mjs`.
+
+## 0.2.1 — 2026-11-30 (cozy-agents)
+
+- A door: coworkers walk in when a session starts and out when it ends.
+- Day and night, on the office's wall clock (a day in 24 minutes) or your computer's; nights stay light.
+
+## 0.2.0 — 2026-11-30 (cozy-agents)
+
+- **What each one is doing:** named after the conversation, the to-do list on a real whiteboard, stations by kind of work (tests at a bench with a signal tower, git at a mailbox, installs at a box pile, MCP tools by purpose), a turn clock, a card on click.
+- **Waiting on you:** what for, and how risky it looks (judged in the hook relay; the command never leaves it). Today's totals kept across restarts.
+- **A livelier office:** sitting at desks, room for ten (sofa, whiteboard), five places at every station, no walking through each other, labels that keep clear, idle coffee / sofa / stretches / chats, dozing.
+- **Under the hood:** works offline (three.js in the package), draws less when calm, finds sessions that were already open and sees closed ones off in seconds.
+
+## 0.1.2 — 2026-11-30 (cozy-agents)
+
+- Coworkers are named after their conversation and show the to-do step in progress.
+- A job of a minute or more ends with a cheer, a chime and a notification.
+- Livelier pacing: thinking between tool calls, a teleport to your desk when they need you, quiet on routine errors.
+
+## 0.1.1 — 2026-11-30 (cozy-agents)
+
+- Alerts: a chime when an agent starts waiting on you, a notification when the page is out of sight, another on strike.
+- Pop out: an always-on-top mini window (Chrome / Edge 116+).
+
+## 0.1.0 — 2026-11-30 (cozy-agents)
+
+- `npx cozy-agents`: a 3D office that fills with your Claude Code sessions, live from hooks. Coworkers walk to the bookshelf, desks and server rack, get impatient when they wait on you, and go on strike after three minutes. English and Chinese.

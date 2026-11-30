@@ -1,7 +1,7 @@
 {
   "name": "officepals",
   "version": "0.3.1",
-  "description": "A cozy 3D office for your AI coding agents — they'll go on strike if you keep them waiting.",
+  "description": "See at a glance what every AI coding agent is doing — a cozy 3D office for Claude Code and Codex sessions.",
   "type": "module",
   "bin": {
     "officepals": "bin/officepals.mjs"
@@ -11,7 +11,8 @@
     "src/",
     "web/",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "start": "node bin/officepals.mjs",
@@ -22,7 +23,9 @@
   },
   "keywords": [
     "claude-code",
+    "codex",
     "ai-agents",
+    "coding-agents",
     "three.js",
     "visualization",
     "hooks",
