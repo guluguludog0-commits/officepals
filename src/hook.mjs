@@ -42,6 +42,61 @@ const host = (u) => {
   }
 };
 
+// What kind of shell command it is: only the kind leaves the relay, never the command.
+const RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+const TEST_TOOLS = new Set(['jest', 'vitest', 'mocha', 'pytest', 'py.test', 'rspec', 'phpunit', 'ava', 'tap', 'karma', 'cypress',
+  'eslint', 'prettier', 'ruff', 'mypy', 'flake8', 'pylint', 'rubocop', 'golangci-lint', 'shellcheck', 'stylelint', 'biome']);
+const BUILD_TOOLS = new Set(['make', 'cmake', 'ninja', 'tsc', 'webpack', 'rollup', 'esbuild', 'xcodebuild', 'gradle', 'gradlew', 'mvn', 'msbuild']);
+const LOOK_TOOLS = new Set(['ls', 'cat', 'head', 'tail', 'less', 'more', 'grep', 'rg', 'ag', 'find', 'fd', 'tree', 'wc', 'file', 'stat',
+  'du', 'df', 'pwd', 'which', 'whereis', 'awk', 'jq', 'diff', 'cmp', 'readlink', 'realpath', 'basename', 'dirname', 'nl', 'sort', 'uniq']);
+const INSTALL_SUBS = new Set(['install', 'i', 'ci', 'add', 'remove', 'rm', 'uninstall', 'un', 'update', 'up', 'upgrade']);
+const KIND_ORDER = ['test', 'build', 'install', 'git', 'look']; // when a line does several things
+
+function kindOfWords(w) {
+  const base = (x) => (x ?? '').split('/').pop();
+  let [p, a, b] = [base(w[0]), w[1] ?? '', w[2] ?? ''];
+  if (['npx', 'bunx'].includes(p) || ((p === 'pnpm' || p === 'yarn') && a === 'dlx')) {
+    const rest = w.slice(p === 'npx' || p === 'bunx' ? 1 : 2).filter((x) => !x.startsWith('-'));
+    return rest.length ? kindOfWords(rest) : undefined;
+  }
+  if (RUNNERS.has(p)) {
+    const script = a === 'run' || a === 'run-script' ? b : a;
+    if (/^(test|t)\b|^test[:-]|^(lint|typecheck|check|e2e)\b/.test(script)) return 'test';
+    if (/^(build|compile|bundle|dist)\b/.test(script)) return 'build';
+    if (INSTALL_SUBS.has(a) || (p === 'yarn' && !a)) return 'install';
+    return undefined;
+  }
+  if (p === 'git' || p === 'gh') return 'git';
+  if (TEST_TOOLS.has(p) || (p === 'playwright' && a === 'test')) return 'test';
+  if (p === 'node' && w.includes('--test')) return 'test';
+  if (/^python3?$/.test(p) && a === '-m' && ['pytest', 'unittest'].includes(b)) return 'test';
+  if (['go', 'cargo', 'swift', 'make', 'dotnet', 'deno', 'mix'].includes(p) && /^(test|check)$/.test(a)) return 'test';
+  if (['cargo', 'go', 'swift', 'dotnet', 'docker', 'next', 'vite', 'astro', 'nuxt'].includes(p) && a === 'build') return 'build';
+  if (BUILD_TOOLS.has(p)) return 'build';
+  if (/^pip3?$/.test(p) || (/^python3?$/.test(p) && a === '-m' && b === 'pip')) return w.includes('install') || w.includes('uninstall') ? 'install' : undefined;
+  if (p === 'uv' && ['add', 'remove', 'sync', 'pip'].includes(a)) return 'install';
+  if (['brew', 'apt', 'apt-get', 'port', 'gem', 'pod', 'bundle', 'poetry', 'composer'].includes(p) && /^(install|add|upgrade|update|require|remove)$/.test(a || 'install')) return 'install';
+  if (p === 'cargo' && ['add', 'install'].includes(a)) return 'install';
+  if (p === 'go' && (a === 'get' || (a === 'mod' && b === 'tidy'))) return 'install';
+  if (p === 'sed') return w.some((x) => /^-i/.test(x)) ? undefined : 'look';
+  if (LOOK_TOOLS.has(p)) return 'look';
+  return undefined;
+}
+
+/** The kind of a shell command: test, build, install, git or look (else undefined). */
+export function commandKind(command) {
+  if (typeof command !== 'string' || !command.trim()) return undefined;
+  const kinds = new Set();
+  for (const part of command.split(/&&|\|\||;|\||\n/)) {
+    let w = part.trim().split(/\s+/).filter(Boolean);
+    while (w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || ['sudo', 'time', 'env', 'exec', 'command', 'nohup'].includes(w[0]))) w = w.slice(1);
+    if (!w.length || w[0] === 'cd' || w[0] === 'echo' || w[0] === '(' || w[0].startsWith('#')) continue;
+    const k = kindOfWords(w.map((x) => x.replace(/^["'(]+|["')]+$/g, '')));
+    if (k) kinds.add(k);
+  }
+  return KIND_ORDER.find((k) => kinds.has(k));
+}
+
 /** A short, harmless label for what a tool call is about. */
 export function labelFor(tool, input) {
   if (!input || typeof input !== 'object') return undefined;
@@ -88,6 +143,10 @@ export function toEvent(raw) {
   if (project) out.project = project;
   const label = labelFor(raw.tool_name, raw.tool_input);
   if (label) out.label = label;
+  if (raw.tool_name === 'Bash') {
+    const kind = commandKind(raw.tool_input?.command);
+    if (kind) out.cmd = kind;
+  }
   // The session's own log, so the office can read the title Claude Code gave
   // the conversation. Only the path is sent; the server reads it locally.
   if (typeof raw.transcript_path === 'string' && raw.transcript_path.endsWith('.jsonl')) out.transcript = raw.transcript_path;

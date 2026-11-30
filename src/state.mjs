@@ -4,6 +4,7 @@
 // A session (the main agent) and each of its sub-agents are "workers":
 //   tool     the tool call in flight (null between calls)
 //   label    a short label for it (a file name, a host, a query)
+//   cmd      for a shell command, its kind: test, build, install, git or look
 //   waiting  null, or { kind: 'permission' | 'question' | 'plan', tool, label, since }
 // A session also has a `phase`: 'working' during a turn, 'idle' between turns,
 // `title` (the name Claude Code gave the conversation, read from its log by
@@ -21,7 +22,7 @@ export function createState() {
 }
 
 function worker(extra = {}) {
-  return { tool: null, label: null, waiting: null, ...extra };
+  return { tool: null, label: null, cmd: null, waiting: null, ...extra };
 }
 
 function ensureSession(state, ev, ts) {
@@ -114,6 +115,7 @@ export function apply(state, ev, ts) {
       w.waiting = null; // moving on means whatever it waited for was answered
       w.tool = ev.tool ?? null;
       w.label = ev.label ?? null;
+      w.cmd = ev.cmd ?? null; // the kind of shell command (test, git, …)
       work(s, ts);
       const kind = QUESTION_TOOLS[ev.tool];
       if (kind) wait(w, kind, ev, ts);
@@ -135,6 +137,7 @@ export function apply(state, ev, ts) {
       const w = target(s, ev, ts);
       w.waiting = null;
       w.tool = null;
+      w.cmd = null;
       break;
     }
 

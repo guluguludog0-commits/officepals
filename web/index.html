@@ -199,6 +199,8 @@ const STRINGS = {
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
     askCalm: '❓ 有个问题想问你',
     tools: { Read: '📖 读', Grep: '🔍 搜', Glob: '🔍 找', LS: '📂 看目录', Edit: '⌨️ 改', MultiEdit: '⌨️ 改', Write: '📝 写', NotebookEdit: '⌨️ 改', Bash: '🖥 执行', BashOutput: '🖥 看输出', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索', Task: '🧑‍🤝‍🧑 派活', Agent: '🧑‍🤝‍🧑 派活', TodoWrite: '🗒 列计划' },
+    cmds: { test: '🧪 跑测试', git: '🌿 git', install: '📦 装依赖', build: '🔨 构建', look: '👀 查看' },
+    testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
     justArrived: '刚到岗', thinking: '💭 思考中', newTask: '📝 接到新任务', idle: '☕ 等你的下一个指令', cheer: '🎉 好嘞，继续干活',
@@ -229,6 +231,8 @@ const STRINGS = {
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
     askCalm: '❓ Got a question for you',
     tools: { Read: '📖 Reading', Grep: '🔍 Searching', Glob: '🔍 Finding', LS: '📂 Listing', Edit: '⌨️ Editing', MultiEdit: '⌨️ Editing', Write: '📝 Writing', NotebookEdit: '⌨️ Editing', Bash: '🖥 Running', BashOutput: '🖥 Checking', WebFetch: '🌐 Reading', WebSearch: '🌐 Searching', Task: '🧑‍🤝‍🧑 Delegating', Agent: '🧑‍🤝‍🧑 Delegating', TodoWrite: '🗒 Planning' },
+    cmds: { test: '🧪 Testing', git: '🌿 git', install: '📦 Installing', build: '🔨 Building', look: '👀 Looking' },
+    testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
     justArrived: 'Just arrived', thinking: '💭 Thinking', newTask: '📝 New task', idle: '☕ Waiting for your next prompt', cheer: '🎉 Thanks! Back to work',
@@ -507,7 +511,7 @@ function plant(x, z, s = 1) {
 plant(-6.6, -4.6, 1.2);
 plant(6.6, 4.6, 1.1);
 plant(-6.65, 3.15, 0.9);
-plant(2.9, -4.7, 0.8);
+plant(2.6, -4.7, 0.8);
 
 /** An office chair facing -z (its backrest on +z): seat, backrest with a
  *  little post, gas lift, and a five-star base on casters. */
@@ -683,6 +687,63 @@ let globe;
   at(cyl(0.07, 0.06, 0.13, 0xff9ec7), 6.45, 0.54, 0.85);                     // a mug
 }
 
+// Test bench (shell commands that run tests): a signal tower shows the result
+const testLamps = {};
+{
+  const g = new THREE.Group();
+  at(rbox(1.5, 0.08, 0.6, 0.03, 0xfffaf3), 0, 0.82, 0, 0, g);
+  for (const [lx, lz] of [[-0.68, -0.24], [0.68, -0.24], [-0.68, 0.24], [0.68, 0.24]]) at(cyl(0.04, 0.04, 0.8, 0xd9c8b4), lx, 0.4, lz, 0, g);
+  at(rbox(0.6, 0.4, 0.05, 0.03, 0x40445a), -0.1, 1.12, -0.12, 0, g);            // console
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.32), new THREE.MeshBasicMaterial({ color: 0x2b3a33 }));
+  at(scr, -0.1, 1.12, -0.093, 0, g);
+  for (let i = 0; i < 4; i++) {                                                  // a few lines of "test output"
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.12 + (i % 3) * 0.1, 0.025), new THREE.MeshBasicMaterial({ color: i === 3 ? 0x7ee2a0 : 0xb8c4bf }));
+    at(line, -0.28 + (0.06 + (i % 3) * 0.05), 1.22 - i * 0.06, -0.09, 0, g);
+  }
+  for (const [i, c] of [[0, 0x8fd3ff], [1, 0xffb3c9], [2, 0xb8e986]]) {           // test tubes in a rack
+    at(cyl(0.025, 0.025, 0.22, 0xffffff), -0.62 + i * 0.08, 0.98, 0.05, 0, g);
+    at(cyl(0.022, 0.022, 0.1, c), -0.62 + i * 0.08, 0.93, 0.05, 0, g);
+  }
+  at(rbox(0.3, 0.05, 0.1, 0.02, 0xc9976a), -0.54, 0.89, 0.05, 0, g);
+  // Signal tower on the right end, tall enough to show over whoever stands there.
+  at(cyl(0.12, 0.14, 0.05, 0x5b5470), 0.55, 0.885, -0.05, 0, g);
+  at(cyl(0.03, 0.03, 0.95, 0x5b5470), 0.55, 1.35, -0.05, 0, g);
+  for (const [k, c, y] of [['red', 0xff5a5a, 2.16], ['yellow', 0xffc94a, 1.98], ['green', 0x4fd67a, 1.8]]) {
+    const lamp = at(ball(0.09, c, { emissive: c, emissiveIntensity: 0 }), 0.55, y, -0.05, 0, g);
+    lamp.userData.on = new THREE.Color(c);
+    lamp.userData.off = new THREE.Color(c).multiplyScalar(0.28);                // unlit: dark glass
+    testLamps[k] = lamp;
+  }
+  at(g, 3.7, 0, -4.75);
+}
+
+// Mailbox (git): send off your commits; its flag goes up
+let mailFlag;
+{
+  const g = new THREE.Group();
+  at(cyl(0.05, 0.06, 0.82, 0xb9875c), 0, 0.41, 0, 0, g);                          // post
+  at(rbox(0.56, 0.34, 0.34, 0.12, 0x7cc0ff), 0, 0.98, 0, 0, g);                    // box, door towards -x
+  at(rbox(0.02, 0.22, 0.24, 0.01, 0x5aa6ec), -0.285, 0.97, 0, 0, g);               // door
+  at(ball(0.025, 0xffffff), -0.3, 0.98, 0.07, 0, g);                               // handle
+  mailFlag = at(new THREE.Group(), 0.12, 0.95, 0.18, 0, g);                        // flag pivot
+  at(rbox(0.025, 0.3, 0.02, 0.01, 0x5b5470), 0, 0.15, 0, 0, mailFlag);
+  at(rbox(0.14, 0.09, 0.015, 0.01, 0xff6b6b), 0.07, 0.26, 0, 0, mailFlag);
+  mailFlag.rotation.z = -Math.PI / 2;                                              // down
+  at(g, 6.95, 0, 3.3);
+}
+
+// Cardboard boxes (installing packages)
+{
+  const box = (w, h, d, x, y, z, ry) => {
+    const b = at(rbox(w, h, d, 0.02, 0xd9a066), x, y, z, ry);
+    at(rbox(w + 0.005, 0.012, 0.07, 0.004, 0xf3d6a8), x, y + h / 2, z, ry);       // tape
+    return b;
+  };
+  box(0.52, 0.4, 0.46, -1.95, 0.2, 4.9, 0.1);
+  box(0.46, 0.38, 0.42, -1.38, 0.19, 4.85, -0.15);
+  box(0.42, 0.34, 0.4, -1.72, 0.57, 4.9, 0.3);
+}
+
 // Coffee corner
 {
   at(rbox(1.9, 0.95, 0.8, 0.06, 0xfff6ea), -6.0, 0.48, 4.3);
@@ -768,6 +829,9 @@ const SPARE_SEATS = [
 ];
 
 const SPOTS = {
+  test: { pos: new THREE.Vector3(3.5, 0, -3.95), face: Math.PI, act: 'type' },
+  mail: { pos: new THREE.Vector3(6.2, 0, 3.3), face: Math.PI / 2, act: 'post', subOff: new THREE.Vector3(0, 0, -0.8) },
+  boxes: { pos: new THREE.Vector3(-1.7, 0, 4.0), face: 0, act: 'carry', subOff: new THREE.Vector3(0.8, 0, 0) },
   files: { pos: new THREE.Vector3(-4.4, 0, -3.65), face: Math.PI, act: 'read' },
   terminal: { pos: new THREE.Vector3(5.5, 0, -3.55), face: Math.PI, act: 'type' },
   web: { pos: new THREE.Vector3(-5.25, 0, 1.4), face: -Math.PI / 2, act: 'point' },
@@ -840,8 +904,17 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   book.rotation.x = -0.5;
   book.visible = false;
   body.add(book);
+  const envelope = rbox(0.24, 0.15, 0.02, 0.01, 0xffffff);                     // for the mailbox
+  envelope.position.set(0.33, 0.95, 0.5);
+  envelope.rotation.set(-0.4, 0, 0.1);
+  envelope.visible = false;
+  body.add(envelope);
+  const parcel = rbox(0.4, 0.3, 0.32, 0.03, 0xd9a066);                         // a package being installed
+  parcel.position.set(0, 0.74, 0.42);
+  parcel.visible = false;
+  body.add(parcel);
   root.scale.setScalar(scale);
-  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, mats: [], height: 1.55 };
+  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, mats: [], height: 1.55 };
 }
 
 // Little effect particles (sweat, steam, puffs)
@@ -901,6 +974,26 @@ const MOOD_TEXT = T.mood;
 const BAR_COLOR = { calm: '#7ccf8a', antsy: '#f2b544', steaming: '#e5484d', strike: '#e5484d' };
 const TOOL_SPOT = { Read: 'files', Grep: 'files', Glob: 'files', LS: 'files', NotebookRead: 'files', Bash: 'terminal', BashOutput: 'terminal', WebFetch: 'web', WebSearch: 'web' };
 const TOOL_CN = T.tools;
+/** Shell commands by kind (from the hook relay): where they're done. */
+const CMD_SPOT = { test: 'test', git: 'mail', install: 'boxes', build: 'terminal', look: 'files' };
+const spotFor = (tool, cmd) => (tool === 'Bash' && CMD_SPOT[cmd]) || TOOL_SPOT[tool];
+const toolName = (tool, cmd) =>
+  tool.startsWith('mcp__') ? '🔌 ' + tool.split('__').pop().replace(/_/g, ' ') : (tool === 'Bash' && T.cmds[cmd]) || TOOL_CN[tool] || '🛠 ' + tool;
+const SUB_OFF = new THREE.Vector3(0.8, 0, 0.2);
+
+// The test bench's signal tower: yellow blinking while tests run, then green
+// or red for a while. The mailbox flag goes up while someone uses git.
+const TEST_RESULT_MS = 8000, FLAG_UP_MS = 4000;
+const testLight = { state: 'idle', until: 0 };
+let flagUntil = 0;
+function testRunning() { testLight.state = 'run'; testLight.until = performance.now() + 120_000; }
+function testResult(pass, agent) {
+  testLight.state = pass ? 'pass' : 'fail';
+  testLight.until = performance.now() + TEST_RESULT_MS;
+  if (agent) log(`<span style="color:${pass ? '#4caf6e' : 'var(--red)'}">${esc((pass ? T.testPass : T.testFail)(agent.name))}</span>`);
+  if (pass && agent && !agent.wait) agent.cheerUntil = agent.t + 1.2;
+}
+function raiseFlag() { flagUntil = performance.now() + FLAG_UP_MS; }
 
 function fmt(sec) {
   sec = Math.round(sec);
@@ -941,11 +1034,13 @@ class Agent {
   /** Procedural pose for one frame (the original chibi animation). */
   pose(name, dt) {
     this.currentName = name;
-    const { body, headGroup, headMat, armL, armR, legL, legR, book } = this.ch;
+    const { body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel } = this.ch;
     const T = this.t;
     let armLx = 0, armRx = 0, armLz = 0, armRz = 0, legLx = 0, legRx = 0, bob = 0, headYaw = 0;
     const sit = this.sitK ?? 0;
     book.visible = false;
+    envelope.visible = false;
+    parcel.visible = false;
     switch (name) {
       case 'walk':
       case 'run': {
@@ -982,6 +1077,18 @@ class Agent {
         break;
       case 'point':
         armRx = -1.6 + Math.sin(T * 3) * 0.1;
+        break;
+      case 'post':
+        // posting a letter: reaching into the mailbox
+        armRx = -1.75 + Math.sin(T * 2.5) * 0.15; armLx = -0.3;
+        envelope.visible = Math.sin(T * 2.5) > -0.6;
+        headYaw = 0.1;
+        break;
+      case 'carry':
+        // holding a box, shifting its weight
+        armLx = armRx = -1.2;
+        parcel.visible = true;
+        bob = 0.02 + Math.abs(Math.sin(T * 3)) * 0.03;
         break;
       case 'think':
         // hand on chin, the other arm folded, head slowly tilting
@@ -1035,15 +1142,20 @@ class Agent {
     return new Promise((resolve) => (this.arrived = resolve));
   }
 
-  async work(tool, detail) {
+  async work(tool, detail, cmd) {
     if (this.wait) return;
-    const key = TOOL_SPOT[tool];
-    this.status = `${TOOL_CN[tool] ?? tool} ${detail}`;
+    const key = spotFor(tool, cmd);
+    this.status = `${toolName(tool, cmd)} ${detail}`;
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${this.status}`);
     this.activity = null;
     if (key) await this.goTo(SPOTS[key].pos, SPOTS[key].face);
     else await this.goTo(this.home, this.homeFace);
     this.activity = key ? SPOTS[key].act : 'type';
+    if (cmd === 'test') {
+      testRunning();
+      setTimeout(() => testResult(Math.random() < 0.75, this), 1800);
+    }
+    if (cmd === 'git') raiseFlag();
   }
 
   async ask(kind, detail) {
@@ -1096,11 +1208,12 @@ class Agent {
     else go();
   }
 
-  liveWork(tool, label) {
-    const key = TOOL_SPOT[tool];
+  liveWork(tool, label, cmd) {
+    const key = spotFor(tool, cmd);
     // MCP tools arrive as mcp__<server>__<tool>; show just the tool, readably.
-    const name = tool.startsWith('mcp__') ? '🔌 ' + tool.split('__').pop().replace(/_/g, ' ') : TOOL_CN[tool] ?? '🛠 ' + tool;
-    this.status = `${name}${label ? ' ' + label : ''}`;
+    this.status = `${toolName(tool, cmd)}${label ? ' ' + label : ''}`;
+    if (tool === 'Bash' && cmd === 'test') testRunning();
+    if (tool === 'Bash' && cmd === 'git') raiseFlag();
     this.thinkAt = null;
     this.oopsUntil = 0;
     this.oopsPending = false;
@@ -1108,7 +1221,7 @@ class Agent {
       log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> ${esc(this.status)}`);
       this.lastLogged = this.status;
     }
-    if (key) this.intend(SPOTS[key].pos.clone().add(this.sub ? new THREE.Vector3(0.8, 0, 0.2) : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
+    if (key) this.intend(SPOTS[key].pos.clone().add(this.sub ? SPOTS[key].subOff ?? SUB_OFF : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
     else if (this.sub) this.activity = 'type';
     else this.intend(this.home, this.homeFace, 'type');
   }
@@ -1266,6 +1379,8 @@ class Agent {
     else if (this.activity === 'type') anim = 'type';
     else if (this.activity === 'read') anim = 'read';
     else if (this.activity === 'point') anim = 'point';
+    else if (this.activity === 'post') anim = 'post';
+    else if (this.activity === 'carry') anim = 'carry';
     else anim = 'idle';
     // At its own desk it sits down (helpers have no chair).
     const seated = !this.sub && !walking && this.pos.distanceTo(this.home) < 0.05 && SIT_ANIMS.has(anim) && seatAt(this.home);
@@ -1580,7 +1695,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
@@ -1593,8 +1708,9 @@ function runDemo() {
   deskOf.set(atlas, DESKS[0]).set(nova, DESKS[1]).set(echo, DESKS[2]);
   const FILES = ['App.tsx', 'cli.ts', 'mood.ts', 'README.md', 'renderer.ts'];
   const randomWork = () => pick([
-    ['Edit', pick(FILES)], ['Edit', pick(FILES)], ['Read', pick(FILES)], ['Bash', 'npm test'],
+    ['Edit', pick(FILES)], ['Edit', pick(FILES)], ['Read', pick(FILES)], ['Bash', 'npm test', 'test'],
     ['Grep', '"patience"'], ['WebSearch', T.demoSearch], ['Write', 'notes.md'],
+    ['Bash', 'git commit', 'git'], ['Bash', 'npm install', 'install'], ['Bash', 'npm run build', 'build'],
   ]);
 
   async function spawnSub(parent, name) {
@@ -1775,14 +1891,14 @@ function runLive() {
     if (w && !a.wait) a.liveAsk(w.kind, w.label ?? w.tool, toClient(w.since));
     else if (!w && a.wait) a.resolve({ quiet: true });
     if (!w) {
-      if (sess.tool) a.liveWork(sess.tool, sess.label);
+      if (sess.tool) a.liveWork(sess.tool, sess.label, sess.cmd);
       else if (sess.phase === 'idle') a.goIdle();
       else a.think();
     }
     for (const [id, sub] of Object.entries(sess.subagents ?? {})) {
       const h = helper(a, id, sub.type);
       if (sub.waiting && !h.wait) h.liveAsk(sub.waiting.kind, sub.waiting.label ?? sub.waiting.tool, toClient(sub.waiting.since));
-      else if (sub.tool && !h.wait) h.liveWork(sub.tool, sub.label);
+      else if (sub.tool && !h.wait) h.liveWork(sub.tool, sub.label, sub.cmd);
     }
     for (const [id, h] of helpers) if (h.parent === a && !(id in (sess.subagents ?? {}))) { h.leave(); helpers.delete(id); }
   }
@@ -1816,10 +1932,11 @@ function runLive() {
       } else if (ev.event === 'PreToolUse') {
         if (h.wait) h.resolve();
         if (QUESTION[ev.tool]) h.liveAsk(QUESTION[ev.tool], ev.label ?? ev.tool, now);
-        else h.liveWork(ev.tool, ev.label);
+        else h.liveWork(ev.tool, ev.label, ev.cmd);
       } else if (ev.event === 'PermissionRequest' || (ev.event === 'Notification' && ev.notification === 'permission_prompt')) {
         h.liveAsk('permission', ev.label ?? ev.tool, now);
       } else if (ev.event === 'PostToolUse' || ev.event === 'PostToolUseFailure') {
+        if (ev.tool === 'Bash' && ev.cmd === 'test') testResult(ev.event === 'PostToolUse', h);
         if (h.wait) h.resolve();
         else if (ev.event === 'PostToolUseFailure') h.oops();
         else h.thinkSoon();
@@ -1837,7 +1954,7 @@ function runLive() {
       case 'PreToolUse':
         if (a.wait && !QUESTION[ev.tool]) a.resolve();
         if (QUESTION[ev.tool]) a.liveAsk(QUESTION[ev.tool], ev.label ?? (ev.tool === 'ExitPlanMode' ? T.planLabel : T.questionLabel), now);
-        else a.liveWork(ev.tool, ev.label);
+        else a.liveWork(ev.tool, ev.label, ev.cmd);
         break;
       case 'PermissionRequest':
         a.liveAsk('permission', [ev.tool, ev.label].filter(Boolean).join(' · '), now);
@@ -1847,6 +1964,7 @@ function runLive() {
         break;
       case 'PostToolUse':
       case 'PostToolUseFailure':
+        if (ev.tool === 'Bash' && ev.cmd === 'test') testResult(ev.event === 'PostToolUse', a);
         if (a.wait) {
           a.resolve();
           a.intend(a.home, a.homeFace, 'think'); // after the cheer, back to the desk
@@ -1931,9 +2049,17 @@ function frame(now = performance.now()) {
   controls.update();
 
   globe.rotation.y += dt * (agents.some((a) => a.activity === 'point') || subs.some((s) => s.activity === 'point') ? 2.2 : 0.3);
-  const busyTerm = [...agents, ...subs].some((a) => a.activity === 'type' && a.pos.z < -3);
+  const busyTerm = [...agents, ...subs].some((a) => a.activity === 'type' && a.pos.distanceTo(SPOTS.terminal.pos) < 1.2);
   LEDS.forEach((l, i) => (l.visible = Math.sin(t * (busyTerm ? 14 : 3) + i * 1.7) > -0.2));
   window.__clockHand.rotation.z = -t * 0.5;
+  if (testLight.state !== 'idle' && now > testLight.until) testLight.state = 'idle';
+  const lampOn = { green: testLight.state === 'pass', red: testLight.state === 'fail', yellow: testLight.state === 'run' && Math.sin(t * 9) > 0 };
+  for (const [k, lamp] of Object.entries(testLamps)) {
+    lamp.material.color.copy(lampOn[k] ? lamp.userData.on : lamp.userData.off);
+    lamp.material.emissiveIntensity = lampOn[k] ? 1.1 : 0;
+  }
+  const flagTo = now < flagUntil ? 0 : -Math.PI / 2;
+  mailFlag.rotation.z += (flagTo - mailFlag.rotation.z) * (1 - Math.exp(-dt * 8));
   skyTex.offset.x = (t * 0.006) % 1;
   window.__clockHour.rotation.z = -t * 0.5 / 12;
   for (const [a, d] of deskOf) {
