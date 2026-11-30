@@ -258,7 +258,8 @@ const STRINGS = {
       git: 'git 操作', 'runs-code': '运行项目代码', 'sensitive-write': '改密钥或配置文件', 'sensitive-read': '读密钥或配置文件',
       'outside-write': '改项目外的文件', 'outside-read': '读项目外的文件', edit: '改项目里的文件', read: '读项目里的文件', web: '上网查资料' },
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
-    writingPlan: '📝 在白板上写计划', boardCols: ['待办', '进行中', '已完成'],
+    writingPlan: '📝 在白板上写计划',
+    idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 在沙发上歇会儿', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', doze: '💤 等太久，打个盹' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
@@ -307,7 +308,8 @@ const STRINGS = {
       git: 'A git command', 'runs-code': "Runs the project's code", 'sensitive-write': 'Edits keys or config', 'sensitive-read': 'Reads keys or config',
       'outside-write': 'Edits a file outside the project', 'outside-read': 'Reads a file outside the project', edit: 'Edits a project file', read: 'Reads a project file', web: 'Looks something up online' },
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
-    writingPlan: '📝 Writing the plan on the board', boardCols: ['To do', 'Doing', 'Done'],
+    writingPlan: '📝 Writing the plan on the board',
+    idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 Taking a break on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', doze: '💤 Waited so long it dozed off' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
@@ -1011,6 +1013,14 @@ function freeSlot(key, me) {
   const i = order.find((k) => !others.some((a) => a.claim.distanceTo(slots[k]) < 0.2));
   return slots[i ?? order[0]];
 }
+// Between turns: a few things to do, changed every IDLE_SWITCH_SEC or so;
+// after DOZE_AFTER_SEC with nothing to do it goes back to its desk and dozes
+// (and stays put, which also lets the office draw less).
+const IDLE_ANIMS = new Set(['sip', 'lounge', 'stretch', 'chat', 'doze']);
+const IDLE_SWITCH_SEC = [45, 90], DOZE_AFTER_SEC = 8 * 60;
+const WINDOW_SPOTS = [new THREE.Vector3(0.35, 0, -4.2), new THREE.Vector3(1.45, 0, -4.2)];
+const claimedBy = (spot, me) => agents.concat(subs).some((a) => a !== me && a.claim && a.claim.distanceTo(spot) < 0.2);
+
 // Walking past someone: step aside a little instead of walking through them.
 const AVOID_R = 0.6, AVOID_PUSH = 0.35;
 
@@ -1059,6 +1069,10 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   legL.position.set(-0.13, 0.4, 0);
   legR.position.set(0.13, 0.4, 0);
   body.add(armL, armR, legL, legR);
+  const cup = cyl(0.06, 0.05, 0.12, 0xffffff);                                  // coffee, in the right hand
+  cup.position.set(0, -0.36, 0.07);
+  cup.visible = false;
+  armR.add(cup);
   const book = rbox(0.34, 0.26, 0.06, 0.02, 0xff8f70);
   book.position.set(0, 0.78, 0.38);
   book.rotation.x = -0.5;
@@ -1074,7 +1088,7 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   parcel.visible = false;
   body.add(parcel);
   root.scale.setScalar(scale);
-  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, mats: [], height: 1.55 };
+  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, mats: [], height: 1.55 };
 }
 
 // Little effect particles (sweat, steam, puffs)
@@ -1085,6 +1099,43 @@ function particle(pos, { color, r, vel, life, grow = 0, gravity = 0, opacity = 0
   scene.add(m);
   particles.push({ m, vel, life, age: 0, grow, gravity, opacity });
 }
+// Little "z"s floating up from a dozing coworker.
+const zTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#8f86b8';
+  g.font = '800 52px -apple-system, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('z', 32, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const zs = [];
+function zzz(pos) {
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }));
+  m.position.copy(pos);
+  m.scale.setScalar(0.22);
+  scene.add(m);
+  zs.push({ m, age: 0 });
+}
+function updateZs(dt) {
+  for (const z of [...zs]) {
+    z.age += dt;
+    z.m.position.y += dt * 0.35;
+    z.m.position.x += Math.sin(z.age * 3) * dt * 0.12;
+    z.m.scale.setScalar(0.22 + z.age * 0.12);
+    z.m.material.opacity = Math.max(0, 1 - z.age / 2.2);
+    if (z.age >= 2.2) {
+      scene.remove(z.m);
+      z.m.material.dispose();
+      zs.splice(zs.indexOf(z), 1);
+    }
+  }
+}
+
 function updateParticles(dt) {
   for (const p of [...particles]) {
     p.age += dt;
@@ -1122,7 +1173,7 @@ function sparkle(pos, color) {
 const TELEPORT_POP_SEC = 0.4;
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
-const SIT_ANIMS = new Set(['type', 'think', 'oops', 'idle']);
+const SIT_ANIMS = new Set(['type', 'think', 'oops', 'idle', 'doze', 'lounge']);
 /** Homes with somewhere to sit: the desks' chairs and the sofa. */
 const seatAt = (p) => DESKS.some((d) => d.spot.distanceTo(p) < 0.05) || SPARE_SEATS.some((s) => s.approach && s.spot.distanceTo(p) < 0.05);
 const easeOutBack = (x) => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
@@ -1219,13 +1270,15 @@ class Agent {
   /** Procedural pose for one frame (the original chibi animation). */
   pose(name, dt) {
     this.currentName = name;
-    const { body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel } = this.ch;
+    const { body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup } = this.ch;
     const T = this.t;
     let armLx = 0, armRx = 0, armLz = 0, armRz = 0, legLx = 0, legRx = 0, bob = 0, headYaw = 0;
     const sit = this.sitK ?? 0;
     book.visible = false;
     envelope.visible = false;
     parcel.visible = false;
+    cup.visible = false;
+    let headPitch = 0;
     switch (name) {
       case 'walk':
       case 'run': {
@@ -1269,6 +1322,38 @@ class Agent {
         armLx = -0.25;
         headYaw = Math.sin(T * 1.3) * 0.12;
         break;
+      case 'sip': {
+        // coffee in hand, a sip now and then
+        cup.visible = true;
+        const sipping = Math.sin(T * 0.9) > 0.55;
+        armRx = sipping ? -2.35 : -0.9; armRz = sipping ? 0.45 : 0.15;
+        headPitch = sipping ? -0.12 : 0;
+        bob = Math.sin(T * 2) * 0.012;
+        break;
+      }
+      case 'lounge':
+        // sunk into the sofa, arms out along the back
+        armLz = -0.55; armRz = 0.55; armLx = armRx = 0.2;
+        headYaw = Math.sin(T * 0.5) * 0.25; headPitch = 0.08;
+        break;
+      case 'stretch': {
+        // a big stretch every few seconds, then a look out of the window
+        const up = Math.max(0, Math.sin(T * 0.8));
+        armLz = -2.9 * up; armRz = 2.9 * up;
+        bob = up * 0.05; headPitch = -0.25 * up;
+        break;
+      }
+      case 'chat':
+        // talking with its hands, nodding along
+        armRx = -0.7 + Math.sin(T * 4.5) * 0.35; armRz = 0.25 + Math.sin(T * 2.3) * 0.15;
+        headYaw = Math.sin(T * 1.7) * 0.18; headPitch = Math.max(0, Math.sin(T * 3.1)) * 0.12;
+        break;
+      case 'doze':
+        // nodding off: the head drops, jerks up, drops again
+        headPitch = 0.35 + Math.sin(T * 0.7) * 0.12 - (Math.sin(T * 0.23) > 0.97 ? 0.3 : 0);
+        armLx = armRx = -0.9;
+        bob = Math.sin(T * 1.1) * 0.01;
+        break;
       case 'post':
         // posting a letter: reaching into the mailbox
         armRx = -1.75 + Math.sin(T * 2.5) * 0.15; armLx = -0.3;
@@ -1310,6 +1395,7 @@ class Agent {
     legL.rotation.x += (legLx - legL.rotation.x) * k;
     legR.rotation.x += (legRx - legR.rotation.x) * k;
     headGroup.rotation.y += (headYaw - headGroup.rotation.y) * k;
+    headGroup.rotation.x += (headPitch - headGroup.rotation.x) * k;
     if (name === 'strike') {
       body.rotation.x += (-Math.PI / 2 - body.rotation.x) * (1 - Math.exp(-dt * 4));
       body.position.y += (0.32 - body.position.y) * k;
@@ -1486,6 +1572,7 @@ class Agent {
    *  Used when an agent needs you: it shouldn't keep you waiting to arrive. */
   teleportTo(spot, face, activity) {
     this.claim = spot;
+    this.idling = false;
     clearTimeout(this.walkTimer);
     this.intent = null;
     sparkle(this.pos, this.shirt);
@@ -1504,6 +1591,7 @@ class Agent {
    *  only the latest intention counts. Waiting on you skips this (walkTo). */
   intend(spot, face, activity) {
     this.claim = spot;
+    this.idling = false; // work (or a new idle activity, which sets it again)
     if (this.path.length === 0 && this.pos.distanceTo(spot) < 0.05) {
       this.intent = null;
       this.activity = activity;
@@ -1551,13 +1639,69 @@ class Agent {
     renderApprovals(true);
   }
 
+  /** The turn is over: off to the coffee corner, then whatever the idle loop picks. */
   goIdle() {
-    const taken = new Set([...agents].filter((a) => a !== this).map((a) => a.idleSpot));
-    this.idleSpot = IDLE_SPOTS.find((p) => !taken.has(p)) ?? IDLE_SPOTS[0];
-    this.status = T.idle;
     this.thinkAt = null;
     this.planning = null;
-    this.intend(this.idleSpot.pos, this.idleSpot.face, null);
+    this.idleSince = this.t;
+    this.idleAct = null;
+    this.idleAct = this.doIdle('sip') ?? this.doIdle('lounge') ?? this.doIdle('stretch');
+    if (!this.idleAct) {
+      this.status = T.idle;
+      this.intend(this.home, this.homeFace, null);
+      this.idling = true;
+    }
+  }
+
+  /** Try an idle activity; its name when there was room for it, else null. */
+  doIdle(act) {
+    let spot, face, partner = null;
+    if (act === 'sip') {
+      const s = IDLE_SPOTS.find((p) => !claimedBy(p.pos, this));
+      if (!s) return null;
+      [spot, face] = [s.pos, s.face];
+    } else if (act === 'lounge') {
+      const seat = SPARE_SEATS.filter((x) => x.approach).find((x) => !claimedBy(x.spot, this));
+      if (!seat) return null;
+      [spot, face] = [seat.spot, seat.face];
+    } else if (act === 'stretch') {
+      spot = WINDOW_SPOTS.find((p) => !claimedBy(p, this));
+      if (!spot) return null;
+      face = Math.PI;
+    } else if (act === 'chat') {
+      // Someone else idling in the coffee corner, and a free spot next to them.
+      partner = agents.find((a) => a !== this && a.idling && (a.idleAct === 'sip' || a.idleAct === 'chat') && a.path.length === 0);
+      const s = partner && IDLE_SPOTS.filter((p) => !claimedBy(p.pos, this) && p.pos.distanceTo(partner.pos) < 1.8).sort((x, y) => x.pos.distanceTo(partner.pos) - y.pos.distanceTo(partner.pos))[0];
+      if (!s) return null;
+      spot = s.pos;
+      face = Math.atan2(partner.pos.x - spot.x, partner.pos.z - spot.z);
+    } else if (act === 'doze') {
+      [spot, face] = [this.home, this.homeFace];
+    } else {
+      return null;
+    }
+    this.status = T.idleActs[act];
+    this.intend(spot, face, act);
+    this.idling = true; // after intend, which clears it
+    this.idleAct = act;
+    this.idleNext = this.t + (act === 'doze' ? Infinity : IDLE_SWITCH_SEC[0] + Math.random() * (IDLE_SWITCH_SEC[1] - IDLE_SWITCH_SEC[0]));
+    if (partner && partner.path.length === 0) {
+      // The one being talked to turns round and joins in.
+      partner.idleAct = 'chat';
+      partner.activity = 'chat';
+      partner.status = T.idleActs.chat;
+      partner.faceTarget = Math.atan2(spot.x - partner.pos.x, spot.z - partner.pos.z);
+    }
+    return act;
+  }
+
+  /** Next idle activity: something other than the last one; a doze once it's been long. */
+  nextIdle() {
+    if (this.t - this.idleSince >= DOZE_AFTER_SEC) return this.doIdle('doze');
+    const options = ['sip', 'lounge', 'stretch', 'chat'].filter((x) => x !== this.idleAct).sort(() => Math.random() - 0.5);
+    for (const act of options) if (this.doIdle(act)) return act;
+    this.idleNext = this.t + IDLE_SWITCH_SEC[0];
+    return null;
   }
 
   leave() {
@@ -1588,6 +1732,7 @@ class Agent {
       this.walkTo(spot, face, activity);
     }
     const walking = this.path.length > 0 && mood !== 'strike';
+    if (this.idling && !this.wait && !walking && !this.intent && this.t >= (this.idleNext ?? Infinity)) this.nextIdle();
     if (this.planning) {
       const p = this.planning;
       if (!walking && !this.intent && this.pos.distanceTo(p.spot) < 0.1) p.wroteAt ??= this.t;
@@ -1637,12 +1782,21 @@ class Agent {
     else if (this.activity === 'point') anim = 'point';
     else if (this.activity === 'post') anim = 'post';
     else if (this.activity === 'write') anim = 'write';
+    else if (IDLE_ANIMS.has(this.activity)) anim = this.activity;
     else if (this.activity === 'carry') anim = 'carry';
     else anim = 'idle';
     // At its own desk it sits down (helpers have no chair).
-    const seated = !this.sub && !walking && this.pos.distanceTo(this.home) < 0.05 && SIT_ANIMS.has(anim) && seatAt(this.home);
+    const seatHere = this.pos.distanceTo(this.home) < 0.05 ? this.home : anim === 'lounge' && this.claim && this.pos.distanceTo(this.claim) < 0.05 ? this.claim : null;
+    const seated = !this.sub && !walking && seatHere && SIT_ANIMS.has(anim) && seatAt(seatHere);
     this.sitK = (this.sitK ?? 0) + ((seated ? 1 : 0) - (this.sitK ?? 0)) * (1 - Math.exp(-dt * 10));
     this.pose(anim, dt);
+    if (anim === 'doze') {
+      this.zT = (this.zT ?? 0) - dt;
+      if (this.zT <= 0) {
+        this.zT = 1.6;
+        zzz(this.pos.clone().add(new THREE.Vector3(0.25, 1.75 + (this.sitK ?? 0) * SIT_LIFT, 0)));
+      }
+    }
     // Step aside for anyone close by while walking (seated agents stay put).
     this.avoid ??= new THREE.Vector3();
     let pushX = 0, pushZ = 0;
@@ -2589,6 +2743,7 @@ function frame(now = performance.now()) {
   updateCard(now, t);
   for (const s of subs) s.update(dt);
   updateParticles(dt);
+  updateZs(dt);
   renderApprovals(false);
 
   renderer.render(scene, camera);
