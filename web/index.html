@@ -130,7 +130,10 @@
   }
   .tag .name { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
   .tag .dot { width: 7px; height: 7px; border-radius: 50%; }
-  .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; max-width: 240px; display: flex; gap: 8px; }
+  .tag .status .st { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tag .status .turn { margin-left: auto; flex: none; font-size: 10px; color: #b3adc8; font-variant-numeric: tabular-nums; }
+  .tag .status .turn.long { color: var(--amber); font-weight: 600; }
   .tag .nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag .proj { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 10px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
   .tag .task { font-size: 10.5px; color: #7a6aa8; white-space: nowrap; margin-top: 2px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
@@ -204,6 +207,7 @@ const STRINGS = {
     kinds: { note: '🗒 更新任务清单', sum: '📋 写总结', ui: '🪟 整理窗口', msg: '💬 发消息', file: '📎 发文件给你', skill: '🧩 查技能',
       stop: '🛑 停掉任务', watch: '👀 盯着输出', shot: '📸 截图', browse: '🌐 操作网页', repo: '🌿 处理 PR/Issue', db: '🗄 查数据库',
       term: '🖥 终端', docs: '🌐 查资料', files: '📂 翻文件', session: '🧑‍🤝‍🧑 安排会话', bugs: '🐞 查线上报错', design: '🎨 看设计稿', other: '🔌 用工具' },
+    turnFor: (d) => `这一轮已经干了 ${d}`,
     writingPlan: '📝 在白板上写计划', boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
@@ -241,6 +245,7 @@ const STRINGS = {
       skill: '🧩 Looking up a skill', stop: '🛑 Stopping a task', watch: '👀 Watching output', shot: '📸 Screenshot', browse: '🌐 Using a web page',
       repo: '🌿 PRs & issues', db: '🗄 Querying a database', term: '🖥 Terminal', docs: '🌐 Reading docs', files: '📂 Going through files',
       session: '🧑‍🤝‍🧑 Organising sessions', bugs: '🐞 Checking error reports', design: '🎨 Reading a design', other: '🔌 Using a tool' },
+    turnFor: (d) => `Working on this for ${d}`,
     writingPlan: '📝 Writing the plan on the board', boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
@@ -911,6 +916,8 @@ const OOPS_SEC = 2.5;
 // Writing a new plan on the whiteboard takes this long (and is given up on
 // after PLAN_GIVE_UP_SEC, should it never get there).
 const PLAN_WRITE_SEC = 3.5, PLAN_GIVE_UP_SEC = 20;
+// The label's turn clock: shown from a few seconds in, highlighted on long turns.
+const TURN_CLOCK_FROM_SEC = 5, LONG_TURN_SEC = 10 * 60;
 
 // Where agents hang out between turns (the coffee corner).
 const IDLE_SPOTS = [
@@ -1342,6 +1349,15 @@ class Agent {
     this.steps = steps.slice();
   }
 
+  /** How long this turn has been going ("⏱ 3:12"), while it's working and not waiting on you. */
+  turnClock() {
+    if (this.sub || this.wait || !this.turnStartedAt) return '';
+    const sec = Math.max(0, Math.floor((Date.now() - this.turnStartedAt) / 1000));
+    if (sec < TURN_CLOCK_FROM_SEC) return '';
+    const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    return `<span class="turn${sec >= LONG_TURN_SEC ? ' long' : ''}" title="${esc(T.turnFor(fmt(sec)))}">⏱ ${clock}</span>`;
+  }
+
   /** Walk to the whiteboard and write the new plan up, then carry on with
    *  whatever came in meanwhile. */
   startPlanning() {
@@ -1574,7 +1590,7 @@ class Agent {
       html =
         `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span><span class="nm">${esc(this.name)}</span><span class="proj">${esc(this.project)}</span></div>` +
         (this.task ? `<div class="task">📋 ${esc(this.task)}</div>` : '') +
-        `<div class="status">${status}</div>` +
+        `<div class="status"><span class="st">${esc(status)}</span>${this.turnClock()}</div>` +
         `<div class="bar"><i style="width:${(left * 100).toFixed(1)}%;background:${BAR_COLOR[mood ?? 'calm']}"></i></div>`;
     }
     if (html !== this.lastTag || cls !== this.tag.element.className) {
@@ -1842,6 +1858,9 @@ function runDemo() {
   const nova = new Agent({ name: 'Nova', color: 0xff8fc8, look: { hairColor: 0xf3c56b }, home: DESKS[1].spot, project: 'api-server' });
   const echo = new Agent({ name: 'Echo', color: 0x9be38a, look: { hairColor: 0x6b4430 }, home: DESKS[2].spot, project: 'blog' });
   deskOf.set(atlas, DESKS[0]).set(nova, DESKS[1]).set(echo, DESKS[2]);
+  atlas.turnStartedAt = Date.now() - 754_000; // a long one
+  nova.turnStartedAt = Date.now() - 95_000;
+  echo.turnStartedAt = Date.now() - 12_000;
   atlas.steps = ['completed', 'completed', 'in_progress', 'pending', 'pending'];
   nova.steps = ['completed', 'in_progress', 'pending'];
   echo.steps = ['in_progress', 'pending', 'pending', 'pending'];
@@ -2044,8 +2063,12 @@ function runLive() {
   }
 
   /** Bring a coworker in line with the server's view of its session. */
+  /** When the current turn started (client clock), while the session is working. */
+  const applyTurn = (a, sess) => (a.turnStartedAt = sess.phase === 'working' && sess.turnStart != null ? toClient(sess.turnStart) : null);
+
   function sync(a, sess) {
     a.applySession(sess, false); // a snapshot: lists already up don't need writing
+    applyTurn(a, sess);
     const w = sess.waiting;
     if (w && !a.wait) a.liveAsk(w.kind, w.label ?? w.tool, toClient(w.since));
     else if (!w && a.wait) a.resolve({ quiet: true });
@@ -2080,6 +2103,7 @@ function runLive() {
     const a = coworker(sess);
     if (!a) return;
     a.applySession(sess);
+    applyTurn(a, sess);
     const now = toClient(ts);
 
     if (ev.agent) {
