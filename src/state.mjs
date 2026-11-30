@@ -5,7 +5,10 @@
 //   tool     the tool call in flight (null between calls)
 //   label    a short label for it (a file name, a host, a query)
 //   waiting  null, or { kind: 'permission' | 'question' | 'plan', tool, label, since }
-// A session also has a `phase`: 'working' during a turn, 'idle' between turns.
+// A session also has a `phase`: 'working' during a turn, 'idle' between turns,
+// `title` (the name Claude Code gave the conversation, read from its log by
+// the server), `task` (the to-do step in progress, when the session uses the
+// task tools) and `lastTurnMs` (how long the turn that just ended took).
 
 /** Tools that are themselves a request for the user's input. */
 export const QUESTION_TOOLS = { AskUserQuestion: 'question', ExitPlanMode: 'plan' };
@@ -31,6 +34,11 @@ function ensureSession(state, ev, ts) {
       phase: 'idle',
       firstSeen: ts,
       lastSeen: ts,
+      title: null,
+      task: null,
+      tasks: {},
+      turnStart: null,
+      lastTurnMs: null,
       ...worker(),
       subagents: {},
     };
@@ -47,6 +55,35 @@ function target(s, ev, ts) {
   return s.subagents[ev.agent];
 }
 
+/** Anything that shows the agent at work starts a turn if none is running. */
+function work(s, ts) {
+  if (s.phase !== 'working') {
+    s.phase = 'working';
+    s.turnStart = ts;
+  }
+}
+
+const MAX_TASKS = 50;
+
+/** Track the to-do step in progress from whichever task tool the session uses. */
+function trackTask(s, ev) {
+  if (ev.todo) s.task = ev.todo;
+  if (ev.event === 'TaskCreated' && ev.taskId && ev.taskSubject) {
+    s.tasks[ev.taskId] = ev.taskSubject;
+    const ids = Object.keys(s.tasks);
+    if (ids.length > MAX_TASKS) delete s.tasks[ids[0]];
+  }
+  if (ev.event === 'PreToolUse' && ev.tool === 'TaskUpdate') {
+    const subject = ev.taskSubject ?? (ev.taskId ? s.tasks[ev.taskId] : undefined);
+    if (ev.taskStatus === 'in_progress' && subject) s.task = subject;
+    if (ev.taskStatus === 'completed' && subject && s.task === subject) s.task = null;
+  }
+  if (ev.event === 'TaskCompleted') {
+    const subject = ev.taskSubject ?? (ev.taskId ? s.tasks[ev.taskId] : undefined);
+    if (subject && s.task === subject) s.task = null;
+  }
+}
+
 function wait(w, kind, ev, ts) {
   if (!w.waiting) w.waiting = { kind, tool: ev.tool ?? w.tool, label: ev.label ?? w.label, since: ts };
 }
@@ -60,6 +97,7 @@ export function apply(state, ev, ts) {
   }
 
   const s = ensureSession(state, ev, ts);
+  trackTask(s, ev);
   switch (ev.event) {
     case 'SessionStart':
       s.phase = 'idle';
@@ -67,6 +105,7 @@ export function apply(state, ev, ts) {
 
     case 'UserPromptSubmit':
       s.phase = 'working';
+      s.turnStart = ts;
       s.waiting = null;
       break;
 
@@ -75,7 +114,7 @@ export function apply(state, ev, ts) {
       w.waiting = null; // moving on means whatever it waited for was answered
       w.tool = ev.tool ?? null;
       w.label = ev.label ?? null;
-      s.phase = 'working';
+      work(s, ts);
       const kind = QUESTION_TOOLS[ev.tool];
       if (kind) wait(w, kind, ev, ts);
       break;
@@ -83,7 +122,7 @@ export function apply(state, ev, ts) {
 
     case 'PermissionRequest':
       wait(target(s, ev, ts), 'permission', ev, ts);
-      s.phase = 'working';
+      work(s, ts);
       break;
 
     case 'Notification':
@@ -108,6 +147,8 @@ export function apply(state, ev, ts) {
       break;
 
     case 'Stop':
+      s.lastTurnMs = s.turnStart === null ? null : ts - s.turnStart;
+      s.turnStart = null;
       s.phase = 'idle';
       s.tool = null;
       s.waiting = null;
@@ -117,6 +158,14 @@ export function apply(state, ev, ts) {
       break;
   }
   return state;
+}
+
+/** Set a session's title (read from its log); true when it changed. */
+export function setTitle(state, sessionId, title) {
+  const s = state.sessions[sessionId];
+  if (!s || !title || s.title === title) return false;
+  s.title = title;
+  return true;
 }
 
 /** Drop sessions that have gone quiet, unless they are still waiting on you. */

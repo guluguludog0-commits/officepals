@@ -12,11 +12,15 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { serverFile } from './paths.mjs';
-import { apply, createState, prune } from './state.mjs';
+import { apply, createState, prune, setTitle } from './state.mjs';
+import { readTitle } from './title.mjs';
 
 const MAX_BODY = 16 * 1024;
 const PRUNE_EVERY_MS = 60_000;
 const HEARTBEAT_MS = 15_000;
+/** Re-read a session's title at most this often, plus at the moments it changes. */
+const TITLE_EVERY_MS = 20_000;
+const TITLE_EVENTS = new Set(['SessionStart', 'UserPromptSubmit', 'Stop']);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -35,6 +39,20 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
   const token = crypto.randomBytes(24).toString('hex');
   const state = createState();
   const clients = new Set();
+  const titleReadAt = new Map(); // session id -> last read
+
+  /** Read the session's title from its log now and then, and announce changes. */
+  async function refreshTitle(ev) {
+    const s = state.sessions[ev.session];
+    if (!s || !ev.transcript) return;
+    const last = titleReadAt.get(ev.session) ?? 0;
+    if (s.title && !TITLE_EVENTS.has(ev.event) && Date.now() - last < TITLE_EVERY_MS) return;
+    titleReadAt.set(ev.session, Date.now());
+    const title = await readTitle(ev.transcript);
+    if (title && setTitle(state, ev.session, title)) {
+      broadcast({ type: 'update', ts: Date.now(), event: { session: ev.session, event: 'TitleChanged' }, session: state.sessions[ev.session] });
+    }
+  }
 
   const send = (res, msg) => res.write(`data: ${JSON.stringify(msg)}\n\n`);
   const broadcast = (msg) => clients.forEach((res) => send(res, msg));
@@ -75,6 +93,8 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       apply(state, ev, ts);
       broadcast({ type: 'update', ts, event: ev, session: state.sessions[ev.session] ?? null });
       log(`${ev.event}${ev.tool ? ' ' + ev.tool : ''} · ${ev.project ?? ev.session.slice(0, 8)}`);
+      if (ev.event === 'SessionEnd') titleReadAt.delete(ev.session);
+      else refreshTitle(ev);
     });
   }
 

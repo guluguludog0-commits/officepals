@@ -20,11 +20,18 @@ import * as path from 'node:path';
 const TIMEOUT_MS = 800;
 const MAX_LABEL = 48;
 
-const clip = (s) => {
+const clip = (s, max = MAX_LABEL) => {
   if (typeof s !== 'string') return undefined;
   const one = s.replace(/\s+/g, ' ').trim();
-  return one.length > MAX_LABEL ? one.slice(0, MAX_LABEL - 1) + '…' : one || undefined;
+  return one.length > max ? one.slice(0, max - 1) + '…' : one || undefined;
 };
+
+/** The step a to-do tool says is in progress (TodoWrite on older setups). */
+export function todoInProgress(tool, input) {
+  if (tool !== 'TodoWrite' || !input || !Array.isArray(input.todos)) return undefined;
+  const item = input.todos.find((t) => t && t.status === 'in_progress');
+  return item ? clip(item.activeForm ?? item.content) : undefined;
+}
 const base = (p) => (typeof p === 'string' && p ? path.basename(p) : undefined);
 const host = (u) => {
   try {
@@ -80,6 +87,22 @@ export function toEvent(raw) {
   if (project) out.project = project;
   const label = labelFor(raw.tool_name, raw.tool_input);
   if (label) out.label = label;
+  // The session's own log, so the office can read the title Claude Code gave
+  // the conversation. Only the path is sent; the server reads it locally.
+  if (typeof raw.transcript_path === 'string' && raw.transcript_path.endsWith('.jsonl')) out.transcript = raw.transcript_path;
+  // To-do steps (only when the session has the task tools): what it's on now.
+  const todo = todoInProgress(raw.tool_name, raw.tool_input);
+  if (todo) out.todo = todo;
+  if (typeof raw.task_id === 'string') out.taskId = raw.task_id;
+  if (typeof raw.task_subject === 'string') out.taskSubject = clip(raw.task_subject);
+  const input = raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : null;
+  if (raw.tool_name === 'TaskUpdate' && input) {
+    const id = input.taskId ?? input.task_id ?? input.id;
+    if (typeof id === 'string' || typeof id === 'number') out.taskId = String(id);
+    if (typeof input.status === 'string') out.taskStatus = input.status;
+    const subject = clip(input.activeForm ?? input.subject);
+    if (subject) out.taskSubject = subject;
+  }
   return out;
 }
 

@@ -10,7 +10,7 @@
 
 ## English
 
-Every Claude Code session becomes a little coworker in a tiny 3D office. They walk to the bookshelf when they read files, type at their desks when they edit code, run to the server rack when they run commands, and send little helpers off when they spawn sub-agents.
+Every Claude Code session becomes a little coworker in a tiny 3D office. They walk to the bookshelf when they read files, type at their desks when they edit code, run to the server rack when they run commands, and send little helpers off when they spawn sub-agents. Each one is named after its conversation's title (the one Claude Code shows in its session list), and the label over its head shows the to-do step it's on and what it's doing right now.
 
 And when an agent needs **you** — a permission prompt, a question, a plan to approve — it walks over to your desk and waits. Leave it hanging and it gets impatient:
 
@@ -27,7 +27,7 @@ Approve it and it jumps up, cheers, and gets back to work.
 
 You won't watch it all day — it's there for a glance:
 
-- **🔔 Alerts.** Turn them on and an agent that starts waiting on you plays a chime; if the page is out of sight you also get a system notification, and another one if it goes on strike. The tab title shows how many are waiting.
+- **🔔 Alerts.** Turn them on and an agent that starts waiting on you plays a chime; if the page is out of sight you also get a system notification, and another one if it goes on strike. The tab title shows how many are waiting. When a job that took a minute or more is done, the agent cheers and you get a "done" chime and notification, so you can switch to something else meanwhile.
 - **⧉ Pop out.** Shrink the office into an always-on-top mini window (Chrome / Edge 116+) and keep it next to your editor. Other browsers get a small window you can park in a corner.
 
 ### Run it
@@ -59,7 +59,7 @@ node bin/cozy-agents.mjs
 
 ### Privacy
 
-Everything stays on your machine. The hook relay forwards only session ids, tool names and a short label (a file's name, a host name, the description Claude gives a command) to a server that listens on `127.0.0.1` only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
+Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the to-do step in progress and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
 
 ### Roadmap
 
@@ -94,16 +94,18 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 
 点一下「批准」，它会跳起来欢呼，然后回去继续干活。
 
+每个小人用会话标题当名字（就是 Claude Code 会话列表里显示的那个），头顶标签显示它正在做哪一步待办、手上在干什么。
+
 它不需要你一直盯着看，而是放在屏幕角落用余光扫一眼：
 
-- **🔔 提醒**：开启后，有 Agent 开始等你时会响提示音；页面不在眼前时还会弹系统通知，等到罢工时再提醒一次。浏览器标签标题也会显示有几位在等你。
+- **🔔 提醒**：开启后，有 Agent 开始等你时会响提示音；页面不在眼前时还会弹系统通知，等到罢工时再提醒一次。浏览器标签标题也会显示有几位在等你。干了一分钟以上的活完成时，小人会欢呼，同时响「完成」提示音并弹通知，等它的时候你可以放心去做别的事。
 - **⧉ 悬浮小窗**：一键把办公室缩成置顶小窗（Chrome / Edge 116+），放在编辑器旁边。其他浏览器会打开一个可以拖到屏幕角落的小窗口。
 
 界面支持中文和英文：默认跟随浏览器语言，也可以点左上角状态旁的按钮切换（或在网址后加 `?lang=zh` / `?lang=en`）。
 
 **一条命令启动：** `npx cozy-agents`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx cozy-agents uninstall` 即可完整卸载。
 
-所有数据只在你的电脑上，不记录提示词、代码和命令内容。
+所有数据只在你的电脑上，不记录提示词、代码和命令内容。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。
 
 ## License
 

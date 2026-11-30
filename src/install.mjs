@@ -24,6 +24,8 @@ export const HOOK_EVENTS = [
   'Stop',
   'SubagentStart',
   'SubagentStop',
+  'TaskCreated',
+  'TaskCompleted',
 ];
 export const BACKUP_SUFFIX = '.cozy-agents.backup';
 const DEFAULT_SCRIPT = /[\\/]\.cozy-agents[\\/]hooks[\\/]claude-hook\.mjs"?$/;

@@ -56,13 +56,9 @@
   #pip-chip.alert { color: var(--red); background: rgba(255, 238, 238, 0.92); }
   /* ?mini: the compact window browsers without Document Picture-in-Picture get. */
   body.mini .hud { display: none !important; }
-  /* Small windows (?mini and the pop-out): smaller labels so they don't cover the room. */
-  body.compact .tag { min-width: 0; padding: 3px 7px 4px; border-radius: 9px; }
-  body.compact .tag .name { font-size: 10px; gap: 4px; }
-  body.compact .tag .name span:last-child { display: none; }
-  body.compact .tag .status { font-size: 9.5px; }
-  body.compact .tag .bar { height: 3px; margin-top: 3px; }
-  body.compact .desk-tag { font-size: 10px; padding: 2px 7px; }
+  /* Small windows (?mini, the pop-out, a narrow main window): no text labels
+     over heads, so you can see what everyone is doing. */
+  body.compact .tag { display: none !important; }
   #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
   #title .badge {
     display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
@@ -134,7 +130,10 @@
   }
   .tag .name { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
   .tag .dot { width: 7px; height: 7px; border-radius: 50%; }
-  .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; }
+  .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .tag .nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag .proj { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 10px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  .tag .task { font-size: 10.5px; color: #7a6aa8; white-space: nowrap; margin-top: 2px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
   .tag .bar { display: none; height: 4px; border-radius: 3px; background: #eee7f6; margin-top: 5px; overflow: hidden; }
   .tag .bar i { display: block; height: 100%; border-radius: 3px; }
   .tag.waiting { border-color: rgba(232, 145, 45, 0.45); }
@@ -143,10 +142,6 @@
   .tag.steaming, .tag.strike { border-color: rgba(229, 72, 77, 0.6); }
   .tag.steaming .status, .tag.strike .status { color: var(--red); }
   .tag.sub { min-width: 0; padding: 2px 7px; font-size: 10px; color: var(--muted); }
-  .desk-tag {
-    padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #b0577a;
-    background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(176, 87, 122, 0.18); pointer-events: none;
-  }
 </style>
 <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -199,11 +194,12 @@ const STRINGS = {
     statRun: '在岗', statWait: '等你中', statTotal: '今日干等',
     logTitle: '办公室动态', approvalsTitle: '等你处理',
     emptyTitle: '办公室还空着', emptyBody: '在终端里启动 Claude Code，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
-    deskTag: '🧑‍💻 你的工位', nameplate: '你的工位', strike: '罢工！',
+    nameplate: '你的工位', strike: '罢工！',
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
     askCalm: '❓ 有个问题想问你',
     tools: { Read: '📖 读', Grep: '🔍 搜', Glob: '🔍 找', LS: '📂 看目录', Edit: '⌨️ 改', MultiEdit: '⌨️ 改', Write: '📝 写', NotebookEdit: '⌨️ 改', Bash: '🖥 执行', BashOutput: '🖥 看输出', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索', Task: '🧑‍🤝‍🧑 派活', Agent: '🧑‍🤝‍🧑 派活', TodoWrite: '🗒 列计划' },
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
+    doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
     justArrived: '刚到岗', thinking: '💭 思考中', newTask: '📝 接到新任务', idle: '☕ 等你的下一个指令', cheer: '🎉 好嘞，继续干活',
     ask: { question: '有问题想问你', plan: '请你审批计划', permission: '需要你批准' },
     gaveUp: (n, d) => `${n} 不等了（等了 ${d}）`,
@@ -228,11 +224,12 @@ const STRINGS = {
     statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting',
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
     emptyTitle: 'The office is empty', emptyBody: 'Start Claude Code in a terminal and your AI coworkers will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
-    deskTag: '🧑‍💻 Your desk', nameplate: 'YOUR DESK', strike: 'STRIKE!',
+    nameplate: 'YOUR DESK', strike: 'STRIKE!',
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
     askCalm: '❓ Got a question for you',
     tools: { Read: '📖 Reading', Grep: '🔍 Searching', Glob: '🔍 Finding', LS: '📂 Listing', Edit: '⌨️ Editing', MultiEdit: '⌨️ Editing', Write: '📝 Writing', NotebookEdit: '⌨️ Editing', Bash: '🖥 Running', BashOutput: '🖥 Checking', WebFetch: '🌐 Reading', WebSearch: '🌐 Searching', Task: '🧑‍🤝‍🧑 Delegating', Agent: '🧑‍🤝‍🧑 Delegating', TodoWrite: '🗒 Planning' },
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
+    doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
     justArrived: 'Just arrived', thinking: '💭 Thinking', newTask: '📝 New task', idle: '☕ Waiting for your next prompt', cheer: '🎉 Thanks! Back to work',
     ask: { question: 'has a question for you', plan: 'wants a plan approved', permission: 'needs your approval' },
     gaveUp: (n, d) => `${n} stopped waiting (after ${d})`,
@@ -319,7 +316,10 @@ function fitTo(w, h) {
   renderer.setSize(w, h);
   labels.setSize(w, h);
 }
+// Below this width the labels over heads would cover the room.
+const COMPACT_BELOW_PX = 760;
 addEventListener('resize', () => {
+  document.body.classList.toggle('compact', MINI || innerWidth < COMPACT_BELOW_PX);
   if (!pipWindow) fitTo(innerWidth, innerHeight);
 });
 
@@ -393,30 +393,100 @@ at(rbox(0.12, 0.24, 11.2, 0.05, 0xe7cdb2), -7.2, 0.12, 0);
 at(rbox(10.6, 0.04, 4.4, 0.02, 0xcfd9ff), 0, 0.04, 0);               // rug under the desks
 at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.04, 3.4);            // rug under your desk
 
-// Window with sky light
+// Window: the view outside is painted on the glass (sky with drifting clouds,
+// and the city across the street), so it stays outside, inside the frame.
+let skyTex;
 {
-  const frame = at(rbox(3.4, 2.0, 0.14, 0.06, 0xffffff), 0.9, 2.05, -5.18);
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ color: 0xbfe2ff }));
-  at(pane, 0.9, 2.05, -5.1);
-  at(rbox(0.07, 1.8, 0.1, 0.03, 0xffffff), 0.9, 2.05, -5.08);
-  at(rbox(3.2, 0.07, 0.1, 0.03, 0xffffff), 0.9, 2.05, -5.08);
-  const cloud = new THREE.Group();
-  for (const [x, y, r] of [[0, 0, 0.18], [0.2, 0.05, 0.22], [0.42, 0, 0.16]]) {
-    const c = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    c.position.set(x, y, 0);
-    cloud.add(c);
+  const W = 512, H = 256;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#8ec9ff');
+  sky.addColorStop(1, '#dcefff');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  // Clouds drawn three times across so they wrap seamlessly as they drift.
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  for (const [x, y, r] of [[70, 70, 26], [250, 46, 20], [400, 96, 30]]) {
+    for (const dx of [-W, 0, W]) {
+      for (const [ox, oy, k] of [[0, 0, 1], [r * 0.9, -r * 0.35, 1.15], [r * 1.9, 0, 0.9], [r * 0.9, r * 0.25, 1]]) {
+        g.beginPath();
+        g.arc(x + dx + ox, y + oy, r * k, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
   }
-  at(cloud, 0.1, 2.4, -5.06);
-  frame.userData.cloud = cloud;
-  window.__cloud = cloud;
+  skyTex = new THREE.CanvasTexture(c);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  skyTex.wrapS = THREE.RepeatWrapping;
+  skyTex.repeat.x = 0.62; // the window shows a slice of the panorama
+
+  at(rbox(3.4, 2.0, 0.14, 0.06, 0xffffff), 0.9, 2.05, -5.18);                     // frame
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ map: skyTex }));
+  at(pane, 0.9, 2.05, -5.105);
+  // The city across the street: a still layer in front of the drifting sky,
+  // pale and soft so it reads as far away.
+  {
+    const CW = 620, CH = 340;
+    const cc = document.createElement('canvas');
+    cc.width = CW; cc.height = CH;
+    const cg = cc.getContext('2d');
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const row = (base, minH, maxH, body, win, minW, maxW) => {
+      let x = -10;
+      while (x < CW) {
+        const w = minW + rnd() * (maxW - minW);
+        const h = minH + rnd() * (maxH - minH);
+        cg.fillStyle = body;
+        cg.fillRect(x, base - h, w, h + 2);
+        if (rnd() < 0.25) cg.fillRect(x + w * 0.35, base - h - 10, w * 0.3, 10);   // rooftop box
+        cg.fillStyle = win;
+        for (let wy = base - h + 8; wy < base - 8; wy += 14) {
+          for (let wx = x + 6; wx < x + w - 9; wx += 12) cg.fillRect(wx, wy, 6, 7);
+        }
+        x += w + 4 + rnd() * 10;
+      }
+    };
+    row(CH, 90, 170, '#d3deec', '#e4ecf6', 40, 80);    // far
+    row(CH, 50, 110, '#b9c9de', '#d6e2f0', 50, 95);    // near
+    const cityTex = new THREE.CanvasTexture(cc);
+    cityTex.colorSpace = THREE.SRGBColorSpace;
+    const city = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ map: cityTex, transparent: true }));
+    at(city, 0.9, 2.05, -5.103);
+  }
+  // A faint glass sheen.
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
+  at(glass, 0.9, 2.05, -5.1);
+  at(rbox(0.07, 1.8, 0.1, 0.03, 0xffffff), 0.9, 2.05, -5.08);                    // mullions
+  at(rbox(3.2, 0.07, 0.1, 0.03, 0xffffff), 0.9, 2.05, -5.08);
+  at(rbox(3.7, 0.08, 0.34, 0.03, 0xffffff), 0.9, 1.03, -5.08);                   // sill
+  at(cyl(0.09, 0.07, 0.14, 0xf1a36a), -0.3, 1.14, -5.06);                         // a little cactus on the sill
+  at(ball(0.08, 0x6fbf7f), -0.3, 1.27, -5.06).scale.set(0.9, 1.5, 0.9);
 }
 
-// Wall clock
+// Wall clock, between the bookshelf and the window
 {
-  const face = at(cyl(0.42, 0.42, 0.08, 0xffffff, 32), -3.6, 2.6, -5.18);
+  const CX = -1.75, CY = 2.55, CZ = -5.18;
+  const rim = at(cyl(0.44, 0.44, 0.08, 0xc9976a, 40), CX, CY, CZ);
+  rim.rotation.x = Math.PI / 2;
+  const face = at(cyl(0.38, 0.38, 0.09, 0xffffff, 40), CX, CY, CZ + 0.01);
   face.rotation.x = Math.PI / 2;
-  const hand = at(rbox(0.04, 0.3, 0.03, 0.01, 0x5b5470), -3.6, 2.7, -5.12);
-  window.__clockHand = hand;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const tick = new THREE.Mesh(new THREE.CircleGeometry(i % 3 ? 0.017 : 0.03, 10), new THREE.MeshBasicMaterial({ color: 0x8f86b8 }));
+    at(tick, CX + Math.sin(a) * 0.3, CY + Math.cos(a) * 0.3, CZ + 0.06);
+  }
+  // Hands pivot at the centre: each is a group whose child points up.
+  const hand = (len, w, z) => {
+    const pivot = at(new THREE.Group(), CX, CY, CZ + z);
+    at(rbox(w, len, 0.02, 0.008, 0x5b5470), 0, len / 2 - 0.03, 0, 0, pivot);
+    return pivot;
+  };
+  window.__clockHour = hand(0.18, 0.045, 0.07);
+  window.__clockHand = hand(0.27, 0.03, 0.085);
+  at(cyl(0.03, 0.03, 0.03, 0xff8f70), CX, CY, CZ + 0.09).rotation.x = Math.PI / 2;
 }
 
 function plant(x, z, s = 1) {
@@ -434,19 +504,61 @@ function plant(x, z, s = 1) {
 }
 plant(-6.6, -4.6, 1.2);
 plant(6.6, 4.6, 1.1);
-plant(-6.6, 4.6, 0.9);
+plant(-6.65, 3.15, 0.9);
 plant(2.9, -4.7, 0.8);
+
+/** An office chair facing -z (its backrest on +z): seat, backrest with a
+ *  little post, gas lift, and a five-star base on casters. */
+function officeChair(color, w = 0.7) {
+  const g = new THREE.Group();
+  const dark = 0x5b5470;
+  at(rbox(w, 0.12, w, 0.06, color), 0, 0.5, 0, 0, g);                         // seat
+  at(rbox(w, 0.62, 0.12, 0.06, color), 0, 0.98, w / 2 + 0.02, 0, g);          // backrest
+  at(rbox(0.08, 0.3, 0.06, 0.03, dark), 0, 0.6, w / 2 + 0.0, 0, g);          // backrest post
+  at(cyl(0.12, 0.14, 0.06, dark), 0, 0.42, 0, 0, g);                          // seat plate
+  at(cyl(0.045, 0.045, 0.3, 0xb7b0cc), 0, 0.26, 0, 0, g);                     // gas lift
+  at(cyl(0.07, 0.07, 0.06, dark), 0, 0.12, 0, 0, g);                          // hub
+  const spoke = w * 0.42;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const leg = at(rbox(spoke, 0.05, 0.07, 0.02, dark), Math.cos(a) * spoke / 2, 0.11, Math.sin(a) * spoke / 2, -a, g);
+    leg.castShadow = false;
+    at(ball(0.04, 0x2f2b3d), Math.cos(a) * spoke, 0.04, Math.sin(a) * spoke, 0, g);   // caster
+  }
+  return g;
+}
 
 // Agent desks (agents sit behind them, facing you)
 // Agent desks: two rows back to back (pods). The back row faces you, so it
 // fills first; the front row sits facing it. Each desk's agent stands in
 // front of its chair, facing its monitor.
 const DESK_ROW_Z = 0.6;          // desk centres at z = ∓0.6
+/** Lines of "code" for the monitors; each desk scrolls its own copy. */
+const codeCanvas = (() => {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1f2338';
+  g.fillRect(0, 0, 128, 128);
+  const ink = ['#7cc8ff', '#ff9ec7', '#b8e986', '#ffd36b', '#c7a8ff', '#e9e4f0'];
+  for (let y = 6; y < 128; y += 9) {
+    let x = 6 + ((y * 7) % 4) * 6;
+    while (x < 118) {
+      const w = 6 + ((x * 13 + y * 3) % 22);
+      g.fillStyle = ink[(x + y) % ink.length];
+      g.fillRect(x, y, Math.min(w, 122 - x), 4);
+      x += w + 5;
+      if ((x + y) % 5 === 0) break;
+    }
+  }
+  return c;
+})();
 const DESK_SPOT = 0.95;          // where the agent stands, from the desk centre
 const MUG_COLORS = [0xff9ec7, 0x9fd3ff, 0xb8e986, 0xffd36b, 0xc7a8ff, 0xff8f70];
 const DESKS = [
-  ...[-3.3, 0, 3.3].map((x) => ({ x, row: 'back' })),
-  ...[-3.3, 0, 3.3].map((x) => ({ x, row: 'front' })),
+  // Fill order: the two ends first, then the middle, so labels don't overlap.
+  ...[-3.3, 3.3, 0].map((x) => ({ x, row: 'back' })),
+  ...[-3.3, 3.3, 0].map((x) => ({ x, row: 'front' })),
 ].map(({ x, row }, i) => {
   const back = row === 'back';
   const z = back ? -DESK_ROW_Z : DESK_ROW_Z;
@@ -459,14 +571,17 @@ const DESKS = [
   at(logo, 0, 1.3, 0.225, 0, g);
   at(rbox(0.7, 0.04, 0.25, 0.02, 0xe9e4f0), 0, 0.9, -0.2, 0, g);       // keyboard
   const mug = at(cyl(0.08, 0.07, 0.16, MUG_COLORS[i % MUG_COLORS.length]), 0.8, 0.96, -0.2, 0, g);
-  // chair
-  at(rbox(0.7, 0.12, 0.7, 0.06, 0x8f86b8), 0, 0.5, -1.0, 0, g);
-  at(rbox(0.7, 0.75, 0.12, 0.06, 0x8f86b8), 0, 0.88, -1.38, 0, g);
-  at(cyl(0.05, 0.05, 0.45, 0x5b5470), 0, 0.22, -1.0, 0, g);
+  const codeTex = new THREE.CanvasTexture(codeCanvas);
+  codeTex.colorSpace = THREE.SRGBColorSpace;
+  codeTex.wrapT = THREE.RepeatWrapping;
+  codeTex.repeat.y = 0.55;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.56), new THREE.MeshBasicMaterial({ map: codeTex, color: 0x4a4f66 }));
+  at(screen, 0, 1.3, 0.135, Math.PI, g);                                    // faces the agent
+  at(officeChair(0x8f86b8, 0.7), 0, 0, -1.0, Math.PI, g);
   // The desk is built for an agent on its -z side; the front row turns round.
   at(g, x, 0, z, back ? 0 : Math.PI);
   const face = back ? 0 : Math.PI;
-  return { x, row, logo, mug, face, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
+  return { x, row, logo, mug, screen, face, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
 });
 
 // Bookshelf
@@ -503,6 +618,8 @@ const LEDS = [];
       LEDS.push(led);
     }
   }
+  at(rbox(0.95, 0.04, 0.36, 0.02, 0x5c617d), 0, 0.93, 0.6, 0, g);           // keyboard tray
+  at(rbox(0.7, 0.03, 0.22, 0.015, 0xe9e4f0), 0, 0.965, 0.62, 0, g);         // keyboard
   at(g, 5.5, 0, -4.7);
 }
 
@@ -529,10 +646,53 @@ let globe;
   at(g, -6.4, 0, 1.4);
 }
 
+// Whiteboard on the left wall: a sprint board with sticky notes
+{
+  const g = new THREE.Group();
+  at(rbox(0.08, 1.45, 2.6, 0.04, 0xd9d2e6), 0, 0, 0, 0, g);                 // frame
+  at(rbox(0.04, 1.33, 2.48, 0.02, 0xffffff), 0.03, 0, 0, 0, g);             // board
+  at(rbox(0.12, 0.05, 1.2, 0.02, 0xd9d2e6), 0.06, -0.74, 0, 0, g);           // marker tray
+  for (const [c, z] of [[0xff8f70, -0.3], [0x7cc8ff, -0.15]]) at(rbox(0.05, 0.04, 0.12, 0.015, c), 0.1, -0.7, z, 0, g);
+  const notes = [0xffd36b, 0xff9ec7, 0xb8e986, 0x9fd3ff, 0xffd36b, 0xc7a8ff, 0xb8e986];
+  // Three columns (to do / doing / done), separated by marker lines.
+  for (const z of [-0.41, 0.41]) at(rbox(0.01, 1.15, 0.015, 0.005, 0xb3adc8), 0.055, -0.02, z, 0, g);
+  notes.forEach((c, i) => {
+    const col = i % 3, row = Math.floor(i / 3);
+    const note = at(rbox(0.02, 0.24, 0.24, 0.01, c), 0.06, 0.38 - row * 0.34, -0.82 + col * 0.82 + (row % 2 ? 0.1 : -0.06), 0, g);
+    note.rotation.x = ((i * 37) % 9 - 4) * 0.03;
+  });
+  at(g, -7.17, 2.0, -2.2);
+}
+
+// A little lounge on the right: a sofa facing you and a round coffee table
+{
+  const g = new THREE.Group();                                              // built facing +z
+  const c = 0x9fd3c7, d = 0x86c1b4, L = 1.5;
+  at(rbox(L, 0.3, 0.85, 0.1, c), 0, 0.3, 0, 0, g);                          // seat base
+  at(rbox(L, 0.75, 0.3, 0.12, d), 0, 0.6, -0.3, 0, g);                      // back
+  for (const x of [-(L / 2 - 0.1), L / 2 - 0.1]) at(rbox(0.2, 0.5, 0.85, 0.08, d), x, 0.42, 0, 0, g);   // arms
+  for (const x of [-0.32, 0.32]) at(rbox(0.6, 0.12, 0.55, 0.08, 0xb5e3d8), x, 0.5, 0.08, 0, g);        // cushions
+  at(rbox(0.32, 0.32, 0.12, 0.06, 0xffd36b), 0.4, 0.68, -0.08, 0, g).rotation.z = 0.25;                 // pillow
+  for (const [x, z] of [[-0.6, -0.33], [0.6, -0.33], [-0.6, 0.33], [0.6, 0.33]]) at(cyl(0.04, 0.03, 0.15, 0x8a5a3a), x, 0.075, z, 0, g);
+  at(g, 6.55, 0, -0.5);
+  at(cyl(0.32, 0.32, 0.05, 0xfffaf3), 6.55, 0.45, 0.65);                     // coffee table
+  at(cyl(0.04, 0.04, 0.43, 0xd9c8b4), 6.55, 0.22, 0.65);
+  at(cyl(0.18, 0.22, 0.03, 0xd9c8b4), 6.55, 0.015, 0.65);
+  at(cyl(0.07, 0.06, 0.13, 0xff9ec7), 6.45, 0.54, 0.6);                      // a mug
+}
+
 // Coffee corner
 {
   at(rbox(1.9, 0.95, 0.8, 0.06, 0xfff6ea), -6.0, 0.48, 4.3);
+  for (const dx of [-0.47, 0.47]) {
+    at(rbox(0.86, 0.72, 0.03, 0.02, 0xf4e4d2), -6.0 + dx, 0.45, 4.7);       // cupboard door
+    at(ball(0.035, 0xc9976a), -6.0 + dx * 0.25, 0.62, 4.73);               // knob
+  }
   at(rbox(0.5, 0.6, 0.45, 0.08, 0xff8f70), -6.3, 1.25, 4.3);
+  at(rbox(0.3, 0.06, 0.14, 0.02, 0x5b5470), -6.3, 1.3, 4.55);              // spout
+  at(rbox(0.36, 0.03, 0.2, 0.01, 0x5b5470), -6.3, 0.98, 4.55);             // drip tray
+  at(cyl(0.05, 0.045, 0.09, 0xffffff), -6.3, 1.04, 4.55);                  // a cup filling up
+  at(new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: 0x6dffb3 })), -6.12, 1.45, 4.53);
   at(cyl(0.08, 0.07, 0.16, 0xffffff), -5.6, 1.04, 4.3);
 }
 
@@ -542,29 +702,35 @@ let deskLamp;
   const g = new THREE.Group();
   at(rbox(2.7, 0.13, 1.3, 0.06, 0xffc2d4), 0, 0.82, 0, 0, g);
   for (const [lx, lz] of [[-1.2, -0.5], [1.2, -0.5], [-1.2, 0.5], [1.2, 0.5]]) at(cyl(0.06, 0.06, 0.8, 0xe8a1b8), lx, 0.4, lz, 0, g);
-  const lap = at(rbox(0.8, 0.04, 0.55, 0.03, 0xd9d6e4), -0.3, 0.9, 0.1, 0, g);
-  const screen = at(rbox(0.8, 0.5, 0.03, 0.02, 0xd9d6e4), -0.3, 1.15, 0.38, 0, g);
-  screen.rotation.x = -0.2;
-  at(cyl(0.08, 0.07, 0.16, 0xffffff), 0.6, 0.96, -0.2, 0, g);
+  // Your laptop: you sit on the +z side (the chair), so the hinge and screen
+  // are on the far edge, leaning back, with the display facing the chair.
+  at(rbox(0.8, 0.04, 0.55, 0.03, 0xd9d6e4), -0.3, 0.9, 0.12, 0, g);
+  at(rbox(0.66, 0.012, 0.26, 0.01, 0xb9b5c8), -0.3, 0.925, 0.2, 0, g);          // keyboard
+  const lid = new THREE.Group();
+  lid.position.set(-0.3, 0.92, -0.15);                                      // the hinge
+  lid.rotation.x = -0.22;                                                    // leaning back
+  at(rbox(0.8, 0.52, 0.03, 0.02, 0xd9d6e4), 0, 0.26, 0, 0, lid);
+  const display = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshBasicMaterial({ color: 0x9fc4ff }));
+  display.position.set(0, 0.27, 0.017);                                      // on the side facing you
+  lid.add(display);
+  g.add(lid);
+  at(cyl(0.08, 0.07, 0.16, 0xffffff), 0.55, 0.96, 0.3, 0, g);
   // lamp that lights up when someone needs you
-  at(cyl(0.16, 0.2, 0.06, 0x5b5470), 0.95, 0.91, 0.25, 0, g);
-  at(cyl(0.03, 0.03, 0.55, 0x5b5470), 0.95, 1.18, 0.25, 0, g);
-  deskLamp = at(ball(0.16, 0xfff3c4, { emissive: 0xffd27a, emissiveIntensity: 0.2 }), 0.95, 1.5, 0.25, 0, g);
+  at(cyl(0.16, 0.2, 0.06, 0x5b5470), 1.05, 0.91, -0.35, 0, g);
+  at(cyl(0.03, 0.03, 0.55, 0x5b5470), 1.05, 1.18, -0.35, 0, g);
+  deskLamp = at(ball(0.16, 0xfff3c4, { emissive: 0xffd27a, emissiveIntensity: 0.2 }), 1.05, 1.5, -0.35, 0, g);
   const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), new THREE.MeshBasicMaterial({ map: textTexture(T.nameplate, '#ffffff', '#b0577a', 256, 86, LANG === 'zh' ? 44 : 38) }));
-  at(nameplate, 0.15, 1.05, -0.66, Math.PI, g);
-  nameplate.rotation.y = 0;
-  at(rbox(0.9, 0.12, 0.9, 0.06, 0xa58bff), 0, 0.5, 1.05, 0, g);    // your chair
-  at(rbox(0.9, 0.8, 0.12, 0.06, 0xa58bff), 0, 0.92, 1.5, 0, g);
+  at(nameplate, 0.15, 1.05, -0.66, 0, g);
+  at(officeChair(0xa58bff, 0.9), 0, 0, 1.05, 0, g);                 // your chair
   at(g, 3.6, 0, 3.6);
   const lamp = new THREE.PointLight(0xffc56b, 0, 5, 1.6);
-  at(lamp, 4.55, 1.9, 3.85);
+  at(lamp, 4.65, 1.9, 3.25);
   deskLamp.userData.light = lamp;
-  const tag = label(T.deskTag, 'desk-tag');
-  at(tag, 5.4, 1.2, 4.6);
 }
 
 // ── Walking: two aisles plus side aisles around the desks ───────
-const BACK_AISLE = -2.4, FRONT_AISLE = 2.45, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.7;
+// The right aisle runs between the desks and the lounge.
+const BACK_AISLE = -2.4, FRONT_AISLE = 2.45, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.25;
 function route(from, to) {
   const aisle = (p) => (p.z < 0.9 ? BACK_AISLE : FRONT_AISLE);
   const a = aisle(from), b = aisle(to);
@@ -583,6 +749,14 @@ const SPOTS = {
   web: { pos: new THREE.Vector3(-5.25, 0, 1.4), face: -Math.PI / 2, act: 'point' },
 };
 // Beside your desk (its left end), facing it, so nothing hides them.
+// Live pacing: an agent stays put this long before walking somewhere new, so a
+// burst of quick tool calls doesn't send it running back and forth.
+const MIN_DWELL_SEC = 2.5;
+// A gap between tool calls longer than this counts as thinking.
+const THINK_AFTER_SEC = 1.2;
+// How long the head-scratching after a failed tool call lasts.
+const OOPS_SEC = 2.5;
+
 // Where agents hang out between turns (the coffee corner).
 const IDLE_SPOTS = [
   { pos: new THREE.Vector3(-4.9, 0, 3.3), face: -Math.PI / 2 },
@@ -678,6 +852,22 @@ function puff(pos) {
   }
 }
 
+/** Little stars in the agent's colour (and white) — the teleport effect. */
+function sparkle(pos, color) {
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * Math.PI * 2;
+    particle(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.25 + Math.random() * 1.2, (Math.random() - 0.5) * 0.5)), {
+      color: i % 3 ? color : 0xffffff, r: 0.04 + Math.random() * 0.035, life: 0.75, grow: -0.7, opacity: 1,
+      vel: new THREE.Vector3(Math.cos(a) * 1.1, 0.5 + Math.random() * 1.4, Math.sin(a) * 1.1),
+    });
+  }
+}
+const TELEPORT_POP_SEC = 0.4;
+/** How far a seated agent's body rises to sit on its chair. */
+const SIT_LIFT = 0.3;
+const SIT_ANIMS = new Set(['type', 'think', 'oops', 'idle']);
+const easeOutBack = (x) => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
+
 // ── Moods (same stages as the office: 20 s / 1 min / 3 min) ─────
 const DEMO_SPEED = 8;
 const moodOf = (sec) => (sec >= 180 ? 'strike' : sec >= 60 ? 'steaming' : sec >= 20 ? 'antsy' : 'calm');
@@ -728,6 +918,7 @@ class Agent {
     const { body, headGroup, headMat, armL, armR, legL, legR, book } = this.ch;
     const T = this.t;
     let armLx = 0, armRx = 0, armLz = 0, armRz = 0, legLx = 0, legRx = 0, bob = 0, headYaw = 0;
+    const sit = this.sitK ?? 0;
     book.visible = false;
     switch (name) {
       case 'walk':
@@ -766,11 +957,27 @@ class Agent {
       case 'point':
         armRx = -1.6 + Math.sin(T * 3) * 0.1;
         break;
+      case 'think':
+        // hand on chin, the other arm folded, head slowly tilting
+        armRx = -2.3; armRz = 0.5;
+        armLx = -0.7; armLz = 0.35;
+        headYaw = Math.sin(T * 0.9) * 0.22;
+        bob = Math.sin(T * 1.6) * 0.01;
+        break;
+      case 'oops':
+        // scratching its head
+        armRx = -2.85 + Math.sin(T * 14) * 0.12; armRz = 0.35;
+        headYaw = Math.sin(T * 6) * 0.25;
+        break;
       case 'strike':
         break;
       default:
         bob = Math.sin(T * 2) * 0.015;
     }
+    // Seated: lifted onto the seat, legs forward under the desk.
+    legLx += (-1.3 - legLx) * sit;
+    legRx += (-1.3 - legRx) * sit;
+    bob += SIT_LIFT * sit;
     const k = 1 - Math.exp(-dt * 14);
     armL.rotation.x += (armLx - armL.rotation.x) * k;
     armR.rotation.x += (armRx - armR.rotation.x) * k;
@@ -820,8 +1027,7 @@ class Agent {
     renderApprovals(true);
     this.activity = null;
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
-    await this.goTo(slot, Math.PI / 2);
-    if (this.wait) this.activity = 'wait';
+    this.teleportTo(slot, Math.PI / 2, 'wait');
   }
 
   resolve({ quiet = false } = {}) {
@@ -852,6 +1058,7 @@ class Agent {
         this.faceTarget = face ?? this.faceTarget;
         this.activity = activity;
         this.arriveActivity = undefined;
+        this.arrivedAt = this.t;
         return;
       }
       this.activity = null;
@@ -868,9 +1075,78 @@ class Agent {
     // MCP tools arrive as mcp__<server>__<tool>; show just the tool, readably.
     const name = tool.startsWith('mcp__') ? '🔌 ' + tool.split('__').pop().replace(/_/g, ' ') : TOOL_CN[tool] ?? '🛠 ' + tool;
     this.status = `${name}${label ? ' ' + label : ''}`;
-    log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${esc(this.status)}`);
-    if (key) this.walkTo(SPOTS[key].pos.clone().add(this.sub ? new THREE.Vector3(0.8, 0, 0.2) : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
-    else if (!this.sub) this.walkTo(this.home, this.homeFace, 'type');
+    this.thinkAt = null;
+    this.oopsUntil = 0;
+    this.oopsPending = false;
+    if (this.status !== this.lastLogged) {
+      log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> ${esc(this.status)}`);
+      this.lastLogged = this.status;
+    }
+    if (key) this.intend(SPOTS[key].pos.clone().add(this.sub ? new THREE.Vector3(0.8, 0, 0.2) : new THREE.Vector3()), SPOTS[key].face, SPOTS[key].act);
+    else if (this.sub) this.activity = 'type';
+    else this.intend(this.home, this.homeFace, 'type');
+  }
+
+  /** Live mode: take the session's title as the name (folder beside it) and
+   *  its to-do step in progress, when it has one. */
+  applySession(sess) {
+    if (sess.title && sess.title !== this.name) {
+      this.name = sess.title;
+      this.project = this.baseName ?? '';
+    }
+    this.task = sess.task ?? null;
+  }
+
+  /** Vanish in a burst of sparkles and pop up at `spot` — no walking.
+   *  Used when an agent needs you: it shouldn't keep you waiting to arrive. */
+  teleportTo(spot, face, activity) {
+    clearTimeout(this.walkTimer);
+    this.intent = null;
+    sparkle(this.pos, this.shirt);
+    this.pos.copy(spot);
+    this.path = [];
+    this.facing = this.faceTarget = face ?? this.faceTarget;
+    this.activity = activity;
+    this.arriveActivity = undefined;
+    this.arrivedAt = this.t;
+    this.appearAt = this.t;
+    sparkle(spot, this.shirt);
+  }
+
+  /** Live mode: head somewhere without thrashing. The label changes at once;
+   *  the walk waits until the agent has stayed MIN_DWELL_SEC where it is, and
+   *  only the latest intention counts. Waiting on you skips this (walkTo). */
+  intend(spot, face, activity) {
+    if (this.path.length === 0 && this.pos.distanceTo(spot) < 0.05) {
+      this.intent = null;
+      this.activity = activity;
+      this.faceTarget = face ?? this.faceTarget;
+      return;
+    }
+    this.intent = { spot, face, activity };
+  }
+
+  /** A tool call finished: if nothing follows soon, it's thinking. */
+  thinkSoon() {
+    this.thinkAt = this.t + THINK_AFTER_SEC;
+  }
+
+  think() {
+    this.thinkAt = null;
+    this.status = T.thinking;
+    // Start thinking where it stands (put the book down); walk back later.
+    if (this.path.length === 0) this.activity = 'think';
+    if (!this.sub) this.intend(this.home, this.homeFace, 'think');
+  }
+
+  /** A tool call failed. That's routine (Claude retries on its own), so no
+   *  alert and no label: just a short head-scratch, then back to thinking. */
+  oops() {
+    // It failed before the agent set off: scratch its head right here.
+    // If it's already on its way, it scratches once it gets there.
+    if (this.path.length === 0) this.intent = null;
+    this.oopsPending = true;
+    this.thinkAt = null;
   }
 
   liveAsk(kind, detail, since) {
@@ -880,7 +1156,8 @@ class Agent {
     this.wait = { kind, detail: detail ?? '', sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
     log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}${detail ? ': ' + esc(detail) : ''}</span>`);
-    this.walkTo(slot, Math.PI / 2, 'wait');
+    this.thinkAt = null;
+    this.teleportTo(slot, Math.PI / 2, 'wait');
     alertWaiting(this);
     renderApprovals(true);
   }
@@ -889,7 +1166,8 @@ class Agent {
     const taken = new Set([...agents].filter((a) => a !== this).map((a) => a.idleSpot));
     this.idleSpot = IDLE_SPOTS.find((p) => !taken.has(p)) ?? IDLE_SPOTS[0];
     this.status = T.idle;
-    this.walkTo(this.idleSpot.pos, this.idleSpot.face, null);
+    this.thinkAt = null;
+    this.intend(this.idleSpot.pos, this.idleSpot.face, null);
   }
 
   leave() {
@@ -908,6 +1186,17 @@ class Agent {
     const { root, mats, headGroup: head } = this.ch;
     if (this.wait) this.wait.sec = this.wait.since !== undefined ? Math.max(0, (Date.now() - this.wait.since) / 1000) : this.wait.sec + dt * DEMO_SPEED;
     const mood = this.wait ? moodOf(this.wait.sec) : null;
+    if (this.oopsPending && this.path.length === 0 && !this.intent) {
+      this.oopsPending = false;
+      this.oopsUntil = this.t + OOPS_SEC;
+      this.thinkAt = this.t + OOPS_SEC;
+    }
+    if (this.thinkAt !== null && this.thinkAt !== undefined && this.t >= this.thinkAt && !this.wait) this.think();
+    if (this.intent && !this.wait && this.path.length === 0 && this.t - (this.arrivedAt ?? -99) >= MIN_DWELL_SEC && this.t >= this.cheerUntil && this.t >= (this.oopsUntil ?? 0)) {
+      const { spot, face, activity } = this.intent;
+      this.intent = null;
+      this.walkTo(spot, face, activity);
+    }
     const walking = this.path.length > 0 && mood !== 'strike';
 
     if (walking) {
@@ -921,6 +1210,7 @@ class Agent {
           this.faceTarget = this.finalFace ?? this.faceTarget;
           this.arrived?.();
           this.arrived = null;
+          this.arrivedAt = this.t;
           if (this.arriveActivity !== undefined) {
             this.activity = this.arriveActivity;
             this.arriveActivity = undefined;
@@ -945,12 +1235,21 @@ class Agent {
     else if (mood === 'antsy') anim = 'antsy';
     else if (mood === 'calm' && this.activity === 'wait') anim = 'wave';
     else if (this.t < this.cheerUntil) anim = 'cheer';
+    else if (this.t < (this.oopsUntil ?? 0)) anim = 'oops';
+    else if (this.activity === 'think') anim = 'think';
     else if (this.activity === 'type') anim = 'type';
     else if (this.activity === 'read') anim = 'read';
     else if (this.activity === 'point') anim = 'point';
     else anim = 'idle';
+    // At its own desk it sits down (helpers have no chair).
+    const seated = !this.sub && !walking && this.pos.distanceTo(this.home) < 0.05 && SIT_ANIMS.has(anim) && DESKS.some((d) => d.spot.distanceTo(this.home) < 0.05);
+    this.sitK = (this.sitK ?? 0) + ((seated ? 1 : 0) - (this.sitK ?? 0)) * (1 - Math.exp(-dt * 10));
     this.pose(anim, dt);
     root.position.set(this.pos.x, 0, this.pos.z);
+    // Popping in after a teleport.
+    this.baseScale ??= root.scale.x;
+    const pop = this.appearAt === undefined ? 1 : Math.min(1, (this.t - this.appearAt) / TELEPORT_POP_SEC);
+    root.scale.setScalar(this.baseScale * Math.max(0.01, easeOutBack(pop)));
 
     // Flushed when angry.
     const heat = mood === 'steaming' ? 0.35 + 0.2 * Math.sin(this.t * 10) : mood === 'strike' ? 0.15 : 0;
@@ -996,7 +1295,8 @@ class Agent {
       const status = this.wait ? (this.wait.kind === 'question' && mood === 'calm' ? T.askCalm : MOOD_TEXT[mood]) : this.status;
       const left = this.wait ? Math.max(0, 1 - this.wait.sec / 180) : 1;
       html =
-        `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span>${this.name}<span style="margin-left:auto;font-weight:400;color:var(--muted);font-size:10px">${this.project}</span></div>` +
+        `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span><span class="nm">${esc(this.name)}</span><span class="proj">${esc(this.project)}</span></div>` +
+        (this.task ? `<div class="task">📋 ${esc(this.task)}</div>` : '') +
         `<div class="status">${status}</div>` +
         `<div class="bar"><i style="width:${(left * 100).toFixed(1)}%;background:${BAR_COLOR[mood ?? 'calm']}"></i></div>`;
     }
@@ -1026,7 +1326,7 @@ function log(html) {
   const li = document.createElement('li');
   li.innerHTML = `<span class="t">${new Date().toTimeString().slice(0, 8)}</span>${html}`;
   logList.prepend(li);
-  while (logList.children.length > 7) logList.lastChild.remove();
+  while (logList.children.length > 5) logList.lastChild.remove();
 }
 const reqList = document.getElementById('req-list');
 let hudTick = 0;
@@ -1076,9 +1376,14 @@ function unlockAudio() {
 // Browsers start audio only after a click; any click on the page will do.
 addEventListener('pointerdown', unlockAudio, { once: true });
 
-function chime(strike = false) {
+const CHIMES = {
+  wait: [659.25, 880],              // ding-dong
+  strike: [587.33, 440, 349.23],    // falling: something's wrong
+  done: [523.25, 659.25, 783.99],   // rising: all done
+};
+function chime(kind = 'wait') {
   if (!alerts.on || !audioCtx) return;
-  const notes = strike ? [587.33, 440, 349.23] : [659.25, 880];
+  const notes = CHIMES[kind] ?? CHIMES.wait;
   notes.forEach((freq, i) => {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -1113,8 +1418,15 @@ function alertWaiting(agent) {
 }
 
 function alertStrike(agent) {
-  chime(true);
+  chime('strike');
   notify(T.strikeTitle(agent.name), T.strikeBody, `strike-${agent.name}`);
+}
+
+/** A turn of at least DONE_ALERT_MIN_SEC just ended. */
+const DONE_ALERT_MIN_SEC = 60;
+function alertDone(agent, ms) {
+  chime('done');
+  notify(T.doneTitle(agent.name), T.doneBody(fmt(ms / 1000)), `done-${agent.session ?? agent.name}`);
 }
 
 function renderAlertButton() {
@@ -1147,9 +1459,10 @@ const canPip = 'documentPictureInPicture' in window;
 
 const MINI = new URLSearchParams(location.search).has('mini');
 if (MINI) {
-  document.body.classList.add('mini', 'compact');
+  document.body.classList.add('mini');
   document.body.append(pipChip);
 }
+document.body.classList.toggle('compact', MINI || innerWidth < COMPACT_BELOW_PX);
 
 function renderPipButton() {
   pipBtn.textContent = pipWindow ? T.pipClose : T.pip;
@@ -1277,7 +1590,8 @@ function runDemo() {
 // ── Live mode: one coworker per Claude Code session ─────────────
 function runLive() {
   const PALETTE = [0x6ec6ff, 0xff8fc8, 0x9be38a, 0xffc46b, 0xb79cff, 0x7fd8d0];
-  const HAIR = [0x3b2f2f, 0xf3c56b, 0x6b4430, 0x2a2a33, 0xb5651d, 0x8a5a3a];
+  // Natural hair colours, plus a couple of fun ones.
+  const HAIR = [0x3b2f2f, 0xf3c56b, 0x6b4430, 0x2a2a33, 0xc8692c, 0x8a5a3a, 0xe58fae, 0x5a4a8a];
   const QUESTION = { AskUserQuestion: 'question', ExitPlanMode: 'plan' };
   const bySession = new Map();   // session id -> Agent
   const helpers = new Map();     // sub-agent id -> Agent
@@ -1304,15 +1618,32 @@ function runLive() {
     const used = new Set([...bySession.values()].map((a) => a.shirt));
     const h = hash(sess.id);
     const color = [...PALETTE.slice(h % PALETTE.length), ...PALETTE].find((c) => !used.has(c)) ?? PALETTE[h % PALETTE.length];
+    // >>> not >>: the hash is unsigned, and a negative index used to give white hair.
+    const usedHair = new Set([...bySession.values()].map((a) => a.hair));
+    const hi = (h >>> 4) % HAIR.length;
+    const hair = [...HAIR.slice(hi), ...HAIR].find((c) => !usedHair.has(c)) ?? HAIR[hi];
+    // Several sessions in one folder: "A2 · 1", "A2 · 2", …
+    const base = sess.project ?? sess.id.slice(0, 6);
+    const same = [...bySession.values()].filter((x) => x.baseName === base);
+    let name = base;
+    if (same.length) {
+      for (const x of same) if (x.name === base) x.name = `${base} · 1`;
+      const taken = new Set(same.map((x) => x.name));
+      let n = 2;
+      while (taken.has(`${base} · ${n}`)) n++;
+      name = `${base} · ${n}`;
+    }
     const a = new Agent({
-      name: sess.project ?? sess.id.slice(0, 6),
+      name: sess.title ?? name,
       color,
-      look: { hairColor: HAIR[(h >> 4) % HAIR.length] },
+      look: { hairColor: hair },
       home: desk.spot,
       homeFace: desk.face,
-      project: '#' + sess.id.slice(0, 4),
+      project: sess.title ? base : '#' + sess.id.slice(0, 4),
     });
     a.desk = desk;
+    a.hair = hair;
+    a.baseName = base;
     a.session = sess.id;
     deskOf.set(a, desk);
     bySession.set(sess.id, a);
@@ -1355,16 +1686,14 @@ function runLive() {
 
   /** Bring a coworker in line with the server's view of its session. */
   function sync(a, sess) {
+    a.applySession(sess);
     const w = sess.waiting;
     if (w && !a.wait) a.liveAsk(w.kind, w.label ?? w.tool, toClient(w.since));
     else if (!w && a.wait) a.resolve({ quiet: true });
     if (!w) {
       if (sess.tool) a.liveWork(sess.tool, sess.label);
       else if (sess.phase === 'idle') a.goIdle();
-      else {
-        a.status = T.thinking;
-        a.walkTo(a.home, a.homeFace, 'type');
-      }
+      else a.think();
     }
     for (const [id, sub] of Object.entries(sess.subagents ?? {})) {
       const h = helper(a, id, sub.type);
@@ -1391,6 +1720,7 @@ function runLive() {
     if (ev.event === 'SessionEnd' || !sess) return dismiss(ev.session);
     const a = coworker(sess);
     if (!a) return;
+    a.applySession(sess);
     const now = toClient(ts);
 
     if (ev.agent) {
@@ -1407,6 +1737,8 @@ function runLive() {
         h.liveAsk('permission', ev.label ?? ev.tool, now);
       } else if (ev.event === 'PostToolUse' || ev.event === 'PostToolUseFailure') {
         if (h.wait) h.resolve();
+        else if (ev.event === 'PostToolUseFailure') h.oops();
+        else h.thinkSoon();
       }
       return;
     }
@@ -1415,7 +1747,8 @@ function runLive() {
       case 'UserPromptSubmit':
         if (a.wait) a.resolve({ quiet: true });
         a.status = T.newTask;
-        a.walkTo(a.home, a.homeFace, 'type');
+        a.thinkAt = null;
+        a.intend(a.home, a.homeFace, 'think');
         break;
       case 'PreToolUse':
         if (a.wait && !QUESTION[ev.tool]) a.resolve();
@@ -1432,11 +1765,22 @@ function runLive() {
       case 'PostToolUseFailure':
         if (a.wait) {
           a.resolve();
-          a.walkTo(a.home, a.homeFace, 'type'); // after the cheer, back to the desk
+          a.intend(a.home, a.homeFace, 'think'); // after the cheer, back to the desk
+          a.status = T.thinking;
+        } else if (ev.event === 'PostToolUseFailure') {
+          a.oops();
+        } else {
+          a.thinkSoon();
         }
         break;
       case 'Stop':
         if (a.wait) a.resolve({ quiet: true });
+        // A long job just finished: a little cheer, and tell you.
+        if ((sess.lastTurnMs ?? 0) >= DONE_ALERT_MIN_SEC * 1000) {
+          a.cheerUntil = a.t + 1.8;
+          log(`<span style="color:#4caf6e">${esc(T.doneLog(a.name, fmt(sess.lastTurnMs / 1000)))}</span>`);
+          alertDone(a, sess.lastTurnMs);
+        }
         a.goIdle();
         break;
       default:
@@ -1491,11 +1835,14 @@ function frame() {
   const busyTerm = [...agents, ...subs].some((a) => a.activity === 'type' && a.pos.z < -3);
   LEDS.forEach((l, i) => (l.visible = Math.sin(t * (busyTerm ? 14 : 3) + i * 1.7) > -0.2));
   window.__clockHand.rotation.z = -t * 0.5;
-  window.__cloud.position.x = 0.1 + Math.sin(t * 0.2) * 0.9;
+  skyTex.offset.x = (t * 0.006) % 1;
+  window.__clockHour.rotation.z = -t * 0.5 / 12;
   for (const [a, d] of deskOf) {
     const on = a.activity === 'type' && a.pos.distanceTo(d.spot) < 0.3;
     d.logo.material.color.set(on ? a.shirt : 0xffffff);
     d.logo.scale.setScalar(on ? 1 + 0.15 * Math.sin(t * 6) : 1);
+    d.screen.material.color.set(on ? 0xffffff : a.pos.distanceTo(d.spot) < 0.3 ? 0xa8acc0 : 0x4a4f66);
+    if (on) d.screen.material.map.offset.y = (d.screen.material.map.offset.y + dt * 0.25) % 1;
   }
   const anyone = agents.some((a) => a.wait);
   deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : 0.2;

@@ -24,6 +24,7 @@ describe('hook relay', () => {
     });
     assert.deepEqual(e, {
       provider: 'claude', session: 's1', event: 'PreToolUse', tool: 'Bash', project: 'my-app', label: 'Run the test suite',
+      transcript: '/Users/someone/.claude/x.jsonl', // only the path; the server reads the title locally
     });
     assert.ok(!JSON.stringify(e).includes('id_rsa'));
     assert.ok(!JSON.stringify(e).includes('secret'));

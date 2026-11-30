@@ -76,7 +76,12 @@ function doInstall() {
 }
 
 async function start(args) {
-  if (!areHooksInstalled()) {
+  if (areHooksInstalled()) {
+    // Keep an earlier install current: refresh the relay script and add any
+    // hook events newer versions listen to (nothing else is touched).
+    const { added } = installHooks();
+    if (added > 0) console.log(`✓ Updated the hooks (${added} new event${added > 1 ? 's' : ''}).`);
+  } else {
     if (process.stdin.isTTY) {
       console.log(DISCLOSURE);
       if (await confirm('Install the hooks now? [Y/n] ')) doInstall();
