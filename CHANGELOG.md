@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 — 2026-11-30
+
+- A README that leads with why you'd use it, with a table of what each kind of work looks like in the office (English and Chinese).
+- This changelog ships with the package.
+
 ## 0.3.1 — 2026-11-30
 
 - Renaming a session in Claude Code or Codex updates the name over its head right away (the server watches where the names live instead of waiting for the session's next event).
