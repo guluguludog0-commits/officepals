@@ -57,7 +57,7 @@ describe('daily stats', () => {
     const webDir = fileURLToPath(new URL('../web/', import.meta.url));
     const opts = { port: 0, webDir, writeServerFile: false, sessionsDir: false, stats: file };
     const post = (srv, body) => fetch(`http://127.0.0.1:${srv.port}/hooks`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-cozy-token': srv.token }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-officepals-token': srv.token }, body: JSON.stringify(body),
     });
     const a = await startServer(opts);
     await post(a, { session: 's', event: 'PermissionRequest', tool: 'Bash' });

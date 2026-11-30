@@ -10,7 +10,7 @@ let dir, file, script;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-install-'));
   file = path.join(dir, 'settings.json');
-  script = path.join(dir, '.cozy-agents', 'hooks', 'claude-hook.mjs');
+  script = path.join(dir, '.officepals', 'hooks', 'relay.mjs');
 });
 const read = () => JSON.parse(fs.readFileSync(file, 'utf-8'));
 const theirs = { type: 'command', command: '/usr/bin/python3 ~/.claude/hooks/greeting.py', timeout: 20 };
@@ -49,9 +49,9 @@ describe('installHooks', () => {
   });
 });
 
-describe('a custom cozy-agents home', () => {
+describe('a custom officepals home', () => {
   it('recognises its own relay wherever it lives, so install is idempotent and uninstall complete', () => {
-    const custom = path.join(dir, 'elsewhere', 'hooks', 'claude-hook.mjs');
+    const custom = path.join(dir, 'elsewhere', 'hooks', 'relay.mjs');
     installHooks({ file, script: custom });
     assert.ok(areHooksInstalled(file, custom));
     assert.equal(installHooks({ file, script: custom }).added, 0);
@@ -79,7 +79,7 @@ describe('uninstallHooks', () => {
   });
 
   it("doesn't mistake look-alike commands for ours", () => {
-    const lookalike = { type: 'command', command: 'node /tmp/not-cozy-agents/hooks/claude-hook.mjs.bak' };
+    const lookalike = { type: 'command', command: 'node /tmp/not-officepals/hooks/relay.mjs.bak' };
     fs.writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [lookalike] }] } }));
     assert.equal(uninstallHooks({ file }).removed, 0);
     assert.equal(areHooksInstalled(file), false);

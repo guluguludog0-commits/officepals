@@ -80,7 +80,7 @@ describe('state: tasks and turn time', () => {
 
 describe('title reader', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-transcripts-'));
-  process.env.COZY_AGENTS_TRANSCRIPTS = root;
+  process.env.OFFICEPALS_TRANSCRIPTS = root;
   const file = path.join(root, 'proj', 's1.jsonl');
   fs.mkdirSync(path.dirname(file), { recursive: true });
 

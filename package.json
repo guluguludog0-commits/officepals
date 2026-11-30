@@ -1,10 +1,10 @@
 {
-  "name": "cozy-agents",
+  "name": "officepals",
   "version": "0.2.1",
   "description": "A cozy 3D office for your AI coding agents — they'll go on strike if you keep them waiting.",
   "type": "module",
   "bin": {
-    "cozy-agents": "bin/cozy-agents.mjs"
+    "officepals": "bin/officepals.mjs"
   },
   "files": [
     "bin/",
@@ -14,7 +14,7 @@
     "README.md"
   ],
   "scripts": {
-    "start": "node bin/cozy-agents.mjs",
+    "start": "node bin/officepals.mjs",
     "test": "node --test test/"
   },
   "engines": {
@@ -31,11 +31,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/guluguludog0-commits/cozy-agents.git"
+    "url": "git+https://github.com/guluguludog0-commits/officepals.git"
   },
-  "homepage": "https://github.com/guluguludog0-commits/cozy-agents#readme",
+  "homepage": "https://github.com/guluguludog0-commits/officepals#readme",
   "bugs": {
-    "url": "https://github.com/guluguludog0-commits/cozy-agents/issues"
+    "url": "https://github.com/guluguludog0-commits/officepals/issues"
   },
   "author": "guluguludog0-commits"
 }

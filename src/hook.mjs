@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// cozy-agents hook relay for Claude Code.
+// officepals hook relay for Claude Code.
 //
 // Claude Code runs this for each hook event with the event JSON on stdin. It
 // keeps only what the office needs (ids, names, a short label such as a file's
-// base name) and forwards that to the local cozy-agents server, then exits.
+// base name) and forwards that to the local officepals server, then exits.
 //
 // Rules this script never breaks:
 //   - it prints NOTHING (Claude Code reads hook stdout as instructions),
 //   - it always exits 0 and never waits long, so it can't slow or block Claude,
 //   - prompts, file contents, command lines and tool output never leave it.
 //
-// Self-contained on purpose: `cozy-agents install` copies it to
-// ~/.cozy-agents/hooks/, outside any npx cache that might be cleaned up.
+// Self-contained on purpose: `officepals install` copies it to
+// ~/.officepals/hooks/, outside any npx cache that might be cleaned up.
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
@@ -215,13 +215,69 @@ export function labelFor(tool, input) {
   }
 }
 
+// ── Codex ──────────────────────────────────────────────────────
+// Codex's hooks send the same events as Claude Code's, with a few tools of
+// its own; they're renamed to the ones the office knows.
+
+/** The files an apply_patch touches ("*** Update File: src/a.ts"). */
+export function patchFiles(patch) {
+  if (typeof patch !== 'string') return [];
+  return [...patch.matchAll(/^\*\*\* (Add|Update|Delete) File: (.+)$/gm)].map((m) => ({ op: m[1], path: m[2].trim() }));
+}
+
+/** A shell command as one line (Codex may pass ["bash", "-lc", "…"]). */
+function commandLine(cmd) {
+  if (typeof cmd === 'string') return cmd;
+  if (!Array.isArray(cmd)) return '';
+  const parts = cmd.map(String);
+  if (/^(ba|z)?sh$/.test(path.basename(parts[0] ?? '')) && /^-\w*c$/.test(parts[1] ?? '')) return parts.slice(2).join(' ');
+  return parts.join(' ');
+}
+
+/** A Codex payload in Claude Code's terms: tool names and inputs the office knows. */
+export function fromCodex(raw) {
+  const out = { ...raw };
+  const input = raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : {};
+  switch (raw.tool_name) {
+    case 'Bash':
+    case 'exec_command':
+    case 'shell':
+      out.tool_name = 'Bash';
+      out.tool_input = { ...input, command: commandLine(input.command ?? input.cmd) };
+      break;
+    case 'apply_patch': {
+      const files = patchFiles(input.command ?? input.input ?? input.patch);
+      out.tool_name = files.length && files.every((f) => f.op === 'Add') ? 'Write' : 'Edit';
+      out.tool_input = files.length ? { file_path: files[0].path } : {};
+      out.extraFiles = Math.max(0, files.length - 1);
+      break;
+    }
+    case 'update_plan':
+      out.tool_name = 'TodoWrite';
+      out.tool_input = Array.isArray(input.plan) ? { todos: input.plan.map((p) => ({ content: p?.step, status: p?.status })) } : {};
+      break;
+    case 'spawn_agent':
+      out.tool_name = 'Agent';
+      out.tool_input = { subagent_type: input.agent_type ?? input.name, description: input.description };
+      break;
+    case 'view_image':
+      out.tool_name = 'Read';
+      out.tool_input = { file_path: input.path };
+      break;
+    default:
+      break;
+  }
+  return out;
+}
+
 /** Reduce a raw hook payload to the event the office understands. */
-export function toEvent(raw) {
+export function toEvent(raw, provider = 'claude') {
+  if (provider === 'codex' && raw && typeof raw === 'object') raw = fromCodex(raw);
   if (!raw || typeof raw !== 'object') return null;
   const session = typeof raw.session_id === 'string' ? raw.session_id : null;
   const event = typeof raw.hook_event_name === 'string' ? raw.hook_event_name : null;
   if (!session || !event) return null;
-  const out = { provider: 'claude', session, event };
+  const out = { provider, session, event };
   if (typeof raw.agent_id === 'string') out.agent = raw.agent_id;
   if (typeof raw.agent_type === 'string') out.agentType = clip(raw.agent_type);
   if (typeof raw.tool_name === 'string') out.tool = raw.tool_name;
@@ -230,7 +286,8 @@ export function toEvent(raw) {
   if (typeof raw.source === 'string') out.source = raw.source;
   const project = base(raw.cwd);
   if (project) out.project = project;
-  const label = labelFor(raw.tool_name, raw.tool_input);
+  let label = labelFor(raw.tool_name, raw.tool_input);
+  if (label && raw.extraFiles) label = `${label} +${raw.extraFiles}`; // a patch over several files
   if (label) out.label = label;
   if (raw.tool_name === 'Bash') {
     const kind = commandKind(raw.tool_input?.command);
@@ -242,7 +299,8 @@ export function toEvent(raw) {
   }
   // The session's own log, so the office can read the title Claude Code gave
   // the conversation. Only the path is sent; the server reads it locally.
-  if (typeof raw.transcript_path === 'string' && raw.transcript_path.endsWith('.jsonl')) out.transcript = raw.transcript_path;
+  // (Codex's log format isn't stable: its titles come from its session index instead.)
+  if (provider === 'claude' && typeof raw.transcript_path === 'string' && raw.transcript_path.endsWith('.jsonl')) out.transcript = raw.transcript_path;
   // To-do steps (only when the session has the task tools): what it's on now.
   const todo = todoInProgress(raw.tool_name, raw.tool_input);
   if (todo) out.todo = todo;
@@ -263,7 +321,7 @@ export function toEvent(raw) {
 }
 
 function readServer() {
-  const home = process.env.COZY_AGENTS_HOME || path.join(os.homedir(), '.cozy-agents');
+  const home = process.env.OFFICEPALS_HOME || path.join(os.homedir(), '.officepals');
   try {
     const s = JSON.parse(fs.readFileSync(path.join(home, 'server.json'), 'utf-8'));
     return Number.isInteger(s.port) && typeof s.token === 'string' ? s : null;
@@ -280,7 +338,7 @@ function post(server, body) {
         port: server.port,
         path: '/hooks',
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-cozy-token': server.token },
+        headers: { 'content-type': 'application/json', 'x-officepals-token': server.token },
         timeout: TIMEOUT_MS,
       },
       (res) => {
@@ -297,14 +355,15 @@ function post(server, body) {
 async function main() {
   let input = '';
   for await (const chunk of process.stdin) input += chunk;
-  const event = toEvent(JSON.parse(input));
+  // `node relay.mjs codex` is how Codex runs it.
+  const event = toEvent(JSON.parse(input), process.argv[2] === 'codex' ? 'codex' : 'claude');
   const server = event && readServer();
   if (server) await post(server, JSON.stringify(event));
 }
 
 // Run only when executed as a script (tests import labelFor/toEvent).
 const script = process.argv[1];
-if (script && (import.meta.url === pathToFileURL(script).href || script.endsWith('claude-hook.mjs'))) {
+if (script && (import.meta.url === pathToFileURL(script).href || script.endsWith('relay.mjs'))) {
   main()
     .catch(() => {})
     .finally(() => process.exit(0));

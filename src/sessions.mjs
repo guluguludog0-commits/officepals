@@ -18,7 +18,7 @@ const MAX_FILE = 64 * 1024;
 const MAX_NAME = 40;
 
 export function registryDir() {
-  return process.env.COZY_AGENTS_CLAUDE_SESSIONS || path.join(os.homedir(), '.claude', 'sessions');
+  return process.env.OFFICEPALS_CLAUDE_SESSIONS || path.join(os.homedir(), '.claude', 'sessions');
 }
 
 /** Is a process with this id running? (EPERM: it is, but it isn't ours.) */

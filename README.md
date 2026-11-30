@@ -1,8 +1,10 @@
-# cozy-agents
+# officepals
 
 **A cozy 3D office for your AI coding agents — they'll go on strike if you keep them waiting.**
 
 [English](#english) · [中文](#中文)
+
+> Formerly **cozy-agents**. Already had it? Just run `npx officepals`: it moves your hooks and stats over. 原名 cozy-agents；之前装过的话，直接运行 `npx officepals`，会自动把 hooks 和统计搬过来。
 
 > 🚧 **Early preview** — it works, and it's still growing. Star the repo to follow along.
 
@@ -35,14 +37,16 @@ You won't watch it all day — it's there for a glance:
 Requires Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
 ```bash
-npx cozy-agents
+npx officepals
 ```
 
-The first run asks to add cozy-agents' hooks to `~/.claude/settings.json` (your existing settings are kept and backed up), then opens the office at `http://127.0.0.1:4747`. Start a Claude Code session in any terminal and your new coworker walks in.
+The first run asks to add officepals' hooks to `~/.claude/settings.json` (your existing settings are kept and backed up), then opens the office at `http://127.0.0.1:4747`. Start a Claude Code session in any terminal and your new coworker walks in.
 
-- `npx cozy-agents --demo` — scripted demo agents, no Claude Code needed
-- `npx cozy-agents uninstall` — remove the hooks again
-- `npx cozy-agents --help` — all options
+**Codex works too.** If Codex is installed (CLI or app), the same step adds the hooks to `~/.codex/hooks.json`. Codex asks you to trust new hooks once: run `/hooks` in the Codex CLI, or open Settings → Hooks in the Codex app. Codex coworkers carry a small "Codex" tag.
+
+- `npx officepals --demo` — scripted demo agents, no Claude Code needed
+- `npx officepals uninstall` — remove the hooks again
+- `npx officepals --help` — all options
 
 The office speaks English and Chinese: it follows your browser's language, and the button next to the status badge switches it (or add `?lang=en` / `?lang=zh` to the URL).
 
@@ -51,28 +55,29 @@ Everything it needs ships in the package (three.js included), so it works offlin
 <details><summary>Run from source</summary>
 
 ```bash
-git clone https://github.com/guluguludog0-commits/cozy-agents.git
-cd cozy-agents
-node bin/cozy-agents.mjs
+git clone https://github.com/guluguludog0-commits/officepals.git
+cd officepals
+node bin/officepals.mjs
 ```
 </details>
 
 ### Privacy
 
-Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the kind of a shell command (test, build, install, git or look, never the command itself), for a permission request how risky it looks (judged inside the relay, e.g. "deletes files"), the question or plan title it asks you about, the session's to-do list (each step's title, clipped, and its status) and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. It also checks Claude Code's list of running sessions (`~/.claude/sessions`: session ids, folders, names, busy or idle) so that sessions already open show up at once and closed ones leave within seconds. Daily totals (how often and how long agents waited on you, how many turns they finished) are kept in `~/.cozy-agents/stats.json`, numbers only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
+Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the kind of a shell command (test, build, install, git or look, never the command itself), for a permission request how risky it looks (judged inside the relay, e.g. "deletes files"), the question or plan title it asks you about, the session's to-do list (each step's title, clipped, and its status) and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. It also checks Claude Code's list of running sessions (`~/.claude/sessions`: session ids, folders, names, busy or idle) so that sessions already open show up at once and closed ones leave within seconds. Daily totals (how often and how long agents waited on you, how many turns they finished) are kept in `~/.officepals/stats.json`, numbers only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
 
 ### Roadmap
 
 - [x] 3D office prototype: walking, working, moods, strike, approvals
 - [x] Live data from Claude Code hooks (sessions, tools, sub-agents, permission waits)
-- [x] One-command start: `npx cozy-agents`
+- [x] One-command start: `npx officepals`
 - [x] Six desks in two pods, plus the sofa and the whiteboard; the rest queue for a seat
 - [x] What each one is working on: its title, to-do list on the whiteboard, stations by kind of work
 - [x] Alerts, a pop-out window, a done chime for long jobs, risk hints on approvals
 - [x] Today's totals, kept across restarts
 - [ ] Daily stats page: how long did your agents wait on you this week?
 - [x] A door to come and go by; day and night on the office clock (or yours)
-- [ ] More agents: Codex, Gemini CLI, …
+- [x] Codex (CLI and app)
+- [ ] More agents: Gemini CLI, …
 
 ### Credits
 
@@ -107,9 +112,11 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 
 界面支持中文和英文：默认跟随浏览器语言，也可以点左上角状态旁的按钮切换（或在网址后加 `?lang=zh` / `?lang=en`）。
 
-**一条命令启动：** `npx cozy-agents`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx cozy-agents uninstall` 即可完整卸载。
+**一条命令启动：** `npx officepals`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx officepals uninstall` 即可完整卸载。
 
-所有数据只在你的电脑上，不记录提示词、代码和命令内容（终端命令只转发类型，比如"测试""git"；需要你批准时，风险由 hook 脚本在本地判断，只转发"会删除文件"这类结论；提问和审批计划会转发问题本身和计划标题）。待办清单会转发每一步的标题（截短）和状态，用来画白板。每天的统计（等了你几次、多久，完成几轮）只记数字，存在 `~/.cozy-agents/stats.json`。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。服务器还会查看 Claude Code 正在运行的会话列表（`~/.claude/sessions` 里的会话 id、文件夹、名字和忙闲状态），这样已经开着的会话一启动就能看到，关掉的会话几秒内就会离开。
+**也支持 Codex：** 电脑上装了 Codex（命令行或桌面应用）时，会同时把 hooks 加到 `~/.codex/hooks.json`。Codex 要求新 hooks 先经你信任一次：在 Codex 命令行里输入 `/hooks`，或在 Codex 应用的"设置 → Hooks"里确认。Codex 的同事头顶会带一个小小的"Codex"标记。
+
+所有数据只在你的电脑上，不记录提示词、代码和命令内容（终端命令只转发类型，比如"测试""git"；需要你批准时，风险由 hook 脚本在本地判断，只转发"会删除文件"这类结论；提问和审批计划会转发问题本身和计划标题）。待办清单会转发每一步的标题（截短）和状态，用来画白板。每天的统计（等了你几次、多久，完成几轮）只记数字，存在 `~/.officepals/stats.json`。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。服务器还会查看 Claude Code 正在运行的会话列表（`~/.claude/sessions` 里的会话 id、文件夹、名字和忙闲状态），这样已经开着的会话一启动就能看到，关掉的会话几秒内就会离开。
 
 ## License
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>cozy-agents</title>
+<title>officepals</title>
 <style>
   :root {
     --panel: rgba(255, 255, 255, 0.62);
@@ -179,6 +179,8 @@
   .tag .status .st { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tag .status .turn { margin-left: auto; flex: none; font-size: 10px; color: #b3adc8; font-variant-numeric: tabular-nums; }
   .tag .status .turn.long { color: var(--amber); font-weight: 600; }
+  /* Which agent tool a coworker is (shown for anything but Claude Code). */
+  .prov { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; color: #2f7d6d; background: rgba(79, 190, 160, 0.16); padding: 0 5px; border-radius: 6px; }
   .tag .nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag .proj { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 10px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
   .tag .task { font-size: 10.5px; color: #7a6aa8; white-space: nowrap; margin-top: 2px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
@@ -199,7 +201,7 @@
 <div id="app"></div>
 
 <div id="title" class="hud">
-  <h1><span data-t="brand"></span> <span class="dot">·</span> cozy-agents</h1>
+  <h1><span data-t="brand"></span> <span class="dot">·</span> officepals</h1>
   <p data-t="subtitle"></p>
   <span class="badge" id="mode-badge" data-t="connecting"></span>
   <button id="lang-toggle" title="Language / 语言"></button>
@@ -221,7 +223,7 @@
 <div id="empty" class="hud panel" hidden>
   <b data-t="emptyTitle"></b>
   <p data-t="emptyBody"></p>
-  <p class="hint"><span data-t="emptyHint"></span> <code>npx cozy-agents status</code></p>
+  <p class="hint"><span data-t="emptyHint"></span> <code>npx officepals status</code></p>
 </div>
 
 <script type="module">
@@ -233,7 +235,7 @@ const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
 // ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
 const LANG = (() => {
   const q = new URLSearchParams(location.search).get('lang');
-  const saved = localStorage.getItem('cozy-agents-lang');
+  const saved = (localStorage.getItem('officepals-lang') ?? localStorage.getItem('cozy-agents-lang'));
   const pick = q || saved || (navigator.language || 'en');
   return pick.toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
@@ -283,7 +285,7 @@ const STRINGS = {
     alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）',
     alertsHint: 'Agent 等你时提示音提醒；页面不在眼前时再弹系统通知',
     notifyTitle: (n) => `${n} 在等你`, strikeTitle: (n) => `${n} 罢工了 🪧`, strikeBody: '已经等了 3 分钟，快去终端看看吧',
-    titleWaiting: (n) => `(${n}) 等你中 · cozy-agents`,
+    titleWaiting: (n) => `(${n}) 等你中 · officepals`,
     pip: '⧉ 悬浮小窗', pipClose: '⧉ 收回小窗', pipUnsupported: '悬浮小窗需要 Chrome 或 Edge 116 以上版本',
     pipHint: '把办公室缩成一个置顶小窗，写代码时余光就能看到', pipFallback: '这个浏览器不支持置顶，将在一个小窗口里打开（可以拖到屏幕角落）', pipActive: '办公室正在悬浮小窗里', pipBack: '收回到这里',
     pipChip: (n) => (n ? `${n} 位在等你` : '大家都在干活'),
@@ -334,7 +336,7 @@ const STRINGS = {
     alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)',
     alertsHint: 'A chime when an agent waits on you, plus a system notification when this page is out of sight',
     notifyTitle: (n) => `${n} needs you`, strikeTitle: (n) => `${n} went on strike 🪧`, strikeBody: 'Kept waiting for 3 minutes — check your terminal',
-    titleWaiting: (n) => `(${n}) waiting · cozy-agents`,
+    titleWaiting: (n) => `(${n}) waiting · officepals`,
     pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
     pipHint: 'Shrink the office into an always-on-top window you can glance at while you code', pipFallback: "This browser can't keep a window on top, so this opens a small window you can park in a corner", pipActive: 'The office is in the pop-out window', pipBack: 'Bring it back here',
     pipChip: (n) => (n ? `${n} waiting on you` : 'Everyone is working'),
@@ -346,7 +348,7 @@ document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = T[el.dat
 const langToggle = document.getElementById('lang-toggle');
 langToggle.textContent = T.toggle;
 langToggle.addEventListener('click', () => {
-  localStorage.setItem('cozy-agents-lang', LANG === 'zh' ? 'en' : 'zh');
+  localStorage.setItem('officepals-lang', LANG === 'zh' ? 'en' : 'zh');
   const url = new URL(location.href);
   url.searchParams.delete('lang');
   location.href = url.toString();
@@ -519,7 +521,7 @@ const TIME_PARAM = new URLSearchParams(location.search).get('time');
 // one hour a real minute, a whole day in 24 minutes, carrying on across
 // reloads) or your computer's ("real"). The toggle remembers the choice.
 const OFFICE_HOUR_MS = 60_000;
-let timeMode = localStorage.getItem('cozy-agents-time') === 'real' ? 'real' : 'office';
+let timeMode = (localStorage.getItem('officepals-time') ?? localStorage.getItem('cozy-agents-time')) === 'real' ? 'real' : 'office';
 /** Hours since midnight (fractional) on the clock the office follows. */
 function localHour() {
   if (TIME_PARAM !== null && Number.isFinite(+TIME_PARAM)) return ((+TIME_PARAM % 24) + 24) % 24;
@@ -2006,7 +2008,7 @@ class Agent {
       const status = this.wait ? (this.wait.kind === 'question' && mood === 'calm' ? T.askCalm : MOOD_TEXT[mood]) : this.status;
       const left = this.wait ? Math.max(0, 1 - this.wait.sec / 180) : 1;
       html =
-        `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span><span class="nm">${esc(this.name)}</span><span class="proj">${esc(this.project)}</span></div>` +
+        `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span><span class="nm">${esc(this.name)}</span>${provBadge(this)}<span class="proj">${esc(this.project)}</span></div>` +
         (this.task ? `<div class="task">📋 ${esc(this.task)}</div>` : '') +
         `<div class="status"><span class="st">${esc(status)}</span>${this.turnClock()}</div>` +
         `<div class="bar"><i style="width:${(left * 100).toFixed(1)}%;background:${BAR_COLOR[mood ?? 'calm']}"></i></div>`;
@@ -2041,6 +2043,10 @@ function log(html) {
 }
 const reqList = document.getElementById('req-list');
 let hudTick = 0;
+const PROVIDER_NAME = { codex: 'Codex' };
+/** A small "Codex" tag for coworkers that aren't Claude Code sessions. */
+const provBadge = (a) => (PROVIDER_NAME[a.provider] ? `<span class="prov">${PROVIDER_NAME[a.provider]}</span>` : '');
+
 const RISK_ICON = { high: '🔴', medium: '🟠', low: '🟢' };
 /** "🔴 Deletes files" for a permission request, judged by the hook relay. */
 function riskChip(risk) {
@@ -2070,7 +2076,7 @@ function renderApprovals(force) {
   document.getElementById('s-run').innerHTML = `${agents.length + subs.length}${OVERFLOW.n ? ` <small title="${esc(T.overflow(OVERFLOW.n))}">+${OVERFLOW.n}</small>` : ''}`;
   document.getElementById('s-wait').textContent = waiting.length;
   document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
-  document.title = waiting.length ? T.titleWaiting(waiting.length) : 'cozy-agents';
+  document.title = waiting.length ? T.titleWaiting(waiting.length) : 'officepals';
   pipChip.textContent = T.pipChip(waiting.length);
   pipChip.classList.toggle('alert', waiting.length > 0);
   // Kept waiting today: the server's tally (it survives reloads) plus the waits under way.
@@ -2091,11 +2097,11 @@ reqList.addEventListener('click', (e) => {
 });
 
 // ── Alerts: a chime, and a system notification when the page is out of sight ──
-const ALERTS_KEY = 'cozy-agents-alerts';
+const ALERTS_KEY = 'officepals-alerts';
 const MOOD_SEC = { strike: 180 };
 const alertBtn = document.getElementById('alert-toggle');
 const canNotify = 'Notification' in window;
-const alerts = { on: localStorage.getItem(ALERTS_KEY) === '1' };
+const alerts = { on: (localStorage.getItem(ALERTS_KEY) ?? localStorage.getItem('cozy-agents-alerts')) === '1' };
 let audioCtx = null;
 
 function unlockAudio() {
@@ -2212,13 +2218,13 @@ async function popOut() {
     url.searchParams.set('lang', LANG);
     url.searchParams.delete('demo');
     if (new URLSearchParams(location.search).has('demo')) url.searchParams.set('demo', '');
-    window.open(url.toString(), 'cozy-agents-mini', 'popup,width=460,height=340');
+    window.open(url.toString(), 'officepals-mini', 'popup,width=460,height=340');
     return;
   }
   const win = await documentPictureInPicture.requestWindow({ width: 460, height: 340 });
   pipWindow = win;
   for (const style of document.querySelectorAll('style')) win.document.head.append(style.cloneNode(true));
-  win.document.title = 'cozy-agents';
+  win.document.title = 'officepals';
   win.document.documentElement.lang = document.documentElement.lang;
   win.document.body.classList.add('compact', 'pip');
   win.document.body.style.setProperty('--night', document.body.style.getPropertyValue('--night') || '0');
@@ -2316,7 +2322,7 @@ function renderTimeButton() {
 }
 timeBtn.addEventListener('click', () => {
   timeMode = timeMode === 'office' ? 'real' : 'office';
-  localStorage.setItem('cozy-agents-time', timeMode);
+  localStorage.setItem('officepals-time', timeMode);
   renderTimeButton();
   applyDaylight();
 });
@@ -2407,7 +2413,7 @@ function renderCard() {
   const waits = info.waits ?? { count: 0, ms: 0 };
   const chips = toolChips(info.turnTools);
   card.innerHTML =
-    `<div class="head"><span class="dot" style="background:${css(a.shirt)}"></span><span class="nm">${esc(a.name)}</span>` +
+    `<div class="head"><span class="dot" style="background:${css(a.shirt)}"></span><span class="nm">${esc(a.name)}</span>${provBadge(a)}` +
     `<span class="proj">${esc(a.project ?? '')}</span><button class="x" title="${esc(T.card.close)}">×</button></div>` +
     now +
     askLine +
@@ -2653,6 +2659,7 @@ function runLive() {
       project: sess.title ? base : '#' + sess.id.slice(0, 4),
     });
     a.desk = desk;
+    a.provider = sess.provider ?? 'claude';
     a.hair = hair;
     a.baseName = base;
     a.session = sess.id;

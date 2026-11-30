@@ -1,4 +1,4 @@
-// Daily stats, kept on disk (~/.cozy-agents/stats.json) so they survive a
+// Daily stats, kept on disk (~/.officepals/stats.json) so they survive a
 // reload and a restart: how often and how long your agents waited on you, and
 // how many turns they finished. Counts only; nothing about what was done.
 import * as fs from 'node:fs';

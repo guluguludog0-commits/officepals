@@ -99,7 +99,7 @@ describe('server: sessions that were already open, and ones that closed', () => 
       const id = `s-${process.pid}`;
       const res = await fetch(`http://127.0.0.1:${srv.port}/hooks`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-cozy-token': srv.token },
+        headers: { 'content-type': 'application/json', 'x-officepals-token': srv.token },
         body: JSON.stringify({ session: id, event: 'SessionEnd' }),
       });
       assert.equal(res.status, 204);

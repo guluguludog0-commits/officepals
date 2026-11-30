@@ -1,4 +1,4 @@
-// The local cozy-agents server: hook events in, live office state out.
+// The local officepals server: hook events in, live office state out.
 //
 //   POST /hooks    events from the hook relay (token-checked)
 //   GET  /events   Server-Sent Events: a snapshot, then every update
@@ -15,7 +15,7 @@ import { serverFile, statsFile } from './paths.mjs';
 import { runningSessions, registryDir } from './sessions.mjs';
 import { adopt, apply, createState, prune, setTitle } from './state.mjs';
 import { createStats, dayKey, loadStats, record, saveStats, today } from './stats.mjs';
-import { readTitle } from './title.mjs';
+import { readCodexTitle, readTitle } from './title.mjs';
 
 const MAX_BODY = 16 * 1024;
 const PRUNE_EVERY_MS = 60_000;
@@ -105,11 +105,12 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
   /** Read the session's title from its log now and then, and announce changes. */
   async function refreshTitle(ev) {
     const s = state.sessions[ev.session];
-    if (!s || !ev.transcript) return;
+    const codex = ev.provider === 'codex';
+    if (!s || (!codex && !ev.transcript)) return;
     const last = titleReadAt.get(ev.session) ?? 0;
     if (s.title && !TITLE_EVENTS.has(ev.event) && Date.now() - last < TITLE_EVERY_MS) return;
     titleReadAt.set(ev.session, Date.now());
-    const title = await readTitle(ev.transcript);
+    const title = codex ? await readCodexTitle(ev.session) : await readTitle(ev.transcript);
     if (title && setTitle(state, ev.session, title)) {
       broadcast({ type: 'update', ts: Date.now(), event: { session: ev.session, event: 'TitleChanged' }, session: state.sessions[ev.session] });
     }
@@ -136,7 +137,7 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
   }
 
   function receiveHook(req, res) {
-    if (req.headers['x-cozy-token'] !== token) return void res.writeHead(401).end();
+    if (req.headers['x-officepals-token'] !== token) return void res.writeHead(401).end();
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;

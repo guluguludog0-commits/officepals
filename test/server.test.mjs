@@ -11,9 +11,9 @@ import { startServer } from '../src/server.mjs';
 const webDir = fileURLToPath(new URL('../web/', import.meta.url));
 let srv;
 before(async () => {
-  process.env.COZY_AGENTS_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-home-'));
+  process.env.OFFICEPALS_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-home-'));
   // An empty session list, so the real one on this machine stays out of the tests.
-  process.env.COZY_AGENTS_CLAUDE_SESSIONS = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-sessions-'));
+  process.env.OFFICEPALS_CLAUDE_SESSIONS = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-sessions-'));
   srv = await startServer({ port: 0, webDir });
 });
 after(() => srv.close());
@@ -32,14 +32,14 @@ function request({ method = 'GET', path: p = '/', headers = {}, body } = {}) {
 
 describe('server', () => {
   it('writes server.json for the relay', () => {
-    const s = JSON.parse(fs.readFileSync(path.join(process.env.COZY_AGENTS_HOME, 'server.json'), 'utf-8'));
+    const s = JSON.parse(fs.readFileSync(path.join(process.env.OFFICEPALS_HOME, 'server.json'), 'utf-8'));
     assert.equal(s.port, srv.port);
     assert.equal(s.token, srv.token);
   });
 
   it('accepts hook events with the token and updates state', async () => {
     const body = JSON.stringify({ provider: 'claude', session: 's1', event: 'PreToolUse', tool: 'Read', label: 'App.tsx' });
-    const res = await request({ method: 'POST', path: '/hooks', headers: { 'x-cozy-token': srv.token }, body });
+    const res = await request({ method: 'POST', path: '/hooks', headers: { 'x-officepals-token': srv.token }, body });
     assert.equal(res.status, 204);
     assert.equal(srv.state.sessions.s1.tool, 'Read');
   });
@@ -62,7 +62,7 @@ describe('server', () => {
           buf += c;
           const msgs = buf.split('\n\n').filter((m) => m.startsWith('data: ')).map((m) => JSON.parse(m.slice(6)));
           if (msgs.length === 1) {
-            request({ method: 'POST', path: '/hooks', headers: { 'x-cozy-token': srv.token }, body: JSON.stringify({ session: 's1', event: 'Stop' }) });
+            request({ method: 'POST', path: '/hooks', headers: { 'x-officepals-token': srv.token }, body: JSON.stringify({ session: 's1', event: 'Stop' }) });
           }
           if (msgs.length >= 2) {
             req.destroy();
