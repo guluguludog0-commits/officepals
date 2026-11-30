@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI 小办公室 · 原型</title>
+<style>
+  :root {
+    --panel: rgba(255, 255, 255, 0.62);
+    --line: rgba(120, 100, 160, 0.14);
+    --text: #3b3552;
+    --muted: #8a84a3;
+    --amber: #e8912d;
+    --red: #e5484d;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    color: var(--text);
+    font-family: -apple-system, "SF Pro Rounded", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(ellipse at 20% 10%, #fff3e3 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 90%, #d9ecff 0%, transparent 55%),
+      linear-gradient(160deg, #ffe7d4 0%, #f3dcff 48%, #d3e8ff 100%);
+  }
+  #app { position: fixed; inset: 0; }
+  .hud { position: fixed; z-index: 10; pointer-events: none; }
+  .panel {
+    background: var(--panel);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(110, 80, 160, 0.12);
+  }
+
+  #title { top: 22px; left: 26px; }
+  #title h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
+  #title h1 span { color: #a07bff; }
+  #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+  #title .badge {
+    display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.7); color: var(--amber); border: 1px solid rgba(232, 145, 45, 0.25);
+  }
+
+  #stats { top: 22px; right: 26px; display: flex; gap: 10px; }
+  .stat { padding: 12px 16px; min-width: 104px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { margin-top: 4px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat.alert { background: rgba(255, 236, 236, 0.8); border-color: rgba(229, 72, 77, 0.35); }
+  .stat.alert .v { color: var(--red); }
+
+  #log { left: 26px; bottom: 24px; width: 370px; padding: 14px 16px; }
+  #log h2, #approvals h2 { font-size: 12px; font-weight: 600; color: var(--muted); }
+  #log ul { list-style: none; margin-top: 6px; }
+  #log li {
+    font-size: 12px; line-height: 1.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    animation: in 0.35s ease-out;
+  }
+  #log li .t { color: #b3adc8; margin-right: 8px; font-family: var(--mono); font-size: 11px; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  #approvals { right: 26px; bottom: 24px; width: 320px; padding: 14px 16px; pointer-events: auto; }
+  #approvals .empty { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .req {
+    margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(232, 145, 45, 0.25);
+    display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center;
+  }
+  .req.hot { border-color: rgba(229, 72, 77, 0.5); background: rgba(255, 240, 240, 0.85); }
+  .req .who { font-size: 13px; font-weight: 700; }
+  .req .what { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+  .req .waited { font-size: 11.5px; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .req.hot .waited { color: var(--red); }
+  .req button {
+    grid-column: 2; grid-row: 1 / span 3; cursor: pointer; border: 0; border-radius: 12px;
+    padding: 9px 16px; font-size: 13px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, #ff9ec7, #a58bff);
+    box-shadow: 0 6px 16px rgba(165, 139, 255, 0.35); transition: transform 0.15s;
+  }
+  .req button:hover { transform: translateY(-1px) scale(1.03); }
+
+  @media (max-width: 1000px) {
+    #title h1 { font-size: 17px; }
+    #title p { display: none; }
+    #stats { top: auto; bottom: 18px; left: 18px; right: auto; }
+    .stat { padding: 8px 12px; min-width: 76px; }
+    .stat .v { font-size: 18px; }
+    #log { display: none; }
+    #approvals { width: 270px; right: 18px; bottom: 18px; }
+  }
+
+  /* Labels over the scene (CSS2DRenderer positions them with `transform`). */
+  .tag {
+    padding: 5px 10px 6px; border-radius: 12px; min-width: 96px; pointer-events: none;
+    background: rgba(255, 255, 255, 0.86); box-shadow: 0 4px 14px rgba(90, 60, 140, 0.16);
+    border: 1.5px solid transparent;
+  }
+  .tag .name { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .tag .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; }
+  .tag .bar { display: none; height: 4px; border-radius: 3px; background: #eee7f6; margin-top: 5px; overflow: hidden; }
+  .tag .bar i { display: block; height: 100%; border-radius: 3px; }
+  .tag.waiting { border-color: rgba(232, 145, 45, 0.45); }
+  .tag.waiting .bar { display: block; }
+  .tag.waiting .status { color: var(--amber); font-weight: 600; }
+  .tag.steaming, .tag.strike { border-color: rgba(229, 72, 77, 0.6); }
+  .tag.steaming .status, .tag.strike .status { color: var(--red); }
+  .tag.sub { min-width: 0; padding: 2px 7px; font-size: 10px; color: var(--muted); }
+  .desk-tag {
+    padding: 4px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #b0577a;
+    background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(176, 87, 122, 0.18); pointer-events: none;
+  }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title" class="hud">
+  <h1>AI 小办公室 <span>·</span> Agent Office</h1>
+  <p>每个 Claude Code 会话，都是办公室里的一位同事</p>
+  <span class="badge">演示数据 · 时间 ×8 加速</span>
+</div>
+<div id="stats" class="hud">
+  <div class="stat panel"><div class="k">在岗</div><div class="v" id="s-run">0</div></div>
+  <div class="stat panel" id="s-wait-tile"><div class="k">等你中</div><div class="v" id="s-wait">0</div></div>
+  <div class="stat panel"><div class="k">今日干等</div><div class="v" id="s-total">0秒</div></div>
+</div>
+<div id="log" class="hud panel"><h2>办公室动态</h2><ul id="log-list"></ul></div>
+<div id="approvals" class="hud panel"><h2>等你处理</h2><div id="req-list"></div></div>
+
+<script type="module">
+const CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
+const THREE = await import(CDN + 'build/three.module.js');
+const { OrbitControls } = await import(CDN + 'examples/jsm/controls/OrbitControls.js');
+const { RoundedBoxGeometry } = await import(CDN + 'examples/jsm/geometries/RoundedBoxGeometry.js');
+const { CSS2DRenderer, CSS2DObject } = await import(CDN + 'examples/jsm/renderers/CSS2DRenderer.js');
+
+// ── Renderer, camera, light ─────────────────────────────────────
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const labels = new CSS2DRenderer();
+labels.setSize(innerWidth, innerHeight);
+Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+app.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+const aspect = () => innerWidth / innerHeight;
+// Frustum height: enough for the room's height, and its width on narrow screens.
+const view = () => Math.max(13.5, 21 / aspect());
+const camera = new THREE.OrthographicCamera((-view() * aspect()) / 2, (view() * aspect()) / 2, view() / 2, -view() / 2, 0.1, 200);
+const target = new THREE.Vector3(0, 0.6, 0.2);
+const sph = new THREE.Spherical(40, 1.13, Math.PI / 4);
+camera.position.setFromSpherical(sph).add(target);
+camera.lookAt(target);
+camera.zoom = 0.55;
+camera.updateProjectionMatrix();
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(target);
+controls.enablePan = false;
+controls.minAzimuthAngle = -0.05;
+controls.maxAzimuthAngle = Math.PI / 2 + 0.05;
+controls.minPolarAngle = 0.55;
+controls.maxPolarAngle = 1.25;
+controls.minZoom = 0.6;
+controls.maxZoom = 2.4;
+let userTook = false;
+controls.addEventListener('start', () => (userTook = true));
+
+addEventListener('resize', () => {
+  camera.left = (-view() * aspect()) / 2;
+  camera.right = (view() * aspect()) / 2;
+  camera.top = view() / 2;
+  camera.bottom = -view() / 2;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  labels.setSize(innerWidth, innerHeight);
+});
+
+scene.add(new THREE.HemisphereLight(0xfff3e6, 0xc8b6ff, 1.25));
+const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
+sun.position.set(9, 16, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xc6dcff, 0.7);
+fill.position.set(-9, 7, 4);
+scene.add(fill);
+
+// ── Building blocks ─────────────────────────────────────────────
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0, ...extra });
+function shade(mesh) {
+  mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return mesh;
+}
+function rbox(w, h, d, r, color, extra) {
+  return shade(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2, h / 2, d / 2)), mat(color, extra)));
+}
+function cyl(rt, rb, h, color, seg = 24) {
+  return shade(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color)));
+}
+function ball(r, color, extra) {
+  return shade(new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat(color, extra)));
+}
+function at(obj, x, y, z, ry = 0, parent = scene) {
+  obj.position.set(x, y, z);
+  obj.rotation.y = ry;
+  parent.add(obj);
+  return obj;
+}
+function textTexture(text, bg, fg, w = 256, h = 128, size = 64) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 18); g.fill();
+  g.fillStyle = fg;
+  g.font = `800 ${size}px -apple-system, "PingFang SC", sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h / 2 + 4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function label(html, className) {
+  const div = document.createElement('div');
+  div.className = className;
+  div.innerHTML = html;
+  return new CSS2DObject(div);
+}
+
+// ── The room ────────────────────────────────────────────────────
+at(rbox(15.4, 0.8, 11.4, 0.3, 0xf2dcc4), 0, -0.42, 0);              // island slab
+at(rbox(14.8, 0.1, 10.8, 0.04, 0xe9c79e), 0, -0.02, 0);             // wooden floor
+for (let i = -6; i <= 6; i++) {                                     // floor boards
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 10.7), mat(0xd8b083));
+  b.receiveShadow = true;
+  at(b, i * 1.1, 0.035, 0);
+}
+at(rbox(15.4, 3.6, 0.45, 0.15, 0xfaf1e7), 0, 1.75, -5.45);           // back wall
+at(rbox(0.45, 3.6, 11.4, 0.15, 0xf6ebe0), -7.45, 1.75, 0);           // left wall
+at(rbox(15.2, 0.24, 0.12, 0.05, 0xe7cdb2), 0, 0.12, -5.2);           // skirting
+at(rbox(0.12, 0.24, 11.2, 0.05, 0xe7cdb2), -7.2, 0.12, 0);
+at(rbox(10.6, 0.04, 3.4, 0.02, 0xcfd9ff), 0, 0.04, -0.45);           // rug under the desks
+at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.04, 3.4);            // rug under your desk
+
+// Window with sky light
+{
+  const frame = at(rbox(3.4, 2.0, 0.14, 0.06, 0xffffff), 0.9, 2.05, -5.18);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ color: 0xbfe2ff }));
+  at(pane, 0.9, 2.05, -5.1);
+  at(rbox(0.07, 1.8, 0.1, 0.03, 0xffffff), 0.9, 2.05, -5.08);
+  at(rbox(3.2, 0.07, 0.1, 0.03, 0xffffff), 0.9, 2.05, -5.08);
+  const cloud = new THREE.Group();
+  for (const [x, y, r] of [[0, 0, 0.18], [0.2, 0.05, 0.22], [0.42, 0, 0.16]]) {
+    const c = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    c.position.set(x, y, 0);
+    cloud.add(c);
+  }
+  at(cloud, 0.1, 2.4, -5.06);
+  frame.userData.cloud = cloud;
+  window.__cloud = cloud;
+}
+
+// Wall clock
+{
+  const face = at(cyl(0.42, 0.42, 0.08, 0xffffff, 32), -3.6, 2.6, -5.18);
+  face.rotation.x = Math.PI / 2;
+  const hand = at(rbox(0.04, 0.3, 0.03, 0.01, 0x5b5470), -3.6, 2.7, -5.12);
+  window.__clockHand = hand;
+}
+
+function plant(x, z, s = 1) {
+  const g = new THREE.Group();
+  at(cyl(0.28 * s, 0.22 * s, 0.5 * s, 0xf1a36a), 0, 0.25 * s, 0, 0, g);
+  for (let i = 0; i < 6; i++) {
+    const leaf = ball(0.22 * s, i % 2 ? 0x7cc58a : 0x5fb27a);
+    leaf.scale.set(0.7, 1.4, 0.7);
+    const a = (i / 6) * Math.PI * 2;
+    at(leaf, Math.cos(a) * 0.15 * s, 0.75 * s + (i % 3) * 0.08 * s, Math.sin(a) * 0.15 * s, 0, g);
+    leaf.rotation.z = Math.cos(a) * 0.5;
+    leaf.rotation.x = Math.sin(a) * 0.5;
+  }
+  return at(g, x, 0, z);
+}
+plant(-6.6, -4.6, 1.2);
+plant(6.6, 4.6, 1.1);
+plant(-6.6, 4.6, 0.9);
+plant(2.9, -4.7, 0.8);
+
+// Agent desks (agents sit behind them, facing you)
+const DESKS = [-3.3, 0, 3.3].map((x) => {
+  const g = new THREE.Group();
+  at(rbox(2.3, 0.12, 1.15, 0.05, 0xfffaf3), 0, 0.82, 0, 0, g);
+  for (const [lx, lz] of [[-1, -0.45], [1, -0.45], [-1, 0.45], [1, 0.45]]) at(cyl(0.05, 0.05, 0.8, 0xd9c8b4), lx, 0.4, lz, 0, g);
+  const monitor = at(rbox(1.1, 0.66, 0.08, 0.04, 0x40445a), 0, 1.3, 0.18, 0, g);
+  at(cyl(0.04, 0.04, 0.3, 0x40445a), 0, 1.0, 0.18, 0, g);
+  const logo = new THREE.Mesh(new THREE.CircleGeometry(0.09, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  at(logo, 0, 1.3, 0.225, 0, g);
+  at(rbox(0.7, 0.04, 0.25, 0.02, 0xe9e4f0), 0, 0.9, -0.2, 0, g);       // keyboard
+  const mug = at(cyl(0.08, 0.07, 0.16, [0xff9ec7, 0x9fd3ff, 0xb8e986][Math.round(x / 3.3) + 1]), 0.8, 0.96, -0.2, 0, g);
+  // chair
+  at(rbox(0.7, 0.12, 0.7, 0.06, 0x8f86b8), 0, 0.5, -1.0, 0, g);
+  at(rbox(0.7, 0.75, 0.12, 0.06, 0x8f86b8), 0, 0.88, -1.38, 0, g);
+  at(cyl(0.05, 0.05, 0.45, 0x5b5470), 0, 0.22, -1.0, 0, g);
+  at(g, x, 0, 0);
+  return { x, logo, spot: new THREE.Vector3(x, 0, -0.95), mug };
+});
+
+// Bookshelf
+{
+  const g = new THREE.Group();
+  at(rbox(2.5, 2.5, 0.1, 0.04, 0xb9875c), 0, 1.25, -0.26, 0, g);   // back
+  for (const sx of [-1.2, 1.2]) at(rbox(0.1, 2.5, 0.62, 0.04, 0xc9976a), sx, 1.25, 0, 0, g);
+  at(rbox(2.5, 0.1, 0.62, 0.04, 0xc9976a), 0, 2.45, 0, 0, g);
+  at(rbox(2.5, 0.1, 0.62, 0.04, 0xc9976a), 0, 0.05, 0, 0, g);
+  const colors = [0xff9ec7, 0x9fd3ff, 0xffd36b, 0xb8e986, 0xc7a8ff, 0xff8f70];
+  for (let row = 0; row < 3; row++) {
+    at(rbox(2.3, 0.05, 0.5, 0.02, 0xa87a52), 0, 0.45 + row * 0.72, 0.05, 0, g);
+    let x = -1.05;
+    while (x < 1.0) {
+      const w = 0.1 + Math.random() * 0.12;
+      const h = 0.42 + Math.random() * 0.18;
+      at(rbox(w, h, 0.36, 0.02, colors[Math.floor(Math.random() * colors.length)]), x + w / 2, 0.47 + row * 0.72 + h / 2, 0.08, 0, g);
+      x += w + 0.02;
+    }
+  }
+  at(g, -4.4, 0, -4.85);
+}
+
+// Server rack (the terminal)
+const LEDS = [];
+{
+  const g = new THREE.Group();
+  at(rbox(1.2, 2.3, 0.85, 0.08, 0x474b63), 0, 1.15, 0, 0, g);
+  for (let row = 0; row < 6; row++) {
+    at(rbox(1.0, 0.26, 0.04, 0.02, 0x5c617d), 0, 0.45 + row * 0.32, 0.43, 0, g);
+    for (let k = 0; k < 4; k++) {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: k % 2 ? 0x6dffb3 : 0x7cc8ff }));
+      at(led, -0.38 + k * 0.1, 0.45 + row * 0.32, 0.46, 0, g);
+      LEDS.push(led);
+    }
+  }
+  at(g, 5.5, 0, -4.7);
+}
+
+// Globe (the web)
+let globe;
+{
+  const g = new THREE.Group();
+  at(cyl(0.3, 0.38, 0.12, 0xc9976a), 0, 0.06, 0, 0, g);
+  at(cyl(0.05, 0.05, 0.75, 0xc9976a), 0, 0.45, 0, 0, g);
+  const geo = new THREE.IcosahedronGeometry(0.55, 3);
+  const colors = [];
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const n = Math.sin(p.getX(i) * 5.1) + Math.sin(p.getY(i) * 4.3 + 1) + Math.sin(p.getZ(i) * 6.2 + 2);
+    const c = new THREE.Color(n > 0.6 ? 0x8fd18a : 0x7cc0ff);
+    colors.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  globe = shade(new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, flatShading: true })));
+  at(globe, 0, 1.35, 0, 0, g);
+  const ring = shade(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.025, 8, 48), mat(0xc9976a)));
+  ring.rotation.x = Math.PI / 2.6;
+  at(ring, 0, 1.35, 0, 0, g);
+  at(g, -6.4, 0, 1.4);
+}
+
+// Coffee corner
+{
+  at(rbox(1.9, 0.95, 0.8, 0.06, 0xfff6ea), -6.0, 0.48, 4.3);
+  at(rbox(0.5, 0.6, 0.45, 0.08, 0xff8f70), -6.3, 1.25, 4.3);
+  at(cyl(0.08, 0.07, 0.16, 0xffffff), -5.6, 1.04, 4.3);
+}
+
+// Your desk
+let deskLamp;
+{
+  const g = new THREE.Group();
+  at(rbox(2.7, 0.13, 1.3, 0.06, 0xffc2d4), 0, 0.82, 0, 0, g);
+  for (const [lx, lz] of [[-1.2, -0.5], [1.2, -0.5], [-1.2, 0.5], [1.2, 0.5]]) at(cyl(0.06, 0.06, 0.8, 0xe8a1b8), lx, 0.4, lz, 0, g);
+  const lap = at(rbox(0.8, 0.04, 0.55, 0.03, 0xd9d6e4), -0.3, 0.9, 0.1, 0, g);
+  const screen = at(rbox(0.8, 0.5, 0.03, 0.02, 0xd9d6e4), -0.3, 1.15, 0.38, 0, g);
+  screen.rotation.x = -0.2;
+  at(cyl(0.08, 0.07, 0.16, 0xffffff), 0.6, 0.96, -0.2, 0, g);
+  // lamp that lights up when someone needs you
+  at(cyl(0.16, 0.2, 0.06, 0x5b5470), 0.95, 0.91, 0.25, 0, g);
+  at(cyl(0.03, 0.03, 0.55, 0x5b5470), 0.95, 1.18, 0.25, 0, g);
+  deskLamp = at(ball(0.16, 0xfff3c4, { emissive: 0xffd27a, emissiveIntensity: 0.2 }), 0.95, 1.5, 0.25, 0, g);
+  const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), new THREE.MeshBasicMaterial({ map: textTexture('你的工位', '#ffffff', '#b0577a', 256, 86, 44) }));
+  at(nameplate, 0.15, 1.05, -0.66, Math.PI, g);
+  nameplate.rotation.y = 0;
+  at(rbox(0.9, 0.12, 0.9, 0.06, 0xa58bff), 0, 0.5, 1.05, 0, g);    // your chair
+  at(rbox(0.9, 0.8, 0.12, 0.06, 0xa58bff), 0, 0.92, 1.5, 0, g);
+  at(g, 3.6, 0, 3.6);
+  const lamp = new THREE.PointLight(0xffc56b, 0, 5, 1.6);
+  at(lamp, 4.55, 1.9, 3.85);
+  deskLamp.userData.light = lamp;
+  const tag = label('🧑‍💻 你的工位', 'desk-tag');
+  at(tag, 5.4, 1.2, 4.6);
+}
+
+// ── Walking: two aisles plus side aisles around the desks ───────
+const BACK_AISLE = -2.3, FRONT_AISLE = 2.0, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.7;
+function route(from, to) {
+  const aisle = (p) => (p.z < 0.9 ? BACK_AISLE : FRONT_AISLE);
+  const a = aisle(from), b = aisle(to);
+  const pts = [new THREE.Vector3(from.x, 0, a)];
+  if (a !== b) {
+    const side = (from.x + to.x) / 2 < 0 ? LEFT_AISLE : RIGHT_AISLE;
+    pts.push(new THREE.Vector3(side, 0, a), new THREE.Vector3(side, 0, b));
+  }
+  pts.push(new THREE.Vector3(to.x, 0, b), to.clone());
+  return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 0.01);
+}
+
+const SPOTS = {
+  files: { pos: new THREE.Vector3(-4.4, 0, -3.65), face: Math.PI, act: 'read' },
+  terminal: { pos: new THREE.Vector3(5.5, 0, -3.55), face: Math.PI, act: 'type' },
+  web: { pos: new THREE.Vector3(-5.25, 0, 1.4), face: -Math.PI / 2, act: 'point' },
+};
+// Beside your desk (its left end), facing it, so nothing hides them.
+const YOU_SLOTS = [[1.75, 3.0], [1.75, 4.25], [0.6, 3.6]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+
+// ── Characters (the original chibi figures) ─────────────────────
+const SKIN = 0xffdcc4;
+const SKIN_C = new THREE.Color(SKIN);
+const HOT_FACE = new THREE.Color(0xff8a8a);
+
+function makeCharacter({ shirt, hairColor }, scale = 1) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const torso = shade(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.3, 8, 16), mat(shirt)));
+  torso.position.y = 0.66;
+  body.add(torso);
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 1.18;
+  body.add(headGroup);
+  const headMat = mat(SKIN);
+  headGroup.add(shade(new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), headMat)));
+  const hairM = shade(new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hairColor)));
+  hairM.position.set(0, 0.04, -0.03);
+  hairM.rotation.x = -0.25;
+  headGroup.add(hairM);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), mat(0x2c2540));
+    eye.position.set(0.12 * s, -0.02, 0.31);
+    eye.scale.set(1, 1.3, 0.6);
+    headGroup.add(eye);
+    const cheek = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), new THREE.MeshBasicMaterial({ color: 0xff9eb5, transparent: true, opacity: 0.55 }));
+    cheek.position.set(0.2 * s, -0.11, 0.29);
+    cheek.rotation.y = 0.5 * s;
+    headGroup.add(cheek);
+  }
+  const limb = (r, len, color) => {
+    const pivot = new THREE.Group();
+    const m = shade(new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 12), mat(color)));
+    m.position.y = -len / 2 - r * 0.6;
+    pivot.add(m);
+    return pivot;
+  };
+  const armL = limb(0.085, 0.24, shirt), armR = limb(0.085, 0.24, shirt);
+  armL.position.set(-0.33, 0.84, 0);
+  armR.position.set(0.33, 0.84, 0);
+  const legL = limb(0.1, 0.18, 0x5b5470), legR = limb(0.1, 0.18, 0x5b5470);
+  legL.position.set(-0.13, 0.4, 0);
+  legR.position.set(0.13, 0.4, 0);
+  body.add(armL, armR, legL, legR);
+  const book = rbox(0.34, 0.26, 0.06, 0.02, 0xff8f70);
+  book.position.set(0, 0.78, 0.38);
+  book.rotation.x = -0.5;
+  book.visible = false;
+  body.add(book);
+  root.scale.setScalar(scale);
+  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, mats: [], height: 1.55 };
+}
+
+// Little effect particles (sweat, steam, puffs)
+const particles = [];
+function particle(pos, { color, r, vel, life, grow = 0, gravity = 0, opacity = 0.9 }) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshStandardMaterial({ color, transparent: true, opacity, roughness: 0.4 }));
+  m.position.copy(pos);
+  scene.add(m);
+  particles.push({ m, vel, life, age: 0, grow, gravity, opacity });
+}
+function updateParticles(dt) {
+  for (const p of [...particles]) {
+    p.age += dt;
+    p.vel.y -= p.gravity * dt;
+    p.m.position.addScaledVector(p.vel, dt);
+    p.m.scale.setScalar(1 + p.grow * p.age);
+    p.m.material.opacity = p.opacity * Math.max(0, 1 - p.age / p.life);
+    if (p.age >= p.life) {
+      scene.remove(p.m);
+      p.m.geometry.dispose();
+      particles.splice(particles.indexOf(p), 1);
+    }
+  }
+}
+function puff(pos) {
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    particle(pos.clone().add(new THREE.Vector3(0, 0.5, 0)), {
+      color: 0xffffff, r: 0.13, life: 0.6, grow: 2, opacity: 0.85,
+      vel: new THREE.Vector3(Math.cos(a) * 1.4, 0.6 + Math.random(), Math.sin(a) * 1.4),
+    });
+  }
+}
+
+// ── Moods (same stages as the office: 20 s / 1 min / 3 min) ─────
+const DEMO_SPEED = 8;
+const moodOf = (sec) => (sec >= 180 ? 'strike' : sec >= 60 ? 'steaming' : sec >= 20 ? 'antsy' : 'calm');
+const MOOD_TEXT = { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' };
+const BAR_COLOR = { calm: '#7ccf8a', antsy: '#f2b544', steaming: '#e5484d', strike: '#e5484d' };
+const TOOL_SPOT = { Read: 'files', Grep: 'files', Glob: 'files', Bash: 'terminal', WebFetch: 'web', WebSearch: 'web' };
+const TOOL_CN = { Read: '📖 读', Grep: '🔍 搜', Edit: '⌨️ 改', Write: '📝 写', Bash: '🖥 执行', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索' };
+
+function fmt(sec) {
+  sec = Math.round(sec);
+  return sec < 60 ? `${sec}秒` : `${Math.floor(sec / 60)}分${sec % 60 ? (sec % 60) + '秒' : ''}`;
+}
+const css = (c) => '#' + new THREE.Color(c).getHexString();
+
+let totalWaitSec = 0;
+const agents = [];
+
+class Agent {
+  constructor({ name, color, look, home, project, sub = false }) {
+    Object.assign(this, { name, shirt: color, project, home, sub, t: Math.random() * 10 });
+    this.ch = makeCharacter({ shirt: color, ...look }, sub ? 0.58 : 1);
+    this.pos = home.clone();
+    this.ch.root.position.copy(this.pos);
+    this.facing = 0;
+    this.faceTarget = 0;
+    this.path = [];
+    this.activity = null;
+    this.status = '刚到岗';
+    this.wait = null;
+    this.cheerUntil = 0;
+    scene.add(this.ch.root);
+    this.tag = label('', sub ? 'tag sub' : 'tag');
+    this.baseTagY = this.ch.height + (sub ? 0.35 : 0.5);
+    this.tag.position.set(0, this.baseTagY, 0);
+    this.ch.root.add(this.tag);
+    this.sweatT = 0;
+    this.steamT = 0;
+    this.sign = null;
+    this.lastTag = '';
+    this.currentName = 'idle';
+    if (!sub) agents.push(this);
+  }
+
+  /** Cross-fade to a named clip (falls back to Special/Idle when a model lacks it). */
+  /** Procedural pose for one frame (the original chibi animation). */
+  pose(name, dt) {
+    this.currentName = name;
+    const { body, headGroup, headMat, armL, armR, legL, legR, book } = this.ch;
+    const T = this.t;
+    let armLx = 0, armRx = 0, armLz = 0, armRz = 0, legLx = 0, legRx = 0, bob = 0, headYaw = 0;
+    book.visible = false;
+    switch (name) {
+      case 'walk':
+      case 'run': {
+        const s = Math.sin(T * 11);
+        legLx = s * 0.7; legRx = -s * 0.7; armLx = -s * 0.6; armRx = s * 0.6;
+        bob = Math.abs(Math.cos(T * 11)) * 0.06;
+        break;
+      }
+      case 'steaming':
+        bob = Math.abs(Math.sin(T * 9)) * 0.22;
+        armLz = -2.6 + Math.sin(T * 18) * 0.3; armRz = 2.6 - Math.sin(T * 18) * 0.3;
+        legLx = Math.sin(T * 9) * 0.3;
+        break;
+      case 'antsy':
+        armRz = 2.5 + Math.sin(T * 8) * 0.35;
+        legRx = Math.max(0, Math.sin(T * 10)) * -0.4;
+        headYaw = Math.sin(T * 2.2) * 0.5;
+        break;
+      case 'wave':
+        armRz = 2.55 + Math.sin(T * 4) * 0.15;
+        break;
+      case 'cheer':
+        bob = Math.abs(Math.sin(T * 8)) * 0.25;
+        armLz = -2.6; armRz = 2.6;
+        break;
+      case 'sit':
+      case 'type':
+        armLx = -1.25 + Math.sin(T * 16) * 0.12; armRx = -1.25 + Math.cos(T * 16) * 0.12;
+        headYaw = Math.sin(T * 0.7) * 0.08;
+        break;
+      case 'read':
+        armLx = armRx = -1.1; book.visible = true;
+        headYaw = Math.sin(T * 0.8) * 0.15;
+        break;
+      case 'point':
+        armRx = -1.6 + Math.sin(T * 3) * 0.1;
+        break;
+      case 'strike':
+        break;
+      default:
+        bob = Math.sin(T * 2) * 0.015;
+    }
+    const k = 1 - Math.exp(-dt * 14);
+    armL.rotation.x += (armLx - armL.rotation.x) * k;
+    armR.rotation.x += (armRx - armR.rotation.x) * k;
+    armL.rotation.z += (armLz - armL.rotation.z) * k;
+    armR.rotation.z += (armRz - armR.rotation.z) * k;
+    legL.rotation.x += (legLx - legL.rotation.x) * k;
+    legR.rotation.x += (legRx - legR.rotation.x) * k;
+    headGroup.rotation.y += (headYaw - headGroup.rotation.y) * k;
+    if (name === 'strike') {
+      body.rotation.x += (-Math.PI / 2 - body.rotation.x) * (1 - Math.exp(-dt * 4));
+      body.position.y += (0.32 - body.position.y) * k;
+    } else {
+      body.rotation.x += (0 - body.rotation.x) * k;
+      body.position.y = bob;
+    }
+    // Red in the face when angry.
+    headMat.color.lerp(name === 'steaming' || name === 'strike' ? HOT_FACE : SKIN_C, 1 - Math.exp(-dt * 3));
+  }
+
+  async goTo(spot, face) {
+    const cheering = this.cheerUntil - this.t;
+    if (cheering > 0) await sleep(cheering * 1000);
+    if (this.pos.distanceTo(spot) < 0.05) {
+      this.faceTarget = face ?? this.faceTarget;
+      return;
+    }
+    this.path = route(this.pos, spot);
+    this.finalFace = face;
+    return new Promise((resolve) => (this.arrived = resolve));
+  }
+
+  async work(tool, detail) {
+    if (this.wait) return;
+    const key = TOOL_SPOT[tool];
+    this.status = `${TOOL_CN[tool] ?? tool} ${detail}`;
+    log(`<b style="color:${css(this.shirt)}">${this.name}</b> ${this.status}`);
+    this.activity = null;
+    if (key) await this.goTo(SPOTS[key].pos, SPOTS[key].face);
+    else await this.goTo(this.home, 0);
+    this.activity = key ? SPOTS[key].act : 'type';
+  }
+
+  async ask(kind, detail) {
+    const slot = YOU_SLOTS.find((s) => !agents.some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
+    this.wait = { kind, detail, sec: 0, slot };
+    log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${kind === 'question' ? '有问题想问你' : '需要你批准'}：${detail}</span>`);
+    renderApprovals(true);
+    this.activity = null;
+    this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
+    await this.goTo(slot, Math.PI / 2);
+    if (this.wait) this.activity = 'wait';
+  }
+
+  resolve() {
+    if (!this.wait) return;
+    const { sec, kind } = this.wait;
+    totalWaitSec += sec;
+    this.wait = null;
+    this.activity = null;
+    this.cheerUntil = this.t + 2.2;
+    this.tag.position.y = this.baseTagY;
+    if (this.sign) { scene.remove(this.sign); this.sign = null; }
+    this.status = '🎉 好嘞，继续干活';
+    log(`<span style="color:#4caf6e">✓ 你${kind === 'question' ? '回答了' : '批准了'} ${this.name}（它等了 ${fmt(sec)}）</span>`);
+    renderApprovals(true);
+  }
+
+  update(dt) {
+    this.t += dt;
+    const { root, mats, headGroup: head } = this.ch;
+    if (this.wait) this.wait.sec += dt * DEMO_SPEED;
+    const mood = this.wait ? moodOf(this.wait.sec) : null;
+    const walking = this.path.length > 0 && mood !== 'strike';
+
+    if (walking) {
+      const next = this.path[0];
+      const d = next.clone().sub(this.pos);
+      const step = (this.sub ? 2.6 : 2.0) * dt;
+      if (d.length() <= step) {
+        this.pos.copy(next);
+        this.path.shift();
+        if (this.path.length === 0) {
+          this.faceTarget = this.finalFace ?? this.faceTarget;
+          this.arrived?.();
+        }
+      } else {
+        this.pos.addScaledVector(d.normalize(), step);
+        this.faceTarget = Math.atan2(d.x, d.z);
+      }
+    }
+    let diff = this.faceTarget - this.facing;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    this.facing += diff * (1 - Math.exp(-dt * 10));
+    root.rotation.y = this.facing;
+
+    // Pick the clip for what the agent is doing and how it feels.
+    const atDesk = !this.sub && this.pos.distanceTo(this.home) < 0.3;
+    let anim;
+    if (walking) anim = this.sub ? 'run' : 'walk';
+    else if (mood === 'strike') anim = 'strike';
+    else if (mood === 'steaming') anim = 'steaming';
+    else if (mood === 'antsy') anim = 'antsy';
+    else if (mood === 'calm' && this.activity === 'wait') anim = 'wave';
+    else if (this.t < this.cheerUntil) anim = 'cheer';
+    else if (this.activity === 'type') anim = 'type';
+    else if (this.activity === 'read') anim = 'read';
+    else if (this.activity === 'point') anim = 'point';
+    else anim = 'idle';
+    this.pose(anim, dt);
+    root.position.set(this.pos.x, 0, this.pos.z);
+
+    // Flushed when angry.
+    const heat = mood === 'steaming' ? 0.35 + 0.2 * Math.sin(this.t * 10) : mood === 'strike' ? 0.15 : 0;
+    for (const m of mats) m.emissive?.setRGB(heat, heat * 0.12, heat * 0.12);
+
+    if (mood === 'strike' && !this.sign) this.makeSign();
+
+    // Sweat and steam off the head.
+    const top = new THREE.Vector3();
+    head.getWorldPosition(top).add(new THREE.Vector3(0, 0.15, 0));
+    if (mood === 'antsy' || mood === 'steaming') {
+      this.sweatT -= dt;
+      if (this.sweatT <= 0) {
+        this.sweatT = mood === 'steaming' ? 0.25 : 0.5;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        particle(top.clone().add(new THREE.Vector3(0.3 * side, -0.05, 0.1)), {
+          color: 0x8fd0ff, r: 0.055, life: 0.7, gravity: 6, opacity: 0.95,
+          vel: new THREE.Vector3(0.4 * side, 0.6, 0),
+        });
+      }
+    }
+    if (mood === 'steaming') {
+      this.steamT -= dt;
+      if (this.steamT <= 0) {
+        this.steamT = 0.12;
+        particle(top.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.15, 0)), {
+          color: 0xffffff, r: 0.09, life: 1.1, grow: 2.2, opacity: 0.8,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.4, (Math.random() - 0.5) * 0.4),
+        });
+      }
+    }
+
+    // Label.
+    const cls = this.sub ? 'tag sub' : `tag${mood ? ' waiting' : ''}${mood === 'steaming' ? ' steaming' : ''}${mood === 'strike' ? ' strike' : ''}`;
+    let html;
+    if (this.sub) {
+      html = this.name;
+    } else {
+      const status = this.wait ? (this.wait.kind === 'question' && mood === 'calm' ? '❓ 有个问题想问你' : MOOD_TEXT[mood]) : this.status;
+      const left = this.wait ? Math.max(0, 1 - this.wait.sec / 180) : 1;
+      html =
+        `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span>${this.name}<span style="margin-left:auto;font-weight:400;color:var(--muted);font-size:10px">${this.project}</span></div>` +
+        `<div class="status">${status}</div>` +
+        `<div class="bar"><i style="width:${(left * 100).toFixed(1)}%;background:${BAR_COLOR[mood ?? 'calm']}"></i></div>`;
+    }
+    if (html !== this.lastTag || cls !== this.tag.element.className) {
+      this.tag.element.className = cls;
+      this.tag.element.innerHTML = html;
+      this.lastTag = html;
+    }
+  }
+
+  makeSign() {
+    const g = new THREE.Group();
+    at(cyl(0.035, 0.035, 1.3, 0xc9976a), 0, 0.65, 0, 0, g);
+    const face = () => new THREE.MeshStandardMaterial({ map: textTexture('罢工！', '#ffffff', '#e5484d'), roughness: 0.8 });
+    const board = shade(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.04), [mat(0xffffff), mat(0xffffff), mat(0xffffff), mat(0xffffff), face(), face()]));
+    at(board, 0, 1.3, 0, 0, g);
+    g.position.set(this.pos.x - 0.8, 0, this.pos.z + 0.2);
+    g.rotation.z = -0.12;
+    scene.add(g);
+    this.sign = g;
+  }
+}
+
+// ── HUD ─────────────────────────────────────────────────────────
+const logList = document.getElementById('log-list');
+function log(html) {
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="t">${new Date().toTimeString().slice(0, 8)}</span>${html}`;
+  logList.prepend(li);
+  while (logList.children.length > 7) logList.lastChild.remove();
+}
+const reqList = document.getElementById('req-list');
+let hudTick = 0;
+function renderApprovals(force) {
+  if (!force && --hudTick > 0) return;
+  hudTick = 8;
+  const waiting = agents.filter((a) => a.wait);
+  reqList.innerHTML = waiting.length === 0
+    ? '<div class="empty">大家都在安心干活 ☕</div>'
+    : waiting.map((a) => {
+        const m = moodOf(a.wait.sec);
+        return `<div class="req${m === 'steaming' || m === 'strike' ? ' hot' : ''}">` +
+          `<span class="who" style="color:${css(a.shirt)}">${a.name}</span>` +
+          `<span class="what">${a.wait.detail}</span>` +
+          `<span class="waited">已等 ${fmt(a.wait.sec)} · ${MOOD_TEXT[m].slice(2)}</span>` +
+          `<button data-i="${agents.indexOf(a)}">${a.wait.kind === 'question' ? '回答' : '批准'}</button></div>`;
+      }).join('');
+  document.getElementById('s-run').textContent = agents.length + subs.length;
+  document.getElementById('s-wait').textContent = waiting.length;
+  document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
+  document.getElementById('s-total').textContent = fmt(totalWaitSec + waiting.reduce((n, a) => n + a.wait.sec, 0));
+}
+reqList.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) agents[Number(b.dataset.i)].resolve();
+});
+
+// ── Demo script ─────────────────────────────────────────────────
+const atlas = new Agent({ name: 'Atlas', color: 0x6ec6ff, look: { hairColor: 0x3b2f2f }, home: DESKS[0].spot, project: 'pixel-office' });
+const nova = new Agent({ name: 'Nova', color: 0xff8fc8, look: { hairColor: 0xf3c56b }, home: DESKS[1].spot, project: 'api-server' });
+const echo = new Agent({ name: 'Echo', color: 0x9be38a, look: { hairColor: 0x6b4430 }, home: DESKS[2].spot, project: 'blog' });
+window.__agents = agents; // debug hooks for the prototype
+window.__cam = { camera, sph, controls };
+const deskOf = new Map([[atlas, DESKS[0]], [nova, DESKS[1]], [echo, DESKS[2]]]);
+const subs = [];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
+const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
+const FILES = ['App.tsx', 'cli.ts', 'mood.ts', 'README.md', 'renderer.ts'];
+const randomWork = () => pick([
+  ['Edit', pick(FILES)], ['Edit', pick(FILES)], ['Read', pick(FILES)], ['Bash', 'npm test'],
+  ['Grep', '"patience"'], ['WebSearch', 'three.js 阴影'], ['Write', 'notes.md'],
+]);
+
+async function spawnSub(parent, name) {
+  const near = parent.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, 0.9));
+  puff(near);
+  const s = new Agent({ name, color: parent.shirt, look: { hairColor: 0x6b4430 }, home: near, project: '', sub: true });
+  subs.push(s);
+  log(`<b style="color:${css(parent.shirt)}">${parent.name}</b> 派出小助手「${name}」`);
+  for (let i = 0; i < 2; i++) {
+    const key = pick(['files', 'web']);
+    const spot = SPOTS[key].pos.clone().add(new THREE.Vector3(0.7 + Math.random() * 0.4, 0, 0.3 * i));
+    await s.goTo(spot, SPOTS[key].face);
+    s.activity = SPOTS[key].act;
+    await sleep(2200);
+    s.activity = null;
+  }
+  await s.goTo(parent.pos.clone().add(new THREE.Vector3(0.8, 0, -0.6)), 0);
+  puff(s.pos);
+  scene.remove(s.ch.root);
+  s.tag.element.remove();
+  subs.splice(subs.indexOf(s), 1);
+}
+
+(async function atlasLoop() {
+  await sleep(1800);
+  for (;;) { await atlas.work(...randomWork()); await sleep(2200 + Math.random() * 1600); }
+})();
+(async function novaLoop() {
+  await sleep(2600);
+  for (;;) {
+    for (let i = 0; i < 2; i++) { await nova.work(...randomWork()); await sleep(2400); }
+    await nova.goTo(nova.home, 0);
+    nova.ask('permission', 'npm publish --access public');
+    await until(() => !nova.wait, 60000);
+    nova.resolve();
+    await sleep(800);
+    await nova.goTo(nova.home, 0);
+    nova.activity = 'type';
+    await sleep(2500);
+  }
+})();
+(async function echoLoop() {
+  await sleep(3400);
+  for (;;) {
+    spawnSub(echo, '小助手 Explore');
+    await sleep(900);
+    spawnSub(echo, '小助手 Plan');
+    for (let i = 0; i < 3; i++) { await echo.work(...randomWork()); await sleep(2600); }
+    echo.ask('question', '用 WebGL 还是 Canvas 2D？');
+    await until(() => !echo.wait, 9000);
+    echo.resolve();
+    await echo.goTo(echo.home, 0);
+    echo.activity = 'type';
+    await sleep(3000);
+  }
+})();
+log('<span style="color:#a07bff">☀️ 早上好！3 位 AI 同事已到岗</span>');
+renderApprovals(true);
+
+// ── Loop ────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+let intro = 0;
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (intro < 1) {
+    intro = Math.min(1, intro + dt / 2.4);
+    camera.zoom = 0.55 + 0.45 * (1 - Math.pow(1 - intro, 3));
+    camera.updateProjectionMatrix();
+  }
+  if (!userTook) {
+    sph.theta = Math.PI / 4 + Math.sin(t * 0.12) * 0.28;
+    camera.position.setFromSpherical(sph).add(target);
+    camera.lookAt(target);
+  }
+  controls.update();
+
+  globe.rotation.y += dt * (agents.some((a) => a.activity === 'point') || subs.some((s) => s.activity === 'point') ? 2.2 : 0.3);
+  const busyTerm = [...agents, ...subs].some((a) => a.activity === 'type' && a.pos.z < -3);
+  LEDS.forEach((l, i) => (l.visible = Math.sin(t * (busyTerm ? 14 : 3) + i * 1.7) > -0.2));
+  window.__clockHand.rotation.z = -t * 0.5;
+  window.__cloud.position.x = 0.1 + Math.sin(t * 0.2) * 0.9;
+  for (const [a, d] of deskOf) {
+    const on = a.activity === 'type' && a.pos.distanceTo(d.spot) < 0.3;
+    d.logo.material.color.set(on ? a.shirt : 0xffffff);
+    d.logo.scale.setScalar(on ? 1 + 0.15 * Math.sin(t * 6) : 1);
+  }
+  const anyone = agents.some((a) => a.wait);
+  deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : 0.2;
+  deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : 0;
+
+  for (const a of agents) a.update(dt);
+  for (const s of subs) s.update(dt);
+  updateParticles(dt);
+  renderApprovals(false);
+
+  renderer.render(scene, camera);
+  labels.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
