@@ -39,6 +39,8 @@ The first run asks to add cozy-agents' hooks to `~/.claude/settings.json` (your 
 - `node bin/cozy-agents.mjs uninstall` — remove the hooks again
 - `node bin/cozy-agents.mjs --help` — all options
 
+The office speaks English and Chinese: it follows your browser's language, and the button next to the status badge switches it (or add `?lang=en` / `?lang=zh` to the URL).
+
 Soon: `npx cozy-agents`.
 
 ### Privacy
@@ -77,6 +79,8 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 | 3 分钟 | 躺倒在地，旁边插着「罢工！」牌子 |
 
 点一下「批准」，它会跳起来欢呼，然后回去继续干活。
+
+界面支持中文和英文：默认跟随浏览器语言，也可以点左上角状态旁的按钮切换（或在网址后加 `?lang=zh` / `?lang=en`）。
 
 > 🚧 早期预览版：从源码运行即可接入真实的 Claude Code（`node bin/cozy-agents.mjs`），npm 包即将发布。所有数据只在你的电脑上，不记录提示词、代码和命令内容。
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>AI 小办公室 · 原型</title>
+<title>cozy-agents</title>
 <style>
   :root {
     --panel: rgba(255, 255, 255, 0.62);
@@ -39,7 +39,12 @@
 
   #title { top: 22px; left: 26px; }
   #title h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
-  #title h1 span { color: #a07bff; }
+  #title h1 .dot { color: #a07bff; }
+  #lang-toggle {
+    pointer-events: auto; cursor: pointer; margin: 10px 0 0 6px; padding: 3px 10px; font-size: 11px; font-weight: 600;
+    border-radius: 999px; border: 1px solid rgba(160, 123, 255, 0.35); background: rgba(255, 255, 255, 0.7); color: #a07bff;
+  }
+  #lang-toggle:hover { background: #fff; }
   #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
   #title .badge {
     display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
@@ -132,26 +137,92 @@
 <div id="app"></div>
 
 <div id="title" class="hud">
-  <h1>AI 小办公室 <span>·</span> Agent Office</h1>
-  <p>每个 Claude Code 会话，都是办公室里的一位同事</p>
-  <span class="badge" id="mode-badge">连接中…</span>
+  <h1><span data-t="brand"></span> <span class="dot">·</span> cozy-agents</h1>
+  <p data-t="subtitle"></p>
+  <span class="badge" id="mode-badge" data-t="connecting"></span>
+  <button id="lang-toggle" title="Language / 语言"></button>
 </div>
 <div id="stats" class="hud">
-  <div class="stat panel"><div class="k">在岗</div><div class="v" id="s-run">0</div></div>
-  <div class="stat panel" id="s-wait-tile"><div class="k">等你中</div><div class="v" id="s-wait">0</div></div>
-  <div class="stat panel"><div class="k">今日干等</div><div class="v" id="s-total">0秒</div></div>
+  <div class="stat panel"><div class="k" data-t="statRun"></div><div class="v" id="s-run">0</div></div>
+  <div class="stat panel" id="s-wait-tile"><div class="k" data-t="statWait"></div><div class="v" id="s-wait">0</div></div>
+  <div class="stat panel"><div class="k" data-t="statTotal"></div><div class="v" id="s-total">0</div></div>
 </div>
-<div id="log" class="hud panel"><h2>办公室动态</h2><ul id="log-list"></ul></div>
-<div id="approvals" class="hud panel"><h2>等你处理</h2><div id="req-list"></div></div>
+<div id="log" class="hud panel"><h2 data-t="logTitle"></h2><ul id="log-list"></ul></div>
+<div id="approvals" class="hud panel"><h2 data-t="approvalsTitle"></h2><div id="req-list"></div></div>
 <div id="empty" class="hud panel" hidden>
-  <b>办公室还空着</b>
-  <p>在终端里启动 Claude Code，你的 AI 同事就会来上班。</p>
-  <p class="hint">已启动但没人来？确认 hooks 已安装：<code>npx cozy-agents status</code></p>
+  <b data-t="emptyTitle"></b>
+  <p data-t="emptyBody"></p>
+  <p class="hint"><span data-t="emptyHint"></span> <code>npx cozy-agents status</code></p>
 </div>
 
 <script type="module">
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 const THREE = await import(CDN + 'build/three.module.js');
+
+// ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
+const LANG = (() => {
+  const q = new URLSearchParams(location.search).get('lang');
+  const saved = localStorage.getItem('cozy-agents-lang');
+  const pick = q || saved || (navigator.language || 'en');
+  return pick.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+})();
+const STRINGS = {
+  zh: {
+    brand: 'AI 小办公室',
+    subtitle: '每个 Claude Code 会话，都是办公室里的一位同事',
+    connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
+    statRun: '在岗', statWait: '等你中', statTotal: '今日干等',
+    logTitle: '办公室动态', approvalsTitle: '等你处理',
+    emptyTitle: '办公室还空着', emptyBody: '在终端里启动 Claude Code，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
+    deskTag: '🧑‍💻 你的工位', nameplate: '你的工位', strike: '罢工！',
+    mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
+    askCalm: '❓ 有个问题想问你',
+    tools: { Read: '📖 读', Grep: '🔍 搜', Glob: '🔍 找', LS: '📂 看目录', Edit: '⌨️ 改', MultiEdit: '⌨️ 改', Write: '📝 写', NotebookEdit: '⌨️ 改', Bash: '🖥 执行', BashOutput: '🖥 看输出', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索', Task: '🧑‍🤝‍🧑 派活', Agent: '🧑‍🤝‍🧑 派活', TodoWrite: '🗒 列计划' },
+    secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
+    justArrived: '刚到岗', thinking: '💭 思考中', newTask: '📝 接到新任务', idle: '☕ 等你的下一个指令', cheer: '🎉 好嘞，继续干活',
+    ask: { question: '有问题想问你', plan: '请你审批计划', permission: '需要你批准' },
+    gaveUp: (n, d) => `${n} 不等了（等了 ${d}）`,
+    resolved: (kind, n, d) => `✓ 你${kind === 'question' ? '回答了' : '批准了'} ${n}（它等了 ${d}）`,
+    allGood: '大家都在安心干活 ☕', waited: (d, m) => `已等 ${d} · ${m}`, goTerminal: '去终端处理 ↗', btnAnswer: '回答', btnApprove: '批准',
+    arrived: '来上班了 👋', left: '下班了', helper: '小助手', spawned: (t) => `派出小助手${t ? '「' + t + '」' : ''}`,
+    overflow: (n) => `另有 ${n} 个会话没有空工位`, planLabel: '审批计划', questionLabel: '回答问题',
+    demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
+    toggle: 'EN',
+  },
+  en: {
+    brand: 'Agent Office',
+    subtitle: 'Every Claude Code session is a coworker in your office',
+    connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
+    statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting',
+    logTitle: 'Office feed', approvalsTitle: 'Needs you',
+    emptyTitle: 'The office is empty', emptyBody: 'Start Claude Code in a terminal and your AI coworkers will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
+    deskTag: '🧑‍💻 Your desk', nameplate: 'YOUR DESK', strike: 'STRIKE!',
+    mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
+    askCalm: '❓ Got a question for you',
+    tools: { Read: '📖 Reading', Grep: '🔍 Searching', Glob: '🔍 Finding', LS: '📂 Listing', Edit: '⌨️ Editing', MultiEdit: '⌨️ Editing', Write: '📝 Writing', NotebookEdit: '⌨️ Editing', Bash: '🖥 Running', BashOutput: '🖥 Checking', WebFetch: '🌐 Reading', WebSearch: '🌐 Searching', Task: '🧑‍🤝‍🧑 Delegating', Agent: '🧑‍🤝‍🧑 Delegating', TodoWrite: '🗒 Planning' },
+    secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
+    justArrived: 'Just arrived', thinking: '💭 Thinking', newTask: '📝 New task', idle: '☕ Waiting for your next prompt', cheer: '🎉 Thanks! Back to work',
+    ask: { question: 'has a question for you', plan: 'wants a plan approved', permission: 'needs your approval' },
+    gaveUp: (n, d) => `${n} stopped waiting (after ${d})`,
+    resolved: (kind, n, d) => `✓ You ${kind === 'question' ? 'answered' : 'approved'} ${n} (kept waiting ${d})`,
+    allGood: 'Everyone is busy working ☕', waited: (d, m) => `Waiting ${d} · ${m}`, goTerminal: 'Answer in your terminal ↗', btnAnswer: 'Answer', btnApprove: 'Approve',
+    arrived: 'clocked in 👋', left: 'clocked out', helper: 'Helper', spawned: (t) => `sent out a helper${t ? ' (' + t + ')' : ''}`,
+    overflow: (n) => `${n} more session${n > 1 ? 's have' : ' has'} no free desk`, planLabel: 'Approve the plan', questionLabel: 'Answer a question',
+    demoHello: '☀️ Good morning! 3 AI coworkers have clocked in', demoQuestion: 'WebGL or Canvas 2D?', demoSearch: 'three.js shadows',
+    toggle: '中',
+  },
+};
+const T = STRINGS[LANG];
+document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = T[el.dataset.t]));
+const langToggle = document.getElementById('lang-toggle');
+langToggle.textContent = T.toggle;
+langToggle.addEventListener('click', () => {
+  localStorage.setItem('cozy-agents-lang', LANG === 'zh' ? 'en' : 'zh');
+  const url = new URL(location.href);
+  url.searchParams.delete('lang');
+  location.href = url.toString();
+});
 const { OrbitControls } = await import(CDN + 'examples/jsm/controls/OrbitControls.js');
 const { RoundedBoxGeometry } = await import(CDN + 'examples/jsm/geometries/RoundedBoxGeometry.js');
 const { CSS2DRenderer, CSS2DObject } = await import(CDN + 'examples/jsm/renderers/CSS2DRenderer.js');
@@ -420,7 +491,7 @@ let deskLamp;
   at(cyl(0.16, 0.2, 0.06, 0x5b5470), 0.95, 0.91, 0.25, 0, g);
   at(cyl(0.03, 0.03, 0.55, 0x5b5470), 0.95, 1.18, 0.25, 0, g);
   deskLamp = at(ball(0.16, 0xfff3c4, { emissive: 0xffd27a, emissiveIntensity: 0.2 }), 0.95, 1.5, 0.25, 0, g);
-  const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), new THREE.MeshBasicMaterial({ map: textTexture('你的工位', '#ffffff', '#b0577a', 256, 86, 44) }));
+  const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), new THREE.MeshBasicMaterial({ map: textTexture(T.nameplate, '#ffffff', '#b0577a', 256, 86, LANG === 'zh' ? 44 : 38) }));
   at(nameplate, 0.15, 1.05, -0.66, Math.PI, g);
   nameplate.rotation.y = 0;
   at(rbox(0.9, 0.12, 0.9, 0.06, 0xa58bff), 0, 0.5, 1.05, 0, g);    // your chair
@@ -429,7 +500,7 @@ let deskLamp;
   const lamp = new THREE.PointLight(0xffc56b, 0, 5, 1.6);
   at(lamp, 4.55, 1.9, 3.85);
   deskLamp.userData.light = lamp;
-  const tag = label('🧑‍💻 你的工位', 'desk-tag');
+  const tag = label(T.deskTag, 'desk-tag');
   at(tag, 5.4, 1.2, 4.6);
 }
 
@@ -551,14 +622,14 @@ function puff(pos) {
 // ── Moods (same stages as the office: 20 s / 1 min / 3 min) ─────
 const DEMO_SPEED = 8;
 const moodOf = (sec) => (sec >= 180 ? 'strike' : sec >= 60 ? 'steaming' : sec >= 20 ? 'antsy' : 'calm');
-const MOOD_TEXT = { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' };
+const MOOD_TEXT = T.mood;
 const BAR_COLOR = { calm: '#7ccf8a', antsy: '#f2b544', steaming: '#e5484d', strike: '#e5484d' };
 const TOOL_SPOT = { Read: 'files', Grep: 'files', Glob: 'files', LS: 'files', NotebookRead: 'files', Bash: 'terminal', BashOutput: 'terminal', WebFetch: 'web', WebSearch: 'web' };
-const TOOL_CN = { Read: '📖 读', Grep: '🔍 搜', Glob: '🔍 找', LS: '📂 看目录', Edit: '⌨️ 改', MultiEdit: '⌨️ 改', Write: '📝 写', NotebookEdit: '⌨️ 改', Bash: '🖥 执行', BashOutput: '🖥 看输出', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索', Task: '🧑‍🤝‍🧑 派活', Agent: '🧑‍🤝‍🧑 派活', TodoWrite: '🗒 列计划' };
+const TOOL_CN = T.tools;
 
 function fmt(sec) {
   sec = Math.round(sec);
-  return sec < 60 ? `${sec}秒` : `${Math.floor(sec / 60)}分${sec % 60 ? (sec % 60) + '秒' : ''}`;
+  return sec < 60 ? T.secs(sec) : T.mins(Math.floor(sec / 60), sec % 60);
 }
 const css = (c) => '#' + new THREE.Color(c).getHexString();
 
@@ -575,7 +646,7 @@ class Agent {
     this.faceTarget = 0;
     this.path = [];
     this.activity = null;
-    this.status = '刚到岗';
+    this.status = T.justArrived;
     this.wait = null;
     this.cheerUntil = 0;
     scene.add(this.ch.root);
@@ -686,7 +757,7 @@ class Agent {
   async ask(kind, detail) {
     const slot = YOU_SLOTS.find((s) => !agents.some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
     this.wait = { kind, detail, sec: 0, slot };
-    log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${kind === 'question' ? '有问题想问你' : '需要你批准'}：${detail}</span>`);
+    log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}: ${esc(detail)}</span>`);
     renderApprovals(true);
     this.activity = null;
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
@@ -703,11 +774,11 @@ class Agent {
     this.tag.position.y = this.baseTagY;
     if (this.sign) { scene.remove(this.sign); this.sign = null; }
     if (quiet) {
-      log(`<span style="color:var(--muted)">${this.name} 不等了（等了 ${fmt(sec)}）</span>`);
+      log(`<span style="color:var(--muted)">${esc(T.gaveUp(this.name, fmt(sec)))}</span>`);
     } else {
       this.cheerUntil = this.t + 2.2;
-      this.status = '🎉 好嘞，继续干活';
-      log(`<span style="color:#4caf6e">✓ 你${kind === 'question' ? '回答了' : '批准了'} ${this.name}（它等了 ${fmt(sec)}）</span>`);
+      this.status = T.cheer;
+      log(`<span style="color:#4caf6e">${esc(T.resolved(kind, this.name, fmt(sec)))}</span>`);
     }
     renderApprovals(true);
   }
@@ -748,7 +819,7 @@ class Agent {
     const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
     this.wait = { kind, detail: detail ?? '', sec: 0, slot, since };
     this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
-    log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${kind === 'question' ? '有问题想问你' : kind === 'plan' ? '请你审批计划' : '需要你批准'}${detail ? '：' + esc(detail) : ''}</span>`);
+    log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}${detail ? ': ' + esc(detail) : ''}</span>`);
     this.walkTo(slot, Math.PI / 2, 'wait');
     renderApprovals(true);
   }
@@ -756,7 +827,7 @@ class Agent {
   goIdle() {
     const taken = new Set([...agents].filter((a) => a !== this).map((a) => a.idleSpot));
     this.idleSpot = IDLE_SPOTS.find((p) => !taken.has(p)) ?? IDLE_SPOTS[0];
-    this.status = '☕ 等你的下一个指令';
+    this.status = T.idle;
     this.walkTo(this.idleSpot.pos, this.idleSpot.face, null);
   }
 
@@ -857,7 +928,7 @@ class Agent {
     if (this.sub) {
       html = this.name;
     } else {
-      const status = this.wait ? (this.wait.kind === 'question' && mood === 'calm' ? '❓ 有个问题想问你' : MOOD_TEXT[mood]) : this.status;
+      const status = this.wait ? (this.wait.kind === 'question' && mood === 'calm' ? T.askCalm : MOOD_TEXT[mood]) : this.status;
       const left = this.wait ? Math.max(0, 1 - this.wait.sec / 180) : 1;
       html =
         `<div class="name"><span class="dot" style="background:${css(this.shirt)}"></span>${this.name}<span style="margin-left:auto;font-weight:400;color:var(--muted);font-size:10px">${this.project}</span></div>` +
@@ -874,7 +945,7 @@ class Agent {
   makeSign() {
     const g = new THREE.Group();
     at(cyl(0.035, 0.035, 1.3, 0xc9976a), 0, 0.65, 0, 0, g);
-    const face = () => new THREE.MeshStandardMaterial({ map: textTexture('罢工！', '#ffffff', '#e5484d'), roughness: 0.8 });
+    const face = () => new THREE.MeshStandardMaterial({ map: textTexture(T.strike, '#ffffff', '#e5484d', 256, 128, LANG === 'zh' ? 64 : 54), roughness: 0.8 });
     const board = shade(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.04), [mat(0xffffff), mat(0xffffff), mat(0xffffff), mat(0xffffff), face(), face()]));
     at(board, 0, 1.3, 0, 0, g);
     g.position.set(this.pos.x - 0.8, 0, this.pos.z + 0.2);
@@ -899,14 +970,14 @@ function renderApprovals(force) {
   hudTick = 8;
   const waiting = [...agents, ...subs].filter((a) => a.wait);
   reqList.innerHTML = waiting.length === 0
-    ? '<div class="empty">大家都在安心干活 ☕</div>'
+    ? `<div class="empty">${T.allGood}</div>`
     : waiting.map((a) => {
         const m = moodOf(a.wait.sec);
         return `<div class="req${m === 'steaming' || m === 'strike' ? ' hot' : ''}">` +
-          `<span class="who" style="color:${css(a.shirt)}">${a.name}</span>` +
+          `<span class="who" style="color:${css(a.shirt)}">${esc(a.name)}</span>` +
           `<span class="what">${esc(a.wait.detail)}</span>` +
-          `<span class="waited">已等 ${fmt(a.wait.sec)} · ${MOOD_TEXT[m].slice(2)}</span>` +
-          (a.wait.since !== undefined ? '<span class="go">去终端处理 ↗</span></div>' : `<button data-i="${agents.indexOf(a)}">${a.wait.kind === 'question' ? '回答' : '批准'}</button></div>`);
+          `<span class="waited">${T.waited(fmt(a.wait.sec), MOOD_TEXT[m].replace(/^\S+\s/, ''))}</span>` +
+          (a.wait.since !== undefined ? `<span class="go">${T.goTerminal}</span></div>` : `<button data-i="${agents.indexOf(a)}">${a.wait.kind === 'question' ? T.btnAnswer : T.btnApprove}</button></div>`);
       }).join('');
   document.getElementById('s-run').textContent = agents.length + subs.length;
   document.getElementById('s-wait').textContent = waiting.length;
@@ -930,7 +1001,7 @@ const emptyCard = document.getElementById('empty');
 
 // ── Demo mode (?demo): scripted agents, time ×8 ─────────────────
 function runDemo() {
-  badge.textContent = '演示数据 · 时间 ×8 加速';
+  badge.textContent = T.demo;
   const atlas = new Agent({ name: 'Atlas', color: 0x6ec6ff, look: { hairColor: 0x3b2f2f }, home: DESKS[0].spot, project: 'pixel-office' });
   const nova = new Agent({ name: 'Nova', color: 0xff8fc8, look: { hairColor: 0xf3c56b }, home: DESKS[1].spot, project: 'api-server' });
   const echo = new Agent({ name: 'Echo', color: 0x9be38a, look: { hairColor: 0x6b4430 }, home: DESKS[2].spot, project: 'blog' });
@@ -938,7 +1009,7 @@ function runDemo() {
   const FILES = ['App.tsx', 'cli.ts', 'mood.ts', 'README.md', 'renderer.ts'];
   const randomWork = () => pick([
     ['Edit', pick(FILES)], ['Edit', pick(FILES)], ['Read', pick(FILES)], ['Bash', 'npm test'],
-    ['Grep', '"patience"'], ['WebSearch', 'three.js 阴影'], ['Write', 'notes.md'],
+    ['Grep', '"patience"'], ['WebSearch', T.demoSearch], ['Write', 'notes.md'],
   ]);
 
   async function spawnSub(parent, name) {
@@ -946,7 +1017,7 @@ function runDemo() {
     puff(near);
     const s = new Agent({ name, color: parent.shirt, look: { hairColor: 0x6b4430 }, home: near, project: '', sub: true });
     subs.push(s);
-    log(`<b style="color:${css(parent.shirt)}">${parent.name}</b> 派出小助手「${name}」`);
+    log(`<b style="color:${css(parent.shirt)}">${parent.name}</b> ${esc(T.spawned(name.replace(T.helper, '').trim()))}`);
     for (let i = 0; i < 2; i++) {
       const key = pick(['files', 'web']);
       const spot = SPOTS[key].pos.clone().add(new THREE.Vector3(0.7 + Math.random() * 0.4, 0, 0.3 * i));
@@ -983,11 +1054,11 @@ function runDemo() {
   (async function echoLoop() {
     await sleep(3400);
     for (;;) {
-      spawnSub(echo, '小助手 Explore');
+      spawnSub(echo, `${T.helper} Explore`);
       await sleep(900);
-      spawnSub(echo, '小助手 Plan');
+      spawnSub(echo, `${T.helper} Plan`);
       for (let i = 0; i < 3; i++) { await echo.work(...randomWork()); await sleep(2600); }
-      echo.ask('question', '用 WebGL 还是 Canvas 2D？');
+      echo.ask('question', T.demoQuestion);
       await until(() => !echo.wait, 9000);
       echo.resolve();
       await echo.goTo(echo.home, 0);
@@ -995,7 +1066,7 @@ function runDemo() {
       await sleep(3000);
     }
   })();
-  log('<span style="color:#a07bff">☀️ 早上好！3 位 AI 同事已到岗</span>');
+  log(`<span style="color:#a07bff">${T.demoHello}</span>`);
   renderApprovals(true);
 }
 
@@ -1014,7 +1085,7 @@ function runLive() {
 
   function updateEmpty() {
     emptyCard.hidden = bySession.size > 0;
-    if (overflow.size) document.getElementById('s-run').title = `另有 ${overflow.size} 个会话没有空工位`;
+    if (overflow.size) document.getElementById('s-run').title = T.overflow(overflow.size);
   }
 
   function coworker(sess) {
@@ -1040,7 +1111,7 @@ function runLive() {
     bySession.set(sess.id, a);
     overflow.delete(sess.id);
     puff(desk.spot);
-    log(`<b style="color:${css(color)}">${esc(a.name)}</b> 来上班了 👋`);
+    log(`<b style="color:${css(color)}">${esc(a.name)}</b> ${T.arrived}`);
     updateEmpty();
     return a;
   }
@@ -1050,7 +1121,7 @@ function runLive() {
     overflow.delete(sessionId);
     if (!a) return;
     for (const [id, h] of helpers) if (h.parent === a) { h.leave(); helpers.delete(id); }
-    log(`<b style="color:${css(a.shirt)}">${esc(a.name)}</b> 下班了`);
+    log(`<b style="color:${css(a.shirt)}">${esc(a.name)}</b> ${T.left}`);
     a.leave();
     bySession.delete(sessionId);
     updateEmpty();
@@ -1060,11 +1131,11 @@ function runLive() {
     if (helpers.has(id)) return helpers.get(id);
     const near = parent.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, 0.9));
     puff(near);
-    const h = new Agent({ name: `小助手 ${type ?? ''}`.trim(), color: parent.shirt, look: { hairColor: 0x6b4430 }, home: near, project: '', sub: true });
+    const h = new Agent({ name: `${T.helper} ${type ?? ''}`.trim(), color: parent.shirt, look: { hairColor: 0x6b4430 }, home: near, project: '', sub: true });
     h.parent = parent;
     subs.push(h);
     helpers.set(id, h);
-    log(`<b style="color:${css(parent.shirt)}">${esc(parent.name)}</b> 派出小助手${type ? '「' + esc(type) + '」' : ''}`);
+    log(`<b style="color:${css(parent.shirt)}">${esc(parent.name)}</b> ${esc(T.spawned(type))}`);
     return h;
   }
 
@@ -1077,7 +1148,7 @@ function runLive() {
       if (sess.tool) a.liveWork(sess.tool, sess.label);
       else if (sess.phase === 'idle') a.goIdle();
       else {
-        a.status = '💭 思考中';
+        a.status = T.thinking;
         a.walkTo(a.home, 0, 'type');
       }
     }
@@ -1128,12 +1199,12 @@ function runLive() {
     switch (ev.event) {
       case 'UserPromptSubmit':
         if (a.wait) a.resolve({ quiet: true });
-        a.status = '📝 接到新任务';
+        a.status = T.newTask;
         a.walkTo(a.home, 0, 'type');
         break;
       case 'PreToolUse':
         if (a.wait && !QUESTION[ev.tool]) a.resolve();
-        if (QUESTION[ev.tool]) a.liveAsk(QUESTION[ev.tool], ev.label ?? (ev.tool === 'ExitPlanMode' ? '审批计划' : '回答问题'), now);
+        if (QUESTION[ev.tool]) a.liveAsk(QUESTION[ev.tool], ev.label ?? (ev.tool === 'ExitPlanMode' ? T.planLabel : T.questionLabel), now);
         else a.liveWork(ev.tool, ev.label);
         break;
       case 'PermissionRequest':
@@ -1162,11 +1233,11 @@ function runLive() {
   function connect() {
     const es = new EventSource('/events');
     es.onopen = () => {
-      badge.textContent = '● 实时 · 已连接';
+      badge.textContent = T.live;
       badge.className = 'badge live';
     };
     es.onerror = () => {
-      badge.textContent = '● 连接断开，重连中…';
+      badge.textContent = T.down;
       badge.className = 'badge down';
     };
     es.onmessage = (m) => {
