@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+// npx cozy-agents [install | uninstall | status] [--port N] [--no-open] [--demo]
+import { execFile } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as readline from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+
+import { areHooksInstalled, installHooks, SettingsError, uninstallHooks } from '../src/install.mjs';
+import { claudeSettingsPath, DEFAULT_PORT } from '../src/paths.mjs';
+import { startServer } from '../src/server.mjs';
+
+const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf-8'));
+const webDir = fileURLToPath(new URL('../web/', import.meta.url));
+
+const HELP = `cozy-agents ${pkg.version} — a cozy 3D office for your AI coding agents
+
+Usage:
+  npx cozy-agents              start the office (asks to install hooks the first time)
+  npx cozy-agents install      add cozy-agents' hooks to ~/.claude/settings.json
+  npx cozy-agents uninstall    remove them again (nothing else is touched)
+  npx cozy-agents status       show whether the hooks are installed
+
+Options:
+  --port <n>    port to listen on (default ${DEFAULT_PORT})
+  --no-open     don't open the browser
+  --demo        open the office with scripted demo agents
+  --verbose     print every hook event
+  --home <dir>  keep cozy-agents' files here instead of ~/.cozy-agents
+  -h, --help    show this help`;
+
+function parse(argv) {
+  const args = { cmd: 'start', port: DEFAULT_PORT, open: true, demo: false, verbose: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (['install', 'uninstall', 'status', 'start'].includes(a)) args.cmd = a;
+    else if (a === '--port') args.port = Number(argv[++i]);
+    else if (a === '--no-open') args.open = false;
+    else if (a === '--demo') args.demo = true;
+    else if (a === '--verbose') args.verbose = true;
+    else if (a === '--home') process.env.COZY_AGENTS_HOME = argv[++i];
+    else if (a === '-h' || a === '--help') args.cmd = 'help';
+    else if (a === '-v' || a === '--version') args.cmd = 'version';
+    else throw new Error(`Unknown argument: ${a}`);
+  }
+  if (!Number.isInteger(args.port) || args.port < 1 || args.port > 65535) throw new Error('--port must be 1-65535');
+  return args;
+}
+
+function openBrowser(url) {
+  const [cmd, args] =
+    process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
+  execFile(cmd, args, () => {});
+}
+
+const DISCLOSURE = `
+cozy-agents needs Claude Code hooks to see what your agents are doing.
+It will add entries to ${claudeSettingsPath()}:
+  • your existing settings and hooks are kept; a one-time backup is saved
+  • events stay on this machine and carry only ids, tool names and short
+    labels (a file's name, a host) — never prompts, code or command lines
+  • the hooks run in the background and never slow Claude Code down
+  • undo any time with: npx cozy-agents uninstall
+`;
+
+async function confirm(question) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const answer = (await rl.question(question)).trim().toLowerCase();
+  rl.close();
+  return answer === '' || answer === 'y' || answer === 'yes';
+}
+
+function doInstall() {
+  const { added, backup } = installHooks();
+  console.log(added > 0 ? `✓ Hooks installed (backup: ${backup})` : '✓ Hooks were already installed');
+  console.log('  Sessions started from now on will appear in the office.');
+}
+
+async function start(args) {
+  if (!areHooksInstalled()) {
+    if (process.stdin.isTTY) {
+      console.log(DISCLOSURE);
+      if (await confirm('Install the hooks now? [Y/n] ')) doInstall();
+      else console.log('Skipped. The office will stay empty until you run: npx cozy-agents install\n');
+    } else {
+      console.log('Hooks are not installed yet. Run: npx cozy-agents install');
+    }
+  }
+
+  let srv;
+  try {
+    srv = await startServer({
+      port: args.port,
+      webDir,
+      log: args.verbose ? (m) => console.log(`  · ${m}`) : () => {},
+    });
+  } catch (err) {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${args.port} is busy — is cozy-agents already running? Try --port ${args.port + 1}.`);
+      process.exit(1);
+    }
+    throw err;
+  }
+  const url = `http://127.0.0.1:${srv.port}/${args.demo ? '?demo' : ''}`;
+  console.log(`\n🏢 cozy-agents is running at ${url}\n   Press Ctrl+C to stop.\n`);
+  if (args.open) openBrowser(url);
+
+  const stop = async () => {
+    await srv.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
+async function main() {
+  let args;
+  try {
+    args = parse(process.argv.slice(2));
+  } catch (err) {
+    console.error(err.message + '\n\n' + HELP);
+    process.exit(1);
+  }
+  try {
+    if (args.cmd === 'help') console.log(HELP);
+    else if (args.cmd === 'version') console.log(pkg.version);
+    else if (args.cmd === 'install') doInstall();
+    else if (args.cmd === 'uninstall') {
+      const { removed } = uninstallHooks();
+      console.log(removed > 0 ? `✓ Removed ${removed} cozy-agents hook entries.` : 'Nothing to remove.');
+    } else if (args.cmd === 'status') {
+      console.log(areHooksInstalled() ? '✓ Hooks are installed.' : '✗ Hooks are not installed. Run: npx cozy-agents install');
+    } else await start(args);
+  } catch (err) {
+    if (err instanceof SettingsError) {
+      console.error(`✗ ${err.message}`);
+      process.exit(1);
+    }
+    throw err;
+  }
+}
+
+main();

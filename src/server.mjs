@@ -1,0 +1,141 @@
+// The local cozy-agents server: hook events in, live office state out.
+//
+//   POST /hooks    events from the hook relay (token-checked)
+//   GET  /events   Server-Sent Events: a snapshot, then every update
+//   GET  /*        the office web page (web/)
+//
+// Listens on 127.0.0.1 only and refuses requests whose Host isn't loopback,
+// so neither the network nor a DNS-rebinding web page can reach it.
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as http from 'node:http';
+import * as path from 'node:path';
+
+import { serverFile } from './paths.mjs';
+import { apply, createState, prune } from './state.mjs';
+
+const MAX_BODY = 16 * 1024;
+const PRUNE_EVERY_MS = 60_000;
+const HEARTBEAT_MS = 15_000;
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
+function loopbackHost(hostHeader, port) {
+  const allowed = [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`];
+  return allowed.includes(String(hostHeader).toLowerCase());
+}
+
+export async function startServer({ port, webDir, log = () => {}, writeServerFile = true }) {
+  const token = crypto.randomBytes(24).toString('hex');
+  const state = createState();
+  const clients = new Set();
+
+  const send = (res, msg) => res.write(`data: ${JSON.stringify(msg)}\n\n`);
+  const broadcast = (msg) => clients.forEach((res) => send(res, msg));
+  const snapshot = () => ({ type: 'snapshot', now: Date.now(), sessions: state.sessions });
+
+  function serveStatic(req, res) {
+    const url = new URL(req.url, 'http://x');
+    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    const file = path.resolve(webDir, rel);
+    if (!file.startsWith(path.resolve(webDir) + path.sep)) return void res.writeHead(404).end();
+    fs.readFile(file, (err, data) => {
+      if (err) return void res.writeHead(404).end('not found');
+      res.writeHead(200, {
+        'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(data);
+    });
+  }
+
+  function receiveHook(req, res) {
+    if (req.headers['x-cozy-token'] !== token) return void res.writeHead(401).end();
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > MAX_BODY) req.destroy();
+    });
+    req.on('end', () => {
+      res.writeHead(204).end();
+      let ev;
+      try {
+        ev = JSON.parse(body);
+      } catch {
+        return;
+      }
+      const ts = Date.now();
+      apply(state, ev, ts);
+      broadcast({ type: 'update', ts, event: ev, session: state.sessions[ev.session] ?? null });
+      log(`${ev.event}${ev.tool ? ' ' + ev.tool : ''} · ${ev.project ?? ev.session.slice(0, 8)}`);
+    });
+  }
+
+  function streamEvents(req, res) {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+    });
+    send(res, snapshot());
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+  }
+
+  const server = http.createServer((req, res) => {
+    if (!loopbackHost(req.headers.host, actualPort)) return void res.writeHead(403).end();
+    if (req.method === 'POST' && req.url === '/hooks') return receiveHook(req, res);
+    if (req.method === 'GET' && req.url === '/events') return streamEvents(req, res);
+    if (req.method === 'GET') return serveStatic(req, res);
+    res.writeHead(405).end();
+  });
+
+  let actualPort = port;
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      actualPort = server.address().port;
+      resolve();
+    });
+  });
+
+  if (writeServerFile) {
+    fs.mkdirSync(path.dirname(serverFile()), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(serverFile(), JSON.stringify({ port: actualPort, token, pid: process.pid }), { mode: 0o600 });
+  }
+
+  const timers = [
+    setInterval(() => {
+      const before = Object.keys(state.sessions).length;
+      prune(state, Date.now());
+      if (Object.keys(state.sessions).length !== before) broadcast(snapshot());
+    }, PRUNE_EVERY_MS),
+    setInterval(() => clients.forEach((res) => res.write(': ping\n\n')), HEARTBEAT_MS),
+  ];
+
+  return {
+    port: actualPort,
+    token,
+    state,
+    close() {
+      timers.forEach(clearInterval);
+      clients.forEach((res) => res.end());
+      if (writeServerFile) {
+        try {
+          const s = JSON.parse(fs.readFileSync(serverFile(), 'utf-8'));
+          if (s.pid === process.pid) fs.unlinkSync(serverFile());
+        } catch {
+          /* already gone */
+        }
+      }
+      return new Promise((resolve) => server.close(resolve));
+    },
+  };
+}

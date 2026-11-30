@@ -4,7 +4,7 @@
 
 [English](#english) · [中文](#中文)
 
-> 🚧 **Work in progress.** The 3D office runs on demo data today; live Claude Code support is being built. Star the repo to follow along.
+> 🚧 **Early preview.** Live Claude Code support works from source; the npm package isn't published yet. Star the repo to follow along.
 
 ---
 
@@ -23,21 +23,34 @@ And when an agent needs **you** — a permission prompt, a question, a plan to a
 
 Approve it and it jumps up, cheers, and gets back to work.
 
-### Try the prototype
+### Run it
 
-The current prototype is a single HTML file with scripted demo agents:
+Requires Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
 ```bash
-npx serve prototype
+git clone https://github.com/guluguludog0-commits/cozy-agents.git
+cd cozy-agents
+node bin/cozy-agents.mjs
 ```
 
-Then open the printed URL. Drag to rotate, scroll to zoom, and click **Approve** in the corner when someone is waiting for you.
+The first run asks to add cozy-agents' hooks to `~/.claude/settings.json` (your existing settings are kept and backed up), then opens the office at `http://127.0.0.1:4747`. Start a Claude Code session in any terminal and your new coworker walks in.
+
+- `node bin/cozy-agents.mjs --demo` — scripted demo agents, no Claude Code needed
+- `node bin/cozy-agents.mjs uninstall` — remove the hooks again
+- `node bin/cozy-agents.mjs --help` — all options
+
+Soon: `npx cozy-agents`.
+
+### Privacy
+
+Everything stays on your machine. The hook relay forwards only session ids, tool names and a short label (a file's name, a host name, the description Claude gives a command) to a server that listens on `127.0.0.1` only. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
 
 ### Roadmap
 
 - [x] 3D office prototype: walking, working, moods, strike, approvals
-- [ ] Live data from Claude Code hooks (sessions, tools, sub-agents, permission waits)
+- [x] Live data from Claude Code hooks (sessions, tools, sub-agents, permission waits)
 - [ ] One-command start: `npx cozy-agents`
+- [ ] More than three desks
 - [ ] How long did your agents wait on you? Daily stats
 - [ ] More agents: Codex, Gemini CLI, …
 
@@ -65,7 +78,7 @@ Then open the printed URL. Drag to rotate, scroll to zoom, and click **Approve**
 
 点一下「批准」，它会跳起来欢呼，然后回去继续干活。
 
-> 🚧 项目开发中：目前的 3D 办公室运行的是演示数据，接入真实 Claude Code 的功能正在开发。
+> 🚧 早期预览版：从源码运行即可接入真实的 Claude Code（`node bin/cozy-agents.mjs`），npm 包即将发布。所有数据只在你的电脑上，不记录提示词、代码和命令内容。
 
 ## License
 
