@@ -159,6 +159,14 @@
     background: rgba(255, 255, 255, 0.86); box-shadow: 0 4px 14px rgba(90, 60, 140, 0.16);
     border: 1.5px solid transparent;
   }
+  /* Lifted clear of another label: a thin line back down to its coworker. */
+  .tag.lifted::after {
+    content: ''; position: absolute; left: 50%; top: 100%; width: 1.5px; height: var(--lift, 0px);
+    background: linear-gradient(rgba(143, 134, 184, 0.55), rgba(143, 134, 184, 0.15)); transform: translateX(-50%);
+  }
+  /* In a crowd: just the name and what it's doing. */
+  .tag.squeezed { min-width: 0; padding: 3px 8px 4px; }
+  .tag.squeezed .task, .tag.squeezed .proj { display: none; }
   .tag .name { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
   .tag .dot { width: 7px; height: 7px; border-radius: 50%; }
   .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; max-width: 240px; display: flex; gap: 8px; }
@@ -1352,7 +1360,7 @@ class Agent {
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}: ${esc(detail)}</span>`);
     renderApprovals(true);
     this.activity = null;
-    this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
+    this.tag.position.y = this.baseTagY;
     this.teleportTo(slot, Math.PI / 2, 'wait');
   }
 
@@ -1534,7 +1542,7 @@ class Agent {
     const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
     // A wait already past the strike when we first see it (a reload) doesn't alert again.
     this.wait = { kind, detail: detail ?? '', risk, sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
-    this.tag.position.y = this.baseTagY + YOU_SLOTS.indexOf(slot) * 0.75;
+    this.tag.position.y = this.baseTagY;
     log(`<b style="color:${css(this.shirt)}">${esc(this.name)}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}${detail ? ': ' + esc(detail) : ''}</span>`);
     this.thinkAt = null;
     this.planning = null;
@@ -1696,7 +1704,9 @@ class Agent {
     }
 
     // Label.
-    const cls = this.sub ? 'tag sub' : `tag${mood ? ' waiting' : ''}${mood === 'steaming' ? ' steaming' : ''}${mood === 'strike' ? ' strike' : ''}`;
+    const cls = this.sub
+      ? `tag sub${this.tagLift > 6 ? ' lifted' : ''}`
+      : `tag${mood ? ' waiting' : ''}${mood === 'steaming' ? ' steaming' : ''}${mood === 'strike' ? ' strike' : ''}${this.squeezed && !this.wait ? ' squeezed' : ''}${this.tagLift > 6 ? ' lifted' : ''}`;
     let html;
     if (this.sub) {
       html = this.name;
@@ -1978,6 +1988,52 @@ function targetFps(now) {
   return doc.hasFocus() ? FPS_CALM : FPS_CALM_AWAY;
 }
 const fpsMeter = { frames: 0, since: performance.now(), fps: 0 }; // for checking in the console
+
+// ── Labels: lift overlapping ones clear of each other ──────────
+// Each frame, labels are placed from the bottom of the screen (nearest the
+// camera) up; one that would overlap a label already placed moves up above
+// it, with a thin line back down to its coworker. Where several crowd
+// together, they drop the to-do step and the folder.
+const TAG_GAP = 4, MAX_LIFT = 140;
+const CROWD_W = 150, CROWD_H = 46;   // a nominal label, so squeezing can't feed back
+const tagV = new THREE.Vector3();
+function layoutTags(dt) {
+  const doc = (pipWindow ?? window).document;
+  if (doc.body.classList.contains('compact')) return; // no labels in small windows
+  const items = [];
+  for (const a of agents.concat(subs)) {
+    const el = a.tag.element;
+    if (!el.isConnected) continue;
+    a.tag.getWorldPosition(tagV).project(camera);
+    const key = a.lastTag + el.className;
+    if (a.tagSizeFor !== key) {
+      a.tagSize = [el.offsetWidth, el.offsetHeight];
+      a.tagSizeFor = key;
+    }
+    items.push({ a, el, cx: ((tagV.x + 1) / 2) * viewW, cy: ((1 - tagV.y) / 2) * viewH, w: a.tagSize[0], h: a.tagSize[1] });
+  }
+  for (const it of items) {
+    it.crowd = items.filter((o) => o !== it && !o.a.sub && Math.abs(o.cx - it.cx) < CROWD_W && Math.abs(o.cy - it.cy) < CROWD_H).length;
+  }
+  items.sort((p, q) => q.cy - p.cy);
+  const placed = [];
+  const k = 1 - Math.exp(-dt * 10);
+  for (const it of items) {
+    let y = it.cy;
+    for (let guard = 0; guard < 16; guard++) {
+      const hit = placed.find((p) => Math.abs(p.cx - it.cx) < (p.w + it.w) / 2 + TAG_GAP && Math.abs(p.y - y) < (p.h + it.h) / 2 + TAG_GAP);
+      if (!hit) break;
+      y = hit.y - (hit.h + it.h) / 2 - TAG_GAP;
+    }
+    placed.push({ cx: it.cx, y, w: it.w, h: it.h });
+    const a = it.a;
+    a.tagLift = (a.tagLift ?? 0) + (Math.min(MAX_LIFT, it.cy - y) - (a.tagLift ?? 0)) * k;
+    if (Math.abs(a.tagLift) < 0.2) a.tagLift = 0;
+    it.el.style.translate = a.tagLift ? `0 ${(-a.tagLift).toFixed(1)}px` : '';
+    it.el.style.setProperty('--lift', `${a.tagLift.toFixed(1)}px`);
+    a.squeezed = it.crowd >= 2;
+  }
+}
 
 // ── Click a coworker: a card with what it's doing and how its turn is going ──
 const card = document.createElement('div');
@@ -2537,6 +2593,7 @@ function frame(now = performance.now()) {
 
   renderer.render(scene, camera);
   labels.render(scene, camera);
+  layoutTags(dt);
 }
 frame();
 </script>
