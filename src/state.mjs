@@ -138,11 +138,16 @@ function countTool(s, ev) {
   if (key in s.turnTools || Object.keys(s.turnTools).length < MAX_TOOL_KINDS) s.turnTools[key] = (s.turnTools[key] ?? 0) + 1;
 }
 
+// Facts for the daily stats (see apply's `facts`).
+let facts = null;
+
 /** A wait is over (answered or abandoned): add it to the session's tally. */
 function endWait(s, w, ts) {
   if (!w.waiting) return;
+  const ms = Math.max(0, ts - w.waiting.since);
   s.waits.count++;
-  s.waits.ms += Math.max(0, ts - w.waiting.since);
+  s.waits.ms += ms;
+  facts?.push({ type: 'wait', ms });
   w.waiting = null;
 }
 
@@ -150,7 +155,20 @@ function wait(w, kind, ev, ts) {
   if (!w.waiting) w.waiting = { kind, tool: ev.tool ?? w.tool, label: ev.label ?? w.label, since: ts };
 }
 
-export function apply(state, ev, ts) {
+/**
+ * Apply a hook event. `out`, when given, collects facts for the daily stats:
+ * { type: 'wait', ms } when a wait on you ends, { type: 'turn', ms } when a turn does.
+ */
+export function apply(state, ev, ts, out = null) {
+  facts = out;
+  try {
+    return applyEvent(state, ev, ts);
+  } finally {
+    facts = null;
+  }
+}
+
+function applyEvent(state, ev, ts) {
   if (!ev || typeof ev.session !== 'string' || typeof ev.event !== 'string') return state;
 
   if (ev.event === 'SessionEnd') {
@@ -220,6 +238,7 @@ export function apply(state, ev, ts) {
 
     case 'Stop':
       s.lastTurnMs = s.turnStart === null ? null : ts - s.turnStart;
+      if (s.lastTurnMs !== null) facts?.push({ type: 'turn', ms: s.lastTurnMs });
       s.turnStart = null;
       s.phase = 'idle';
       s.tool = null;

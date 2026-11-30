@@ -11,9 +11,10 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 
-import { serverFile } from './paths.mjs';
+import { serverFile, statsFile } from './paths.mjs';
 import { runningSessions, registryDir } from './sessions.mjs';
 import { adopt, apply, createState, prune, setTitle } from './state.mjs';
+import { createStats, dayKey, loadStats, record, saveStats, today } from './stats.mjs';
 import { readTitle } from './title.mjs';
 
 const MAX_BODY = 16 * 1024;
@@ -28,6 +29,8 @@ const RUNNING_EVERY_MS = 4_000;
 const MISSES_TO_LEAVE = 2;
 /** A session that just said goodbye isn't let back in while its process exits. */
 const ENDED_GRACE_MS = 60_000;
+/** Stats are written this long after the last change (and on close). */
+const SAVE_STATS_AFTER_MS = 2_000;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -42,9 +45,24 @@ function loopbackHost(hostHeader, port) {
   return allowed.includes(String(hostHeader).toLowerCase());
 }
 
-export async function startServer({ port, webDir, log = () => {}, writeServerFile = true, sessionsDir = registryDir() }) {
+export async function startServer({ port, webDir, log = () => {}, writeServerFile = true, sessionsDir = registryDir(), stats: statsPath = statsFile() }) {
   const token = crypto.randomBytes(24).toString('hex');
   const state = createState();
+  // Daily stats: loaded from disk, saved shortly after each change.
+  const stats = statsPath ? loadStats(statsPath) : createStats();
+  let statsDay = dayKey(Date.now());
+  let saveTimer = null;
+  const saveNow = () => {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (!statsPath) return;
+    try {
+      saveStats(statsPath, stats);
+    } catch (err) {
+      log(`couldn't save stats: ${err.message}`);
+    }
+  };
+  const statsUpdate = () => ({ type: 'stats', today: today(stats, Date.now()) });
   const clients = new Set();
   const titleReadAt = new Map(); // session id -> last read
   const misses = new Map();      // tracked session id -> checks it was missing from
@@ -99,7 +117,7 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
 
   const send = (res, msg) => res.write(`data: ${JSON.stringify(msg)}\n\n`);
   const broadcast = (msg) => clients.forEach((res) => send(res, msg));
-  const snapshot = () => ({ type: 'snapshot', now: Date.now(), sessions: state.sessions });
+  const snapshot = () => ({ type: 'snapshot', now: Date.now(), sessions: state.sessions, stats: today(stats, Date.now()) });
 
   function serveStatic(req, res) {
     const url = new URL(req.url, 'http://x');
@@ -133,8 +151,13 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
         return;
       }
       const ts = Date.now();
-      apply(state, ev, ts);
+      const facts = [];
+      apply(state, ev, ts, facts);
       broadcast({ type: 'update', ts, event: ev, session: state.sessions[ev.session] ?? null });
+      if (facts.some((f) => record(stats, f, ts))) {
+        broadcast(statsUpdate());
+        if (statsPath && !saveTimer) saveTimer = setTimeout(saveNow, SAVE_STATS_AFTER_MS);
+      }
       log(`${ev.event}${ev.tool ? ' ' + ev.tool : ''} · ${ev.project ?? ev.session.slice(0, 8)}`);
       if (ev.event === 'SessionEnd') {
         titleReadAt.delete(ev.session);
@@ -187,6 +210,11 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       const before = Object.keys(state.sessions).length;
       prune(state, Date.now());
       if (Object.keys(state.sessions).length !== before) broadcast(snapshot());
+      // Past midnight: a new day's (empty) numbers.
+      if (dayKey(Date.now()) !== statsDay) {
+        statsDay = dayKey(Date.now());
+        broadcast(statsUpdate());
+      }
     }, PRUNE_EVERY_MS),
     setInterval(() => clients.forEach((res) => res.write(': ping\n\n')), HEARTBEAT_MS),
   ];
@@ -196,8 +224,10 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     token,
     state,
     syncRunning, // checks now (tests; it also runs on a timer)
+    stats,
     close() {
       timers.forEach(clearInterval);
+      if (saveTimer) saveNow();
       clients.forEach((res) => res.end());
       if (writeServerFile) {
         try {

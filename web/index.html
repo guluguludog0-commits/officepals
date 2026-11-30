@@ -89,6 +89,8 @@
 
   #stats { top: 22px; right: 26px; display: flex; gap: 10px; }
   .stat { padding: 12px 16px; min-width: 104px; }
+  .stat .sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .stat .sub:empty { display: none; }
   .stat .k { font-size: 11px; color: var(--muted); }
   .stat .v { margin-top: 4px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stat .v small { font-size: 13px; font-weight: 600; color: var(--muted); cursor: help; }
@@ -186,7 +188,7 @@
 <div id="stats" class="hud">
   <div class="stat panel"><div class="k" data-t="statRun"></div><div class="v" id="s-run">0</div></div>
   <div class="stat panel" id="s-wait-tile"><div class="k" data-t="statWait"></div><div class="v" id="s-wait">0</div></div>
-  <div class="stat panel"><div class="k" data-t="statTotal"></div><div class="v" id="s-total">0</div></div>
+  <div class="stat panel" id="s-total-tile"><div class="k" data-t="statTotal"></div><div class="v" id="s-total">0</div><div class="sub" id="s-total-sub"></div></div>
 </div>
 <div id="log" class="hud panel"><h2 data-t="logTitle"></h2><ul id="log-list"></ul></div>
 <div id="approvals" class="hud panel"><h2 data-t="approvalsTitle"></h2><div id="req-list"></div></div>
@@ -234,6 +236,8 @@ const STRINGS = {
       noTools: '这一轮还没用过工具', times: (n, d) => `${n} 次 · 共 ${d}`, never: '还没等过', none: '—', close: '关闭（Esc）',
       waitingNow: (what, d) => `⏳ ${what} · 已等 ${d}` },
     hours: (h, m) => `${h}小时${m ? m + '分' : ''}`,
+    statSub: (n, d) => `${n} 次 · 最长 ${d}`,
+    statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
@@ -276,6 +280,8 @@ const STRINGS = {
       noTools: 'No tools yet this turn', times: (n, d) => `${n}× · ${d} in all`, never: 'Never yet', none: '—', close: 'Close (Esc)',
       waitingNow: (what, d) => `⏳ ${what} · waiting ${d}` },
     hours: (h, m) => `${h}h${m ? ' ' + m + 'm' : ''}`,
+    statSub: (n, d) => `${n}× · longest ${d}`,
+    statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
@@ -1122,6 +1128,13 @@ function fmt(sec) {
   sec = Math.round(sec);
   return sec < 60 ? T.secs(sec) : T.mins(Math.floor(sec / 60), sec % 60);
 }
+/** Like fmt, with hours for long spans. */
+function span(sec) {
+  return sec >= 3600 ? T.hours(Math.floor(sec / 3600), Math.floor((sec % 3600) / 60)) : fmt(sec);
+}
+
+/** Today's numbers from the server (live mode); the demo counts its own. */
+const statsToday = { live: false, waits: 0, waitMs: 0, longestWaitMs: 0, turns: 0, workMs: 0 };
 const css = (c) => '#' + new THREE.Color(c).getHexString();
 
 let totalWaitSec = 0;
@@ -1681,7 +1694,17 @@ function renderApprovals(force) {
   document.title = waiting.length ? T.titleWaiting(waiting.length) : 'cozy-agents';
   pipChip.textContent = T.pipChip(waiting.length);
   pipChip.classList.toggle('alert', waiting.length > 0);
-  document.getElementById('s-total').textContent = fmt(totalWaitSec + waiting.reduce((n, a) => n + a.wait.sec, 0));
+  // Kept waiting today: the server's tally (it survives reloads) plus the waits under way.
+  const ongoing = waiting.reduce((n, a) => n + a.wait.sec, 0);
+  const kept = (statsToday.live ? statsToday.waitMs / 1000 : totalWaitSec) + ongoing;
+  document.getElementById('s-total').textContent = span(kept);
+  const sub = statsToday.live && (statsToday.waits || waiting.length)
+    ? T.statSub(statsToday.waits + waiting.length, fmt(Math.max(statsToday.longestWaitMs / 1000, ...waiting.map((a) => a.wait.sec))))
+    : '';
+  document.getElementById('s-total-sub').textContent = sub;
+  document.getElementById('s-total-tile').title = statsToday.live
+    ? T.statTip(statsToday.turns, span(statsToday.workMs / 1000)).replace('{w}', span(kept))
+    : '';
 }
 reqList.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -1891,7 +1914,6 @@ ring.rotation.x = -Math.PI / 2;
 ring.visible = false;
 scene.add(ring);
 
-const span = (sec) => (sec >= 3600 ? T.hours(Math.floor(sec / 3600), Math.floor((sec % 3600) / 60)) : fmt(sec));
 
 /** Tool calls this turn, by what they were ("🌐 Using a web page" ×12), most first. */
 function toolChips(turnTools = {}) {
@@ -2354,6 +2376,10 @@ function runLive() {
       const msg = JSON.parse(m.data);
       if (msg.type === 'snapshot') onSnapshot(msg);
       else if (msg.type === 'update') onUpdate(msg);
+      if (msg.stats || msg.type === 'stats') {
+        Object.assign(statsToday, msg.stats ?? msg.today, { live: true });
+        renderApprovals(true);
+      }
     };
   }
   updateEmpty();

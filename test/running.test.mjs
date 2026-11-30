@@ -77,7 +77,7 @@ describe('server: sessions that were already open, and ones that closed', () => 
   it('lets running sessions in at start and sees them off when their process is gone', async () => {
     const dir = tmp();
     entry(dir, process.pid, { name: 'Already open' });
-    const srv = await startServer({ port: 0, webDir, writeServerFile: false, sessionsDir: dir });
+    const srv = await startServer({ port: 0, webDir, writeServerFile: false, sessionsDir: dir, stats: false });
     try {
       const id = `s-${process.pid}`;
       assert.equal(srv.state.sessions[id]?.title, 'Already open');
@@ -94,7 +94,7 @@ describe('server: sessions that were already open, and ones that closed', () => 
   it("doesn't let a session back in right after it said goodbye", async () => {
     const dir = tmp();
     entry(dir, process.pid);
-    const srv = await startServer({ port: 0, webDir, writeServerFile: false, sessionsDir: dir });
+    const srv = await startServer({ port: 0, webDir, writeServerFile: false, sessionsDir: dir, stats: false });
     try {
       const id = `s-${process.pid}`;
       const res = await fetch(`http://127.0.0.1:${srv.port}/hooks`, {
