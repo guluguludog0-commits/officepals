@@ -26,9 +26,14 @@ export const HOOK_EVENTS = [
   'SubagentStop',
 ];
 export const BACKUP_SUFFIX = '.cozy-agents.backup';
-const OUR_SCRIPT = /[\\/]\.cozy-agents[\\/]hooks[\\/]claude-hook\.mjs"?$/;
+const DEFAULT_SCRIPT = /[\\/]\.cozy-agents[\\/]hooks[\\/]claude-hook\.mjs"?$/;
+const commandFor = (script) => `node "${script}"`;
 
-const isOurs = (h) => h && typeof h.command === 'string' && OUR_SCRIPT.test(h.command.trim());
+/** One of our entries: the command we write for this install's relay, or a
+ *  relay in the default ~/.cozy-agents location (installs made before a
+ *  custom home was set). */
+const isOurs = (h, script) =>
+  h && typeof h.command === 'string' && (h.command.trim() === commandFor(script) || DEFAULT_SCRIPT.test(h.command.trim()));
 
 export class SettingsError extends Error {}
 
@@ -57,7 +62,7 @@ function writeSettings(file, data) {
   fs.renameSync(tmp, file);
 }
 
-export function areHooksInstalled(file = claudeSettingsPath()) {
+export function areHooksInstalled(file = claudeSettingsPath(), script = hookScriptPath()) {
   let data;
   try {
     data = readSettings(file);
@@ -65,7 +70,7 @@ export function areHooksInstalled(file = claudeSettingsPath()) {
     return false;
   }
   return Object.values(data.hooks ?? {}).some(
-    (groups) => Array.isArray(groups) && groups.some((g) => g?.hooks?.some?.(isOurs)),
+    (groups) => Array.isArray(groups) && groups.some((g) => g?.hooks?.some?.((h) => isOurs(h, script))),
   );
 }
 
@@ -84,11 +89,11 @@ export function installHooks({ file = claudeSettingsPath(), script = hookScriptP
 
   if (fs.existsSync(file) && !fs.existsSync(file + BACKUP_SUFFIX)) fs.copyFileSync(file, file + BACKUP_SUFFIX);
 
-  const entry = { type: 'command', command: `node "${script}"`, timeout: 5, async: true };
+  const entry = { type: 'command', command: commandFor(script), timeout: 5, async: true };
   let added = 0;
   for (const event of HOOK_EVENTS) {
     const groups = (hooks[event] ??= []);
-    if (groups.some((g) => g?.hooks?.some?.(isOurs))) continue;
+    if (groups.some((g) => g?.hooks?.some?.((h) => isOurs(h, script)))) continue;
     groups.push({ matcher: '', hooks: [entry] });
     added++;
   }
@@ -96,7 +101,7 @@ export function installHooks({ file = claudeSettingsPath(), script = hookScriptP
   return { added, backup: file + BACKUP_SUFFIX };
 }
 
-export function uninstallHooks({ file = claudeSettingsPath() } = {}) {
+export function uninstallHooks({ file = claudeSettingsPath(), script = hookScriptPath() } = {}) {
   if (!fs.existsSync(file)) return { removed: 0 };
   const data = readSettings(file);
   let removed = 0;
@@ -108,7 +113,7 @@ export function uninstallHooks({ file = claudeSettingsPath() } = {}) {
         kept.push(g);
         continue;
       }
-      const rest = g.hooks.filter((h) => !isOurs(h));
+      const rest = g.hooks.filter((h) => !isOurs(h, script));
       removed += g.hooks.length - rest.length;
       if (rest.length > 0) kept.push({ ...g, hooks: rest });
       else if (g.hooks.length === 0) kept.push(g); // an empty group we didn't make

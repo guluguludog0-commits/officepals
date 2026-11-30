@@ -4,7 +4,7 @@
 
 [English](#english) · [中文](#中文)
 
-> 🚧 **Early preview.** Live Claude Code support works from source; the npm package isn't published yet. Star the repo to follow along.
+> 🚧 **Early preview** — it works, and it's still growing. Star the repo to follow along.
 
 ---
 
@@ -28,20 +28,27 @@ Approve it and it jumps up, cheers, and gets back to work.
 Requires Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
 ```bash
-git clone https://github.com/guluguludog0-commits/cozy-agents.git
-cd cozy-agents
-node bin/cozy-agents.mjs
+npx cozy-agents
 ```
 
 The first run asks to add cozy-agents' hooks to `~/.claude/settings.json` (your existing settings are kept and backed up), then opens the office at `http://127.0.0.1:4747`. Start a Claude Code session in any terminal and your new coworker walks in.
 
-- `node bin/cozy-agents.mjs --demo` — scripted demo agents, no Claude Code needed
-- `node bin/cozy-agents.mjs uninstall` — remove the hooks again
-- `node bin/cozy-agents.mjs --help` — all options
+- `npx cozy-agents --demo` — scripted demo agents, no Claude Code needed
+- `npx cozy-agents uninstall` — remove the hooks again
+- `npx cozy-agents --help` — all options
 
 The office speaks English and Chinese: it follows your browser's language, and the button next to the status badge switches it (or add `?lang=en` / `?lang=zh` to the URL).
 
-Soon: `npx cozy-agents`.
+The office loads three.js from a CDN, so the browser needs to be online.
+
+<details><summary>Run from source</summary>
+
+```bash
+git clone https://github.com/guluguludog0-commits/cozy-agents.git
+cd cozy-agents
+node bin/cozy-agents.mjs
+```
+</details>
 
 ### Privacy
 
@@ -82,7 +89,9 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 
 界面支持中文和英文：默认跟随浏览器语言，也可以点左上角状态旁的按钮切换（或在网址后加 `?lang=zh` / `?lang=en`）。
 
-> 🚧 早期预览版：从源码运行即可接入真实的 Claude Code（`node bin/cozy-agents.mjs`），npm 包即将发布。所有数据只在你的电脑上，不记录提示词、代码和命令内容。
+**一条命令启动：** `npx cozy-agents`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx cozy-agents uninstall` 即可完整卸载。
+
+所有数据只在你的电脑上，不记录提示词、代码和命令内容。
 
 ## License
 

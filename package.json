@@ -32,5 +32,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/guluguludog0-commits/cozy-agents.git"
-  }
+  },
+  "homepage": "https://github.com/guluguludog0-commits/cozy-agents#readme",
+  "bugs": {
+    "url": "https://github.com/guluguludog0-commits/cozy-agents/issues"
+  },
+  "author": "guluguludog0-commits"
 }

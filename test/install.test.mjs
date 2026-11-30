@@ -26,7 +26,7 @@ describe('installHooks', () => {
     assert.equal(d.hooks.SessionStart[1].hooks[0].async, true);
     assert.ok(fs.existsSync(script), 'relay copied');
     assert.ok(fs.existsSync(file + BACKUP_SUFFIX), 'backup made');
-    assert.ok(areHooksInstalled(file));
+    assert.ok(areHooksInstalled(file, script));
   });
 
   it('is idempotent', () => {
@@ -49,15 +49,26 @@ describe('installHooks', () => {
   });
 });
 
+describe('a custom cozy-agents home', () => {
+  it('recognises its own relay wherever it lives, so install is idempotent and uninstall complete', () => {
+    const custom = path.join(dir, 'elsewhere', 'hooks', 'claude-hook.mjs');
+    installHooks({ file, script: custom });
+    assert.ok(areHooksInstalled(file, custom));
+    assert.equal(installHooks({ file, script: custom }).added, 0);
+    assert.equal(uninstallHooks({ file, script: custom }).removed, HOOK_EVENTS.length);
+    assert.equal(areHooksInstalled(file, custom), false);
+  });
+});
+
 describe('uninstallHooks', () => {
   it('removes only our entries and restores the original shape', () => {
     const original = { theme: 'dark', hooks: { SessionStart: [{ matcher: 'startup', hooks: [theirs] }] } };
     fs.writeFileSync(file, JSON.stringify(original));
     installHooks({ file, script });
-    const { removed } = uninstallHooks({ file });
+    const { removed } = uninstallHooks({ file, script });
     assert.equal(removed, HOOK_EVENTS.length);
     assert.deepEqual(read(), original);
-    assert.equal(areHooksInstalled(file), false);
+    assert.equal(areHooksInstalled(file, script), false);
   });
 
   it('leaves a file without our hooks alone', () => {
