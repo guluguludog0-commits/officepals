@@ -46,7 +46,7 @@ The first run asks to add cozy-agents' hooks to `~/.claude/settings.json` (your 
 
 The office speaks English and Chinese: it follows your browser's language, and the button next to the status badge switches it (or add `?lang=en` / `?lang=zh` to the URL).
 
-The office loads three.js from a CDN, so the browser needs to be online.
+Everything it needs ships in the package (three.js included), so it works offline.
 
 <details><summary>Run from source</summary>
 
@@ -59,7 +59,7 @@ node bin/cozy-agents.mjs
 
 ### Privacy
 
-Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the to-do step in progress and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
+Everything stays on your machine. The hook relay forwards only session ids, tool names, a short label (a file's name, a host name, the description Claude gives a command), the to-do step in progress and the path of the session's log to a server that listens on `127.0.0.1` only. The server reads just the conversation's title from that log, locally. It also checks Claude Code's list of running sessions (`~/.claude/sessions`: session ids, folders, names, busy or idle) so that sessions already open show up at once and closed ones leave within seconds. Prompts, code, command lines and tool output never leave Claude Code. The hooks run in the background, so they never slow it down.
 
 ### Roadmap
 
@@ -105,7 +105,7 @@ Everything stays on your machine. The hook relay forwards only session ids, tool
 
 **一条命令启动：** `npx cozy-agents`（需要 Node.js 18+ 和 Claude Code）。第一次运行会询问是否安装 hooks，你原有的配置会保留并备份；不想用了运行 `npx cozy-agents uninstall` 即可完整卸载。
 
-所有数据只在你的电脑上，不记录提示词、代码和命令内容。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。
+所有数据只在你的电脑上，不记录提示词、代码和命令内容。会话标题由本地服务器直接从 Claude Code 的会话记录里读取，只读标题这一项。服务器还会查看 Claude Code 正在运行的会话列表（`~/.claude/sessions` 里的会话 id、文件夹、名字和忙闲状态），这样已经开着的会话一启动就能看到，关掉的会话几秒内就会离开。
 
 ## License
 

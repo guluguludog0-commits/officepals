@@ -7,7 +7,7 @@
 //   waiting  null, or { kind: 'permission' | 'question' | 'plan', tool, label, since }
 // A session also has a `phase`: 'working' during a turn, 'idle' between turns,
 // `title` (the name Claude Code gave the conversation, read from its log by
-// the server), `task` (the to-do step in progress, when the session uses the
+// the server), `tracked` (its process is being watched; see adopt), `task` (the to-do step in progress, when the session uses the
 // task tools) and `lastTurnMs` (how long the turn that just ended took).
 
 /** Tools that are themselves a request for the user's input. */
@@ -168,9 +168,33 @@ export function setTitle(state, sessionId, title) {
   return true;
 }
 
-/** Drop sessions that have gone quiet, unless they are still waiting on you. */
+/**
+ * A session found running in Claude Code's session list rather than through a
+ * hook event (it was open before the office started). Adds it when new and
+ * marks it `tracked`: its process is watched, so it stays while that runs,
+ * however quiet, and leaves when it stops. True when it was added.
+ */
+export function adopt(state, { id, project, name, busy, startedAt }, ts) {
+  let s = state.sessions[id];
+  const added = !s;
+  if (added) {
+    s = ensureSession(state, { session: id, project, provider: 'claude' }, ts);
+    s.firstSeen = Math.min(startedAt ?? ts, ts); // keeps desks in the order sessions opened
+    if (busy) {
+      s.phase = 'working';
+      s.turnStart = ts;
+    }
+  }
+  s.tracked = true;
+  if (name && !s.title) s.title = name;
+  return added;
+}
+
+/** Drop sessions that have gone quiet, unless they are still waiting on you.
+ *  Tracked sessions are left alone: their process says when they're gone. */
 export function prune(state, now, staleMs = STALE_MS) {
   for (const [id, s] of Object.entries(state.sessions)) {
+    if (s.tracked) continue;
     const waiting = s.waiting || Object.values(s.subagents).some((a) => a.waiting);
     if (!waiting && now - s.lastSeen > staleMs) delete state.sessions[id];
   }

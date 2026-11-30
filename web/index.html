@@ -144,7 +144,7 @@
   .tag.sub { min-width: 0; padding: 2px 7px; font-size: 10px; color: var(--muted); }
 </style>
 <script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  { "imports": { "three": "/vendor/three/three.module.min.js" } }
 </script>
 </head>
 <body>
@@ -176,8 +176,9 @@
 </div>
 
 <script type="module">
-const CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
-const THREE = await import(CDN + 'build/three.module.js');
+// three.js ships with the package (web/vendor/three), so the office works
+// offline and loads nothing from third parties.
+const THREE = await import('three');
 
 // ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
 const LANG = (() => {
@@ -259,9 +260,9 @@ langToggle.addEventListener('click', () => {
   url.searchParams.delete('lang');
   location.href = url.toString();
 });
-const { OrbitControls } = await import(CDN + 'examples/jsm/controls/OrbitControls.js');
-const { RoundedBoxGeometry } = await import(CDN + 'examples/jsm/geometries/RoundedBoxGeometry.js');
-const { CSS2DRenderer, CSS2DObject } = await import(CDN + 'examples/jsm/renderers/CSS2DRenderer.js');
+const { OrbitControls } = await import('/vendor/three/OrbitControls.js');
+const { RoundedBoxGeometry } = await import('/vendor/three/RoundedBoxGeometry.js');
+const { CSS2DRenderer, CSS2DObject } = await import('/vendor/three/CSS2DRenderer.js');
 
 // ── Renderer, camera, light ─────────────────────────────────────
 const app = document.getElementById('app');
@@ -315,6 +316,7 @@ function fitTo(w, h) {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   labels.setSize(w, h);
+  applyQuality(w);
 }
 // Below this width the labels over heads would cover the room.
 const COMPACT_BELOW_PX = 760;
@@ -1505,6 +1507,48 @@ pipBtn.addEventListener('click', popOut);
 document.getElementById('pip-back').addEventListener('click', () => pipWindow?.close());
 renderPipButton();
 
+// ── Power: small windows draw less; the loop draws only as often as needed ──
+// A small window (the pop-out, ?mini, a narrow tab) can't show fine detail, so
+// it renders fewer pixels and a smaller shadow map.
+const SMALL_SHADOW = 1024, FULL_SHADOW = 2048;
+function applyQuality(w) {
+  const small = MINI || !!pipWindow || w < COMPACT_BELOW_PX;
+  const dpr = (pipWindow ?? window).devicePixelRatio || 1;
+  renderer.setPixelRatio(Math.min(dpr, small ? 1.25 : 2));
+  const size = small ? SMALL_SHADOW : FULL_SHADOW;
+  if (sun.shadow.mapSize.x !== size) {
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null; // rebuilt at the new size on the next draw
+  }
+}
+applyQuality(innerWidth);
+
+// Frame rate by what's happening. Busy (someone walking, popping in, cheering,
+// fretting at your desk, a puff in the air, you turning the camera): every
+// display frame. Calm (agents sitting and typing): 30 fps, 20 while you're
+// looking at another window. An empty office: 8 fps.
+const FPS_CALM = 30, FPS_CALM_AWAY = 20, FPS_EMPTY = 8;
+const DRAG_SETTLE_MS = 1200; // camera damping after you let go
+let dragging = false, draggedAt = 0;
+controls.addEventListener('start', () => (dragging = true));
+controls.addEventListener('end', () => { dragging = false; draggedAt = performance.now(); });
+function sceneBusy(now) {
+  if (intro < 1 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
+  for (const a of agents.concat(subs)) {
+    if (a.path.length || a.wait || a.t < a.cheerUntil || a.t < (a.oopsUntil ?? 0)) return true;
+    if (a.appearAt !== undefined && a.t - a.appearAt < TELEPORT_POP_SEC) return true;
+  }
+  return false;
+}
+function targetFps(now) {
+  if (sceneBusy(now)) return 0; // 0 = every display frame
+  if (!agents.length && !subs.length) return FPS_EMPTY;
+  const doc = (pipWindow ?? window).document;
+  return doc.hasFocus() ? FPS_CALM : FPS_CALM_AWAY;
+}
+const fpsMeter = { frames: 0, since: performance.now(), fps: 0 }; // for checking in the console
+
 // ── Shared ──────────────────────────────────────────────────────
 const deskOf = new Map();
 const OVERFLOW = { n: 0 };   // live sessions waiting for a free desk
@@ -1512,7 +1556,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
@@ -1815,7 +1859,22 @@ else runLive();
 // ── Loop ────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 let intro = 0;
-function frame() {
+let lastDraw = -Infinity;
+function frame(now = performance.now()) {
+  // The pop-out window keeps animating even when this tab is in the background.
+  const host = pipWindow ?? window;
+  host.requestAnimationFrame(frame);
+  if (host.document.hidden) return;          // nobody can see it
+  const fps = targetFps(now);
+  if (fps && now - lastDraw < 1000 / fps - 2) return;
+  lastDraw = now;
+  fpsMeter.frames++;
+  if (now - fpsMeter.since >= 1000) {
+    fpsMeter.fps = Math.round((fpsMeter.frames * 1000) / (now - fpsMeter.since));
+    fpsMeter.frames = 0;
+    fpsMeter.since = now;
+  }
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
@@ -1855,8 +1914,6 @@ function frame() {
 
   renderer.render(scene, camera);
   labels.render(scene, camera);
-  // The pop-out window keeps animating even when this tab is in the background.
-  (pipWindow ?? window).requestAnimationFrame(frame);
 }
 frame();
 </script>

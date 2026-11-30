@@ -12,7 +12,8 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { serverFile } from './paths.mjs';
-import { apply, createState, prune, setTitle } from './state.mjs';
+import { runningSessions, registryDir } from './sessions.mjs';
+import { adopt, apply, createState, prune, setTitle } from './state.mjs';
 import { readTitle } from './title.mjs';
 
 const MAX_BODY = 16 * 1024;
@@ -21,6 +22,12 @@ const HEARTBEAT_MS = 15_000;
 /** Re-read a session's title at most this often, plus at the moments it changes. */
 const TITLE_EVERY_MS = 20_000;
 const TITLE_EVENTS = new Set(['SessionStart', 'UserPromptSubmit', 'Stop']);
+/** How often to check which sessions are running. A tracked session leaves
+ *  after missing from two checks in a row (a file mid-write reads as missing). */
+const RUNNING_EVERY_MS = 4_000;
+const MISSES_TO_LEAVE = 2;
+/** A session that just said goodbye isn't let back in while its process exits. */
+const ENDED_GRACE_MS = 60_000;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -35,11 +42,47 @@ function loopbackHost(hostHeader, port) {
   return allowed.includes(String(hostHeader).toLowerCase());
 }
 
-export async function startServer({ port, webDir, log = () => {}, writeServerFile = true }) {
+export async function startServer({ port, webDir, log = () => {}, writeServerFile = true, sessionsDir = registryDir() }) {
   const token = crypto.randomBytes(24).toString('hex');
   const state = createState();
   const clients = new Set();
   const titleReadAt = new Map(); // session id -> last read
+  const misses = new Map();      // tracked session id -> checks it was missing from
+  const endedAt = new Map();     // session id -> when SessionEnd arrived
+
+  /** Let in sessions that are running but not here yet; see off those whose
+   *  process has stopped. Announces a fresh snapshot when anything changed. */
+  function syncRunning() {
+    const running = sessionsDir ? runningSessions(sessionsDir) : null;
+    if (!running) return; // unknown: change nothing
+    const now = Date.now();
+    for (const [id, t] of endedAt) if (now - t > ENDED_GRACE_MS) endedAt.delete(id);
+    let changed = false;
+    const ids = new Set();
+    for (const r of running) {
+      if (endedAt.has(r.id)) continue;
+      ids.add(r.id);
+      misses.delete(r.id);
+      if (adopt(state, r, now)) {
+        changed = true;
+        log(`found running session · ${r.project ?? r.id.slice(0, 8)}`);
+      }
+    }
+    for (const [id, s] of Object.entries(state.sessions)) {
+      if (!s.tracked || ids.has(id)) continue;
+      const n = (misses.get(id) ?? 0) + 1;
+      if (n < MISSES_TO_LEAVE) {
+        misses.set(id, n);
+        continue;
+      }
+      misses.delete(id);
+      titleReadAt.delete(id);
+      delete state.sessions[id];
+      changed = true;
+      log(`session gone · ${s.project ?? id.slice(0, 8)}`);
+    }
+    if (changed) broadcast(snapshot());
+  }
 
   /** Read the session's title from its log now and then, and announce changes. */
   async function refreshTitle(ev) {
@@ -93,8 +136,14 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       apply(state, ev, ts);
       broadcast({ type: 'update', ts, event: ev, session: state.sessions[ev.session] ?? null });
       log(`${ev.event}${ev.tool ? ' ' + ev.tool : ''} · ${ev.project ?? ev.session.slice(0, 8)}`);
-      if (ev.event === 'SessionEnd') titleReadAt.delete(ev.session);
-      else refreshTitle(ev);
+      if (ev.event === 'SessionEnd') {
+        titleReadAt.delete(ev.session);
+        misses.delete(ev.session);
+        endedAt.set(ev.session, ts);
+      } else {
+        endedAt.delete(ev.session); // back again (a resumed session)
+        refreshTitle(ev);
+      }
     });
   }
 
@@ -131,7 +180,9 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     fs.writeFileSync(serverFile(), JSON.stringify({ port: actualPort, token, pid: process.pid }), { mode: 0o600 });
   }
 
+  syncRunning();
   const timers = [
+    setInterval(syncRunning, RUNNING_EVERY_MS),
     setInterval(() => {
       const before = Object.keys(state.sessions).length;
       prune(state, Date.now());
@@ -144,6 +195,7 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     port: actualPort,
     token,
     state,
+    syncRunning, // checks now (tests; it also runs on a timer)
     close() {
       timers.forEach(clearInterval);
       clients.forEach((res) => res.end());
