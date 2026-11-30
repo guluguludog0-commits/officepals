@@ -29,12 +29,9 @@
   /* Evening and night: a dusky layer over the page background (--night, 0–1). */
   body::before {
     content: ''; position: fixed; inset: 0; pointer-events: none;
-    background: linear-gradient(160deg, #3d3b6e 0%, #4b3f74 48%, #2f4a70 100%);
-    opacity: calc(var(--night, 0) * 0.62);
+    background: linear-gradient(160deg, #8a84c4 0%, #9a88c2 48%, #7f98c8 100%);
+    opacity: calc(var(--night, 0) * 0.3);
   }
-  /* Text straight on the page background turns light when it's dark out. */
-  body.night #title h1 { color: #f5f2ff; }
-  body.night #title p { color: #d9d3f2; }
   #app { position: fixed; inset: 0; }
   .hud { position: fixed; z-index: 10; pointer-events: none; }
   .panel {
@@ -207,6 +204,7 @@
   <span class="badge" id="mode-badge" data-t="connecting"></span>
   <button id="lang-toggle" title="Language / 语言"></button>
   <button id="alert-toggle"></button>
+  <button id="time-toggle"></button>
   <button id="pip-toggle"></button>
 </div>
 <div id="stats" class="hud">
@@ -268,6 +266,7 @@ const STRINGS = {
       'outside-write': '改项目外的文件', 'outside-read': '读项目外的文件', edit: '改项目里的文件', read: '读项目里的文件', web: '上网查资料' },
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', goingHome: '👋 下班啦',
+    timeOffice: '🕘 办公室时间', timeReal: '🕰 现实时间', timeHint: '昼夜跟着什么走：办公室墙上的钟（1 分钟 = 1 小时，24 分钟一整天），或你电脑的真实时间。点一下切换',
     idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 在沙发上歇会儿', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', doze: '💤 等太久，打个盹' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
@@ -318,6 +317,7 @@ const STRINGS = {
       'outside-write': 'Edits a file outside the project', 'outside-read': 'Reads a file outside the project', edit: 'Edits a project file', read: 'Reads a project file', web: 'Looks something up online' },
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', goingHome: '👋 Heading home',
+    timeOffice: '🕘 Office time', timeReal: '🕰 Real time', timeHint: "What day and night follow: the office's wall clock (a minute an hour, a day in 24 minutes) or your computer's time. Click to switch",
     idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 Taking a break on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', doze: '💤 Waited so long it dozed off' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
@@ -504,22 +504,28 @@ let skyTex, drawSky, drawCity;
 // ── Day and night, by the local clock (or ?time=21 to preview an hour) ──
 // Keyframes through the day; everything in between is blended.
 const DAY_KEYS = [
-  [0, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
-  [5, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
+  [0, { top: '#2e3870', bottom: '#5f5f9a', cloud: 'rgba(160,165,205,0.55)', dark: 1 }],
+  [5, { top: '#2e3870', bottom: '#5f5f9a', cloud: 'rgba(160,165,205,0.55)', dark: 1 }],
   [6.5, { top: '#9fb3e8', bottom: '#ffcfa6', cloud: 'rgba(255,233,220,0.9)', dark: 0.35 }],
   [8, { top: '#8ec9ff', bottom: '#dcefff', cloud: 'rgba(255,255,255,0.95)', dark: 0 }],
   [16.5, { top: '#8ec9ff', bottom: '#dcefff', cloud: 'rgba(255,255,255,0.95)', dark: 0 }],
   [18.2, { top: '#8fa6e6', bottom: '#ffb889', cloud: 'rgba(255,227,210,0.9)', dark: 0.25 }],
   [19.5, { top: '#4b4f8f', bottom: '#f29a83', cloud: 'rgba(201,179,201,0.75)', dark: 0.7 }],
-  [21, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
-  [24, { top: '#1d2547', bottom: '#46457a', cloud: 'rgba(138,143,184,0.55)', dark: 1 }],
+  [21, { top: '#2e3870', bottom: '#5f5f9a', cloud: 'rgba(160,165,205,0.55)', dark: 1 }],
+  [24, { top: '#2e3870', bottom: '#5f5f9a', cloud: 'rgba(160,165,205,0.55)', dark: 1 }],
 ];
 const TIME_PARAM = new URLSearchParams(location.search).get('time');
-/** Hours since midnight, local (fractional). */
+// Which clock the office follows: its own wall clock ("office", the default:
+// one hour a real minute, a whole day in 24 minutes, carrying on across
+// reloads) or your computer's ("real"). The toggle remembers the choice.
+const OFFICE_HOUR_MS = 60_000;
+let timeMode = localStorage.getItem('cozy-agents-time') === 'real' ? 'real' : 'office';
+/** Hours since midnight (fractional) on the clock the office follows. */
 function localHour() {
   if (TIME_PARAM !== null && Number.isFinite(+TIME_PARAM)) return ((+TIME_PARAM % 24) + 24) % 24;
+  if (timeMode === 'office') return (Date.now() / OFFICE_HOUR_MS) % 24;
   const d = new Date();
-  return d.getHours() + d.getMinutes() / 60;
+  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 }
 const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 function mixRgba(a, b, k) {
@@ -2279,7 +2285,8 @@ const fpsMeter = { frames: 0, since: performance.now(), fps: 0 }; // for checkin
 // Apply the time of day: the view outside, the light inside, the page behind.
 // Redrawn once a minute (and only when it has changed).
 const LIGHT_DAY = { sun: [0xfff1dd, 2.4], hemi: [0xfff3e6, 0xc8b6ff, 1.25], fill: 0.7 };
-const LIGHT_NIGHT = { sun: [0xffd2a6, 1.55], hemi: [0xffe2c4, 0x9a8fd0, 1.05], fill: 0.45 };
+// Night only a little warmer and lower than day: the office has its lights on.
+const LIGHT_NIGHT = { sun: [0xffe6c8, 2.1], hemi: [0xfff0df, 0xb9aef0, 1.18], fill: 0.6 };
 let lastDaylight = null;
 function applyDaylight() {
   const look = daylight(localHour());
@@ -2297,11 +2304,23 @@ function applyDaylight() {
   fill.intensity = LIGHT_DAY.fill + (LIGHT_NIGHT.fill - LIGHT_DAY.fill) * d;
   for (const doc of [document, pipWindow?.document].filter(Boolean)) {
     doc.body.style.setProperty('--night', d.toFixed(3));
-    doc.body.classList.toggle('night', d > 0.5);
   }
 }
 applyDaylight();
-setInterval(applyDaylight, 60_000);
+setInterval(applyDaylight, 2_000); // cheap when nothing changed; office time moves fast
+
+const timeBtn = document.getElementById('time-toggle');
+function renderTimeButton() {
+  timeBtn.textContent = timeMode === 'office' ? T.timeOffice : T.timeReal;
+  timeBtn.title = T.timeHint;
+}
+timeBtn.addEventListener('click', () => {
+  timeMode = timeMode === 'office' ? 'real' : 'office';
+  localStorage.setItem('cozy-agents-time', timeMode);
+  renderTimeButton();
+  applyDaylight();
+});
+renderTimeButton();
 
 // ── Labels: lift overlapping ones clear of each other ──────────
 // Each frame, labels are placed from the bottom of the screen (nearest the
@@ -2878,7 +2897,9 @@ function frame(now = performance.now()) {
   globe.rotation.y += dt * (agents.some((a) => a.activity === 'point') || subs.some((s) => s.activity === 'point') ? 2.2 : 0.3);
   const busyTerm = [...agents, ...subs].some((a) => a.activity === 'type' && a.pos.distanceTo(SPOTS.terminal.pos) < 1.2);
   LEDS.forEach((l, i) => (l.visible = Math.sin(t * (busyTerm ? 14 : 3) + i * 1.7) > -0.2));
-  window.__clockHand.rotation.z = -t * 0.5;
+  // The wall clock shows the time the office follows.
+  const hour = localHour();
+  window.__clockHand.rotation.z = -(hour % 1) * Math.PI * 2;
   if (testLight.state !== 'idle' && now > testLight.until) testLight.state = 'idle';
   const lampOn = { green: testLight.state === 'pass', red: testLight.state === 'fail', yellow: testLight.state === 'run' && Math.sin(t * 9) > 0 };
   for (const [k, lamp] of Object.entries(testLamps)) {
@@ -2888,7 +2909,7 @@ function frame(now = performance.now()) {
   const flagTo = now < flagUntil ? 0 : -Math.PI / 2;
   mailFlag.rotation.z += (flagTo - mailFlag.rotation.z) * (1 - Math.exp(-dt * 8));
   skyTex.offset.x = (t * 0.006) % 1;
-  window.__clockHour.rotation.z = -t * 0.5 / 12;
+  window.__clockHour.rotation.z = -((hour % 12) / 12) * Math.PI * 2;
   for (const [a, d] of deskOf) {
     const on = a.activity === 'type' && a.pos.distanceTo(d.spot) < 0.3;
     d.logo.material.color.set(on ? a.shirt : 0xffffff);
