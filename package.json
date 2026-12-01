@@ -1,6 +1,6 @@
 {
   "name": "officepals",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "See at a glance what every AI coding agent is doing — a cozy 3D office for Claude Code and Codex sessions.",
   "type": "module",
   "bin": {
