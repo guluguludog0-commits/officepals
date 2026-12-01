@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-01
+
+- Mac app: the mini window and the full office take turns instead of piling up. Expanding the mini window puts it away; the office's **Mini window** button, or closing the office, brings it back. The menu offers Mini window / Full office / Hide.
+- The office window no longer puts its traffic lights over the page's title.
+- A coworker who has waited three minutes goes on strike, with its alert, even while the office is hidden or in a background tab.
+
 ## 0.4.0 — 2026-12-01
 
 - **officepals for Mac** (Apple Silicon): a menu-bar app with its own Node.js. A borderless mini window that floats above your work, the full office in its own window, the number of agents waiting on you in the menu bar, native notifications. Not signed by Apple yet: the first open needs System Settings → Privacy & Security → Open Anyway. Built by `mac/build.sh`.
