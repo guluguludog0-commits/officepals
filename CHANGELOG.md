@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-12-01
+
+- **Click a place to learn what it's for.** The bookshelf, the whiteboard, the globe, the test bench, the server rack, the mailbox, the box pile, a desk, your desk, the coffee corner, the sofa, the window, the door, the clock: a bubble says what agents do there and who's there right now.
+- **Idle life like a real office.** Between turns, coworkers mostly slack off at their desks: on their phones, or sneaking a game on the computer (you can see the game on the screen). Now and then a coffee, the phone on the sofa, a stretch, a chat. No more dozing, and nobody sits there doing nothing.
+- **Mac app: smooth switching.** The mini window grows into the full office and shrinks back in one smooth move; closing the office shrinks it back too.
+- Coffee goes to the mouth (it used to be poured at an ear). Coworkers with no desk of their own write on the whiteboard or read instead of typing on thin air. A little more room between people at the stations.
+- No more flickering edges (the sofa, the bookshelf, the rugs, the walls).
+
 ## 0.4.2 — 2026-12-01
 
 - **Mac app**
