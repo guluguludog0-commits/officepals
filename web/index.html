@@ -121,11 +121,6 @@
   #dive-flash.go { animation: dive-flash 0.42s ease-out; }
   @keyframes dive-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
   #depth-badge[hidden] { display: none; }
-  .hook { display: inline-block; pointer-events: auto; cursor: pointer; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-    color: #6a4fd8; background: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 14px rgba(106, 79, 216, 0.35); white-space: nowrap;
-    animation: hook-pulse 1.6s ease-in-out infinite; }
-  @keyframes hook-pulse { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.06); } }
-  body.compact .hook { display: none; }
   /* In the gap between the office log (left) and the waiting panel (right),
      so it never covers either; the text wraps to fit. */
   #depth-badge { position: fixed; left: 412px; right: 362px; bottom: 24px; z-index: 25; padding: 11px 12px 11px 15px;
@@ -135,6 +130,10 @@
   #depth-badge .btns { display: flex; flex-direction: column; gap: 5px; margin-left: auto; flex: none; }
   #depth-badge button.all { background: #fff; color: #6a4fd8; border: 1px solid rgba(106, 79, 216, 0.4); }
   #depth-badge.nudge { animation: nudge 0.4s; }
+  /* a narrow gap between the bottom panels: stacked, the buttons in a row below */
+  #depth-badge.stack { flex-direction: column; align-items: stretch; gap: 8px; padding: 11px 13px; font-size: 12px; }
+  #depth-badge.stack .btns { flex-direction: row; flex-wrap: wrap; margin-left: 0; }
+  #depth-badge.stack button { flex: 1 1 auto; padding: 6px 8px; }
   @keyframes nudge { 20%, 60% { margin-left: -6px; } 40%, 80% { margin-left: 6px; } }
   #depth-badge button { flex: none; border: 0; border-radius: 10px; padding: 6px 11px; background: #6a4fd8; color: #fff; font: 600 12px inherit; cursor: pointer; white-space: nowrap; }
   #depth-scan { position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.4s;
@@ -336,7 +335,7 @@ const STRINGS = {
       deskBtn: '🔍 钻进这台电脑的屏幕', emptyDesk: '空工位上那台电脑', peekBtn: '👀 凑近看看 TA 在玩什么',
       maxDepth: '已经到最深处了，钻不下去了', up: '⬆ 浮出一层（Esc）', reality: '⏏ 一键回到现实', back: '⬅ 退回去（Esc）',
       peekHead: '🎮 TA 在偷偷打游戏', peekLine: '屏幕被 {name} 的游戏占着，钻不进去，只能凑近看看。',
-      depth: (n) => `🌀 第 ${n} 层办公室`, hook: '👀 这里面好像还有一间？',
+      depth: (n) => `🌀 第 ${n} 层办公室`,
       lines: [
         '你钻进了 {name} 的屏幕。里面……也是一间办公室？',
         '🌗 这一层的时间是反的：外面是白天，这里就是黑夜。',
@@ -422,7 +421,7 @@ const STRINGS = {
       deskBtn: '🔍 Into this computer\'s screen', emptyDesk: 'an empty computer', peekBtn: '👀 Lean in: what is it playing?',
       maxDepth: 'This is the very bottom: no further', up: '⬆ Up one level (Esc)', reality: '⏏ Back to reality', back: '⬅ Back (Esc)',
       peekHead: '🎮 Sneaking a game', peekLine: "{name}'s screen is busy with a game: no way in, but you can watch.",
-      depth: (n) => `🌀 Office level ${n}`, hook: '👀 Another one in there?',
+      depth: (n) => `🌀 Office level ${n}`,
       lines: [
         "You went into {name}'s screen. Inside… another office?",
         '🌗 Time runs backwards on this level: day out there is night in here.',
@@ -2959,32 +2958,20 @@ function feedFree() {
   feedR?.dispose(); feedW?.dispose();
   feedR = feedW = null;
 }
-// The hook: on each level but the last, a monitor facing you (the middle one
-// in the front row, or its neighbours if someone's gaming there) shows yet
-// another office, with a little "another one in there?" above it. Click
-// either to go on down.
-const hookEl = document.createElement('div');            // placed by the label renderer (its transform)...
-const hookPill = document.createElement('span');         // ...so the bobbing is on the pill inside
-hookPill.className = 'hook';
-hookEl.append(hookPill);
-const hookTag = new CSS2DObject(hookEl);
+// The hook: on the first level (once is enough), a monitor facing you (the
+// middle one in the front row, or a neighbour if someone's gaming there)
+// shows yet another office. No sign over it: it's there to be noticed.
 let hookDesk = null;
 const HOOK_DESKS = () => [DESKS[5], DESKS[3], DESKS[4]]; // the front row, middle first: their screens face you
 function updateHook() {
-  const want = depth >= 1 && depth < MAX_DEPTH && !dive && !MINI ? HOOK_DESKS().find((d) => !gamingAt(d)) ?? null : null;
+  const want = depth === 1 && !dive && !MINI ? HOOK_DESKS().find((d) => !gamingAt(d)) ?? null : null;
   if (want === hookDesk) return;
-  if (hookDesk) { scene.remove(hookTag); if (feedShowOn === hookDesk) feedFree(); }
+  if (hookDesk && feedShowOn === hookDesk) feedFree();
   hookDesk = want;
   if (!want) return;
   feedAlloc();
   feedShow(want);
-  hookPill.textContent = T.dive.hook;
-  const top = new THREE.Vector3();
-  want.screen.getWorldPosition(top);
-  hookTag.position.copy(top).add(new THREE.Vector3(0, 0.62, 0));
-  scene.add(hookTag);
 }
-hookPill.addEventListener('click', () => { if (hookDesk) diveInto(hookDesk, deskOwner(hookDesk)?.name); });
 
 /** While a monitor shows the office: draw the office into it, from the frame
  *  before (so that monitor, seen in there, shows the office again). */
@@ -3031,7 +3018,7 @@ function flashOnce() {
 function takeCamera() {
   closeCard();
   closeTip();
-  if (hookDesk) { scene.remove(hookTag); hookDesk = null; } // (its screen keeps the office until the dive tunes in)
+  hookDesk = null; // (its screen keeps the office until the dive tunes in)
   labels.domElement.style.opacity = '0';
   controls.enabled = false;
 }
@@ -3067,7 +3054,12 @@ function diveInto(desk, name) {
   takeCamera();
   const gamer = gamingAt(desk);
   if (gamer) {
-    dive = { phase: 'peek-in', t: 0, from: nowPose(), to: screenPose(desk, 0.55), back: nowPose(), name: gamer.name };
+    // A little further back, the screen a bit up in the view: between the stats at the
+    // top and the badge at the bottom, clear of both.
+    const to = screenPose(desk, 0.48);
+    to.look.y -= 0.09;
+    to.pos.y -= 0.09;
+    dive = { phase: 'peek-in', t: 0, from: nowPose(), to, back: nowPose(), name: gamer.name };
     return showBadge();
   }
   feedAlloc();
@@ -3198,7 +3190,8 @@ function showBadge() {
 }
 /** Where the level badge goes: in the gap between the panels along the
  *  bottom (the log or the stats on the left, the waiting panel on the
- *  right) when there's room for it, otherwise centred just above them. */
+ *  right), stacked if the gap is narrow; only a window too narrow for even
+ *  that has it centred just above them. */
 function placeBadge() {
   if (depthBadge.hidden) return;
   const docH = innerHeight, docW = innerWidth;
@@ -3208,9 +3201,13 @@ function placeBadge() {
   const left = bottomLeft.length ? Math.max(...bottomLeft.map((r) => r.right)) + 16 : 18;
   const rightGap = right.width ? docW - right.left + 16 : 18;
   const st = depthBadge.style;
-  if (docW - left - rightGap >= 420) {
+  const gap = docW - left - rightGap;
+  depthBadge.classList.toggle('stack', gap < 440);
+  if (gap >= 200) {
+    // In the gap, level with the panels' bottom edge, never over the room.
     Object.assign(st, { left: `${left}px`, right: `${rightGap}px`, bottom: '24px', width: '', transform: '' });
   } else {
+    depthBadge.classList.remove('stack');
     const h = Math.max(right.height, ...bottomLeft.map((r) => r.height), 0);
     Object.assign(st, { left: '50%', right: 'auto', width: 'min(520px, calc(100% - 36px))', transform: 'translateX(-50%)', bottom: `${24 + h + 12}px` });
   }
