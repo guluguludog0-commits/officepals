@@ -95,7 +95,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 **Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. See for yourself. Scroll, click **⇅ Flip to the back**, or drag the view all the way up and keep pulling down (it resists a little, so turning the camera won't flip it by accident): the whole floor turns over and the other office comes up. Who works down there is a setting (**🗂 Back**): whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. The button shows how many are on the other side, in red when one of them is waiting on you. (A pinch, or ctrl + scroll, still zooms.)
 
-**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you walk out into a corridor that never ends, doors on both sides as far as you can see. Scroll or use W/S (or the arrow keys) to walk, drag to look around. Most doors are locked; a few have light under them. Open one and… well, have a look. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
+**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you walk out into a corridor that never ends, doors on both sides as far as you can see. Scroll or use W/S (or the arrow keys) to walk, hold Shift to break into a run (the lights go flying past overhead), drag to look around. Most doors are locked; a few have light under them. Open one and… well, have a look. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
 
 ### What each part tells you
 
@@ -111,7 +111,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | **Card** (click a coworker) | what it's doing, to-do progress, this turn's time, waits on you today, tools used | the details of one session when you want them |
 | **The other side** (scroll, or pull the view down hard) | the floor turns over: a backwards office underneath, for the overflow or for Codex | more room, and Claude Code and Codex kept apart if you like |
 | **Into the screen** (double-click a coworker at its computer, or a desk) | the camera dives into its monitor, which shows this very office, screens within screens | just for fun: how deep can you go? |
-| **The corridor** (double-click the door) | an endless corridor outside, doors on both sides; walk as far as you like | just for fun: where does it end? |
+| **The corridor** (double-click the door) | an endless corridor outside, doors on both sides; walk, or hold Shift and run, as far as you like | just for fun: where does it end? |
 | **Bubbles** (click a place) | what agents do at the bookshelf, whiteboard, globe, test bench, desks…, and who's there now | what the office is telling you, without reading this README |
 | **Today's totals** | coworkers in, waiting on you, how long they were kept waiting today | how much of your agents' time went to waiting on you |
 | **Office log** | who came in, who sent a helper, who finished | what just happened |
@@ -265,7 +265,7 @@ npx officepals
 
 **把地板翻过来。** 办公室的地板背面还有一间办公室，而且有点“不对劲”：那里的一切都反着来，翻过去自己看吧。滚动滚轮、点 **⇅ 翻到背面**，或者把视角拉到最高后继续用力往下拖（有一点阻力，转视角时不会误翻），整块地板就会翻过来，露出另一间。谁在背面办公可以设置（**🗂 背面**）：正面坐满了才去（默认），或者 Codex 在背面、Claude Code 在正面。按钮上会显示另一面有几个人，有人在等你时变红。（缩放视角改用双指捏合，或按住 ctrl 再滚动。）
 
-**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就走进了一条没有尽头的走廊，两边全是门，一眼望不到头。滚动滚轮或按 W/S（方向键也行）往前走，拖动鼠标转头看。大多数门是锁着的，有几扇门缝下面透着光，推开看看……就知道了。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
+**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就走进了一条没有尽头的走廊，两边全是门，一眼望不到头。滚动滚轮或按 W/S（方向键也行）往前走，按住 Shift 就撒腿跑起来（头顶的灯一盏盏飞过去），拖动鼠标转头看。大多数门是锁着的，有几扇门缝下面透着光，推开看看……就知道了。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
 
 ### 每个部分告诉你什么
 
@@ -281,7 +281,7 @@ npx officepals
 | **卡片**（点小人） | 在做什么、待办进度、这一轮用时、今天等了你几次、用过哪些工具 | 想细看某一个会话时用 |
 | **另一面**（滚动滚轮，或把视角用力往下拖） | 地板翻过来，底下还有一间“反着来”的办公室，放坐不下的人或 Codex | 人多也放得下，Claude Code 和 Codex 还能分开 |
 | **钻进屏幕**（双击坐在电脑前的小人，或双击工位） | 镜头钻进它的显示器，屏幕里是这间办公室，屏幕里还有屏幕 | 纯粹好玩：你能钻多深？ |
-| **走廊**（双击门） | 门外是一条无限长的走廊，两边都是门，想走多远走多远 | 纯粹好玩：它到底有没有尽头？ |
+| **走廊**（双击门） | 门外是一条无限长的走廊，两边都是门，想走多远走多远，按住 Shift 还能跑 | 纯粹好玩：它到底有没有尽头？ |
 | **气泡**（点场景里的物件） | 书架、白板、地球仪、测试台、工位等处是干什么的，现在谁在那里 | 不用看说明，也能看懂办公室在告诉你什么 |
 | **今日统计** | 在岗人数、正在等你的人数、今天一共让 Agent 干等了多久 | 你今天让 Agent 白等了多少时间 |
 | **办公室动态** | 一条条滚动的记录：谁来上班、谁派了小助手、谁做完了 | 刚才都发生了什么 |

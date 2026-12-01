@@ -382,7 +382,7 @@ const STRINGS = {
       out: '🚪 推门出去看看', back: '⬅ 回办公室（Esc）', home: '你的办公室',
       head: (m) => `🚪 走廊 · 已走 ${m} 米`,
       lines: [
-        '门外是一条走廊，两头都看不到尽头。滚轮或 W/S 走，拖动转头。',
+        '门外是一条走廊，两头都看不到尽头。滚轮或 W/S 走，按住 Shift 跑，拖动转头。',
         '这条走廊……好像比整栋楼还长。',
         '每隔几扇门，门缝下面就漏出一点光。',
         '灯开始一闪一闪。',
@@ -397,6 +397,7 @@ const STRINGS = {
       ],
       peek: '门开了，里面是……你的办公室？再点一下走进去。', homeOpen: '这是你的办公室。再点一下回去。',
       backAgain: '🌀 ……又回到了办公室。',
+      run: '🏃 跑起来！灯一盏一盏地从头顶飞过去。',
     },
     side: {
       front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
@@ -495,7 +496,7 @@ const STRINGS = {
       out: '🚪 Step outside', back: '⬅ Back to the office (Esc)', home: 'Your office',
       head: (m) => `🚪 The corridor · ${m} m walked`,
       lines: [
-        'Outside the door: a corridor, no end in sight either way. Scroll or W/S to walk, drag to look round.',
+        'Outside the door: a corridor, no end in sight either way. Scroll or W/S to walk, hold Shift to run, drag to look round.',
         'This corridor is... longer than the building?',
         'Every few doors, light leaks out from under one.',
         'The lights start to flicker.',
@@ -510,6 +511,7 @@ const STRINGS = {
       ],
       peek: 'It opens onto... your office? Click again to step in.', homeOpen: 'Your office. Click again to go back in.',
       backAgain: '🌀 ...and you are back in the office.',
+      run: '🏃 Run! The lights fly past overhead, one after another.',
     },
     side: {
       front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
@@ -3673,7 +3675,8 @@ let reseatAll = () => {}; // (set by the live office: it knows the seats)
 const HALL_SEG = 4;                                      // metres between doors
 const HALL_W = 2.8, HALL_H = 3.0, HALL_EYE = 1.6;
 const HALL_SEGS = 26;                                    // built once, moved along as you walk
-const HALL = { on: false, s: 0, vel: 0, yaw: 0, pitch: 0, bob: 0, said: 0 };
+const HALL = { on: false, s: 0, vel: 0, yaw: 0, pitch: 0, bob: 0, said: 0, rush: 0, ran: false };
+const HALL_WALK = 5, HALL_RUN = 13; // top speeds, m/s
 let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
 const hallSegs = [];
 let doorTrip = null;                                     // the walk to the office door, or back
@@ -3819,6 +3822,7 @@ function hallBadge(line) {
 /** Things you notice the further you go (by metres walked from your door). */
 const HALL_MILES = [15, 40, 80, 140, 220, 320, 500];
 function hallMilestones() {
+  if (performance.now() < (HALL.hold || 0)) return; // let the last line be read first
   const far = Math.abs(HALL.s);
   let i = HALL.said;
   while (i < HALL_MILES.length && far >= HALL_MILES[i]) i++;
@@ -3850,7 +3854,7 @@ function updateDoorTrip(dt) {
     if (k >= 1) {
       flashOnce();
       doorTrip = null;
-      Object.assign(HALL, { on: true, s: 0.2, vel: 0, yaw: -Math.PI / 2, pitch: 0, said: 0, line: T.hall.lines[0], turn: 0 });
+      Object.assign(HALL, { on: true, s: 0.2, vel: 0, yaw: -Math.PI / 2, pitch: 0, said: 0, line: T.hall.lines[0], turn: 0, rush: 0, ran: false });
       for (const g of hallSegs) g.userData.n = null;
       layHall();
       hallBadge();
@@ -3875,8 +3879,15 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.stopImmediatePropagation(); leaveHall(false); return; }
   hallKeys.add(e.key.toLowerCase());
 }, true);
-addEventListener('keyup', (e) => hallKeys.delete(e.key.toLowerCase()));
-function hallWheel(e) { HALL.vel += -e.deltaY * 0.012; }
+addEventListener('keyup', (e) => { hallKeys.delete(e.key.toLowerCase()); if (e.key === 'Shift') hallKeys.delete('shift'); });
+addEventListener('blur', () => hallKeys.clear()); // a key let go in another window must not keep you walking
+// Shift + scroll runs too (macOS turns a shifted wheel sideways, so take whichever way it moved).
+let hallWheelRun = 0;
+function hallWheel(e) {
+  const d = e.shiftKey && !e.deltaY ? e.deltaX : e.deltaY;
+  if (e.shiftKey) hallWheelRun = performance.now();
+  HALL.vel += -d * (e.shiftKey ? 0.03 : 0.012);
+}
 let hallDrag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { if (HALL.on) hallDrag = { x: e.clientX, y: e.clientY, moved: 0 }; });
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -3918,16 +3929,24 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 function updateHall(dt, t) {
   // walking
   const fwd = (hallKeys.has('w') || hallKeys.has('arrowup') ? 1 : 0) - (hallKeys.has('s') || hallKeys.has('arrowdown') ? 1 : 0);
-  HALL.vel += fwd * dt * 9;
+  const running = hallKeys.has('shift') || performance.now() - hallWheelRun < 250;
+  HALL.vel += fwd * dt * (running ? 26 : 9);
   HALL.yaw += ((hallKeys.has('d') || hallKeys.has('arrowright') ? 1 : 0) - (hallKeys.has('a') || hallKeys.has('arrowleft') ? 1 : 0)) * dt * 1.6;
-  HALL.vel = Math.max(-5, Math.min(5, HALL.vel)) * Math.exp(-dt * 3.2);
+  const top = running ? HALL_RUN : HALL_WALK;
+  HALL.vel = Math.max(-top, Math.min(top, HALL.vel)) * Math.exp(-dt * (running ? 1.6 : 3.2));
+  // Running: the view widens, the stride gets big and bouncy, the head sways side to side.
+  const rushTo = Math.max(0, Math.min(1, (Math.abs(HALL.vel) - HALL_WALK * 0.8) / (HALL_RUN - HALL_WALK * 0.8)));
+  HALL.rush += (rushTo - HALL.rush) * (1 - Math.exp(-dt * 4));
+  if (HALL.rush > 0.5 && !HALL.ran) { HALL.ran = true; HALL.line = T.hall.run; HALL.hold = performance.now() + 2600; }
+  const fov = 66 + HALL.rush * 16;
+  if (Math.abs(hallCam.fov - fov) > 0.01) { hallCam.fov = fov; hallCam.updateProjectionMatrix(); }
   // On the way out of the door you turn to face down the corridor.
   if (HALL.turn < 1) { HALL.turn = Math.min(1, HALL.turn + dt / 0.9); HALL.yaw = (-Math.PI / 2) * (1 - ease(HALL.turn)); }
   // The corridor only runs one way: looking at a door, you still stroll along it (backwards only when facing back).
   HALL.s += HALL.vel * dt * (Math.cos(HALL.yaw) < -0.3 ? -1 : 1);
-  HALL.bob += Math.abs(HALL.vel) * dt * 2.4;
-  hallCam.position.set(0, HALL_EYE + Math.sin(HALL.bob) * 0.03, -HALL.s);
-  hallCam.rotation.set(HALL.pitch, -HALL.yaw, 0, 'YXZ');
+  HALL.bob += Math.min(Math.abs(HALL.vel), 7.5) * dt * 2.4; // longer strides, not a frantic patter, at a run
+  hallCam.position.set(Math.sin(HALL.bob / 2) * 0.07 * HALL.rush, HALL_EYE + Math.sin(HALL.bob) * (0.03 + 0.06 * HALL.rush), -HALL.s);
+  hallCam.rotation.set(HALL.pitch, -HALL.yaw, Math.sin(HALL.bob / 2) * 0.018 * HALL.rush, 'YXZ');
   hallLight.position.set(0, HALL_H - 0.3, -HALL.s - 1.2);
   layHall();
   hallMilestones();
