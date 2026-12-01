@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — 2026-12-01
+
+- Mac app: switching the language in the full office no longer brings it back in the mini window's layout.
+
 ## 0.5.0 — 2026-12-01
 
 - **Click a place to learn what it's for.** The bookshelf, the whiteboard, the globe, the test bench, the server rack, the mailbox, the box pile, a desk, your desk, the coffee corner, the sofa, the window, the door, the clock: a bubble says what agents do there and who's there right now.
