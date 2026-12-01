@@ -378,6 +378,26 @@ const STRINGS = {
       'outside-write': '改项目外的文件', 'outside-read': '读项目外的文件', edit: '改项目里的文件', read: '读项目里的文件', web: '上网查资料' },
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', goingHome: '👋 下班啦',
+    hall: {
+      out: '🚪 推门出去看看', back: '⬅ 回办公室（Esc）', home: '你的办公室',
+      head: (m) => `🚪 走廊 · 已走 ${m} 米`,
+      lines: [
+        '门外是一条走廊，两头都看不到尽头。滚轮或 W/S 走，拖动转头。',
+        '这条走廊……好像比整栋楼还长。',
+        '每隔几扇门，门缝下面就漏出一点光。',
+        '灯开始一闪一闪。',
+        '你好像听见远处有人在打字。',
+        '门牌号开始变得奇怪。',
+        '回头看，你的办公室早就看不见了。',
+        '走廊没有尽头。也许每一扇亮着的门后面，都是同一间办公室？',
+      ],
+      locked: [
+        '🔒 锁着。里面传来噼里啪啦的键盘声。', '🔒 门上贴着：会议中，请勿打扰。', '🔒 敲了敲，没人应。', '🔒 门缝里透出屏幕的蓝光。',
+        '🔒 门后有人小声说：“等我把这个 bug 修完。”', '🔒 门牌写着：机房，闲人免进。', '🔒 这扇门是画在墙上的。', '🔒 推不开。好像有人在里面打瞌睡……不，是在玩手机。',
+      ],
+      peek: '门开了，里面是……你的办公室？再点一下走进去。', homeOpen: '这是你的办公室。再点一下回去。',
+      backAgain: '🌀 ……又回到了办公室。',
+    },
     side: {
       front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
       btn: (where, n, w) => `⇅ 翻到${where}${n ? ` · ${n} 人` : ''}${w ? ` · ${w} 位在等你` : ''}`,
@@ -471,6 +491,26 @@ const STRINGS = {
       'outside-write': 'Edits a file outside the project', 'outside-read': 'Reads a file outside the project', edit: 'Edits a project file', read: 'Reads a project file', web: 'Looks something up online' },
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', goingHome: '👋 Heading home',
+    hall: {
+      out: '🚪 Step outside', back: '⬅ Back to the office (Esc)', home: 'Your office',
+      head: (m) => `🚪 The corridor · ${m} m walked`,
+      lines: [
+        'Outside the door: a corridor, no end in sight either way. Scroll or W/S to walk, drag to look round.',
+        'This corridor is... longer than the building?',
+        'Every few doors, light leaks out from under one.',
+        'The lights start to flicker.',
+        'Somewhere far off, someone is typing.',
+        'The room numbers are getting strange.',
+        "Look back: your office is long out of sight.",
+        'The corridor never ends. Maybe every lit door opens onto the same office?',
+      ],
+      locked: [
+        '🔒 Locked. Keys clattering inside.', '🔒 A sign: in a meeting, do not disturb.', '🔒 You knock. Nobody answers.', '🔒 A blue screen glow under the door.',
+        '🔒 Someone whispers: "just let me fix this bug".', '🔒 The plate says: server room, staff only.', '🔒 This door is painted on the wall.', '🔒 It won\'t budge. Someone dozing in there... no, on their phone.',
+      ],
+      peek: 'It opens onto... your office? Click again to step in.', homeOpen: 'Your office. Click again to go back in.',
+      backAgain: '🌀 ...and you are back in the office.',
+    },
     side: {
       front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
       btn: (where, n, w) => `⇅ Flip to ${where}${n ? ` · ${n}` : ''}${w ? ` · ${w} waiting` : ''}`,
@@ -588,6 +628,7 @@ function fitTo(w, h) {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   labels.setSize(w, h);
+  if (hallCam) { hallCam.aspect = w / h; hallCam.updateProjectionMatrix(); }
   applyQuality(w);
 }
 // Below this width the labels over heads would cover the room.
@@ -1068,7 +1109,7 @@ let doorLeaf;
 }
 /** Open the door while anyone is in the doorway or about to pass through. */
 function updateDoor(dt) {
-  const near = agents.concat(subs).some((a) => a.pos.x < -6.0 && Math.abs(a.pos.z - DOOR_Z) < 0.9);
+  const near = doorTrip || HALL.on || agents.concat(subs).some((a) => a.pos.x < -6.0 && Math.abs(a.pos.z - DOOR_Z) < 0.9);
   const to = near ? Math.PI * 0.48 : 0; // swings out into the hallway, so it never hides the doorway
   doorLeaf.rotation.y += (to - doorLeaf.rotation.y) * (1 - Math.exp(-dt * (near ? 7 : 4)));
 }
@@ -2717,7 +2758,7 @@ let dragging = false, draggedAt = 0;
 controls.addEventListener('start', () => (dragging = true));
 controls.addEventListener('end', () => { dragging = false; draggedAt = performance.now(); });
 function sceneBusy(now) {
-  if (intro < 1 || dive || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
+  if (intro < 1 || dive || HALL.on || doorTrip || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
   for (const a of agents.concat(subs)) {
     if (a.path.length || a.wait || a.t < a.cheerUntil || a.t < (a.oopsUntil ?? 0)) return true;
     if (a.appearAt !== undefined && a.t - a.appearAt < TELEPORT_POP_SEC) return true;
@@ -2998,7 +3039,8 @@ function renderTip() {
   } else if (p.key !== 'door' && p.key !== 'clock') {
     who = `<div class="who">${here.length ? `<b>${S.here}</b>` + here.slice(0, 4).map(row).join('') + (here.length > 4 ? `<div class="a">+${here.length - 4}</div>` : '') : S.nobody}</div>`;
   }
-  const diveBtn = p.key !== 'desk' || MINI ? ''
+  const diveBtn = p.key === 'door' && !MINI ? `<button class="dive" data-do="hall">${T.hall.out}</button>`
+    : p.key !== 'desk' || MINI ? ''
     : depth >= MAX_DEPTH ? `<button class="dive" disabled title="${esc(T.dive.maxDepth)}">${T.dive.deskBtn}</button>`
     : `<button class="dive">${gamingAt(p.desk) ? T.dive.peekBtn : T.dive.deskBtn}</button>`;
   spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}">×</button></div><p>${esc(text)}</p>${who}${diveBtn}`;
@@ -3033,6 +3075,7 @@ function updateTip(now) {
 }
 spotTip.addEventListener('click', (e) => {
   if (e.target.closest('.x')) closeTip();
+  else if (e.target.closest('[data-do="hall"]')) enterHall();
   else if (e.target.closest('.dive') && tipPlace?.desk) diveInto(tipPlace.desk, deskOwner(tipPlace.desk)?.name);
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTip(); });
@@ -3044,7 +3087,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX,
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   downAt = null;
-  if (dive) return;
+  if (dive || HALL.on || doorTrip) return;
   const a = agentAt(e.clientX, e.clientY);
   if (a) { closeTip(); return openCard(a); }
   const hit = placeAt(e.clientX, e.clientY);
@@ -3192,7 +3235,7 @@ function startDive(a) {
 }
 /** Into any desk's screen (a coworker's, or an empty one); a game can only be watched. */
 function diveInto(desk, name) {
-  if (dive || MINI || flip) return;
+  if (dive || MINI || flip || HALL.on || doorTrip) return;
   if (depth >= MAX_DEPTH) return nudgeBadge();
   takeCamera();
   const gamer = gamingAt(desk);
@@ -3365,6 +3408,7 @@ depthBadge.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.do === 'all') surfaceAll();
+  else if (b.dataset.do === 'hall') leaveHall(false);
   else surface();
 });
 // Esc closes an open card or bubble first (those listeners run after this one).
@@ -3506,7 +3550,7 @@ sideToast.id = 'side-toast';
 sideToast.className = 'panel';
 app.append(sideToast);
 function startFlip(dir) {
-  if (flip || dive || depth || MINI) return;
+  if (flip || dive || depth || MINI || HALL.on || doorTrip) return;
   if (Math.abs(flipAngle) < 0.002) aimFlip(); // (a pull under way has aimed already)
   closeCard();
   closeTip();
@@ -3538,10 +3582,11 @@ function updateFlip(dt) {
 // The wheel: a flip (a pinch, which the browser sends as ctrl + wheel, still zooms).
 let wheelAcc = 0, wheelQuietUntil = 0;
 renderer.domElement.addEventListener('wheel', (e) => {
+  if (HALL.on) { e.preventDefault(); e.stopImmediatePropagation(); return hallWheel(e); }
   if (e.ctrlKey) return;
   e.preventDefault();
   e.stopImmediatePropagation(); // not a zoom
-  if (flip || dive || depth || MINI || performance.now() < wheelQuietUntil) { wheelAcc = 0; return; }
+  if (flip || dive || depth || MINI || doorTrip || performance.now() < wheelQuietUntil) { wheelAcc = 0; return; }
   wheelAcc += e.deltaY;
   if (Math.abs(wheelAcc) > 80) {
     startFlip(Math.sign(wheelAcc));
@@ -3557,7 +3602,7 @@ const PULL_FLIP = 190;
 let pull = 0, pullY = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { pull = 0; pullY = e.clientY; });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (pullY === null || !e.buttons || flip || dive || depth || MINI) return;
+  if (pullY === null || !e.buttons || flip || dive || depth || MINI || HALL.on || doorTrip) return;
   const dy = e.clientY - pullY;
   pullY = e.clientY;
   const polar = controls.getPolarAngle();
@@ -3616,14 +3661,312 @@ sideModeBtn.addEventListener('click', () => {
 });
 let reseatAll = () => {}; // (set by the live office: it knows the seats)
 
+// ── Out of the door: a corridor that never ends ─────────────────
+// Double-click the office door (or the button in its bubble): the camera goes
+// up to the door, it swings open, and you step out into a corridor, seen
+// through your own eyes (a perspective camera, unlike the office's). It goes
+// on both ways for ever: doors either side, lights overhead, numbered rooms.
+// Most doors are locked (knock, and something happens); now and then light
+// leaks from under one: open it, and through it is... your office. Step in
+// and you're back. The further you walk, the stranger it gets. Esc, or the
+// badge's button, takes you straight back.
+const HALL_SEG = 4;                                      // metres between doors
+const HALL_W = 2.8, HALL_H = 3.0, HALL_EYE = 1.6;
+const HALL_SEGS = 26;                                    // built once, moved along as you walk
+const HALL = { on: false, s: 0, vel: 0, yaw: 0, pitch: 0, bob: 0, said: 0 };
+let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
+const hallSegs = [];
+let doorTrip = null;                                     // the walk to the office door, or back
+
+/** Every door's number and whether it opens (onto the office), from where it is. */
+const doorAt = (n, side) => {
+  let x = (n * 2 + (side > 0 ? 1 : 0)) | 0; // an integer scramble: about one door in six opens
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  const h = ((x ^ (x >>> 16)) >>> 0) % 97;
+  return { opens: n === 0 && side > 0 ? 'home' : h % 9 === 0, quip: h % 8, odd: h };
+};
+function plateText(n, side, far) {
+  if (n === 0 && side > 0) return T.hall.home;
+  const num = 100 + Math.abs(n) * 2 + (side > 0 ? 1 : 0);
+  if (far > 220) return ['1O1', '∞', '???', '404', 'ΩΩ', '-1', '0.5', '🌀'][doorAt(n, side).odd % 8]; // the numbers go strange
+  return (n < 0 ? 'B' : '') + num;
+}
+
+function buildHall() {
+  hallScene = new THREE.Scene();
+  hallScene.background = new THREE.Color(0xeee4f8);
+  hallScene.fog = new THREE.Fog(0xeee4f8, 5, 46);
+  hallCam = new THREE.PerspectiveCamera(66, aspect(), 0.05, 120);
+  hallHemi = new THREE.HemisphereLight(0xfff6ea, 0xcab8ee, 1.5);
+  hallScene.add(hallHemi);
+  hallLight = new THREE.PointLight(0xffe8c4, 7, 9, 1.6); // a warm light that goes along with you
+  hallScene.add(hallLight);
+  // A carpet with a pattern, shared by every stretch of floor.
+  const cc = document.createElement('canvas');
+  cc.width = cc.height = 128;
+  const cg = cc.getContext('2d');
+  cg.fillStyle = '#b9a3e3'; cg.fillRect(0, 0, 128, 128);
+  cg.fillStyle = '#a58cd9';
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { cg.beginPath(); cg.moveTo(i * 32 + 16, j * 32 + 4); cg.lineTo(i * 32 + 28, j * 32 + 16); cg.lineTo(i * 32 + 16, j * 32 + 28); cg.lineTo(i * 32 + 4, j * 32 + 16); cg.fill(); }
+  const carpetTex = new THREE.CanvasTexture(cc);
+  carpetTex.colorSpace = THREE.SRGBColorSpace;
+  carpetTex.wrapS = carpetTex.wrapT = THREE.RepeatWrapping;
+  carpetTex.repeat.set(2, 3);
+  const M = {
+    carpet: new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.95 }),
+    border: mat(0xe8d6b8), wall: mat(0xf2e9fb), wainscot: mat(0xdccdf0), rail: mat(0xffffff), ceiling: mat(0xfbf6ef),
+    lamp: new THREE.MeshBasicMaterial({ color: 0xfff3d6 }), frame: mat(0xffffff), knob: mat(0xffd36b),
+    leaves: [0x9fd3c7, 0xc9a27e, 0xf3b6c8, 0xa7c4ef, 0xe8cf8a].map((c) => mat(c)),
+    glow: new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.85 }),
+    dark: new THREE.MeshBasicMaterial({ color: 0x2a2440 }),
+  };
+  const G = {
+    floor: new THREE.PlaneGeometry(HALL_W, HALL_SEG), wallSide: new THREE.PlaneGeometry(1.48, HALL_H), wainsSide: new THREE.PlaneGeometry(1.48, 1.0),
+    wallOver: new THREE.PlaneGeometry(1.04, HALL_H - 2.36), railSide: new THREE.BoxGeometry(0.03, 0.06, 1.48),
+    room: new THREE.PlaneGeometry(1.1, 2.4),
+    lamp: new THREE.PlaneGeometry(0.7, 1.4), leaf: new THREE.BoxGeometry(0.06, 2.22, 0.95), jamb: new THREE.BoxGeometry(0.1, 2.25, 0.1),
+    head: new THREE.BoxGeometry(0.1, 0.12, 1.2), glow: new THREE.PlaneGeometry(0.9, 0.05), portal: new THREE.PlaneGeometry(0.95, 2.22),
+    plate: new THREE.PlaneGeometry(0.42, 0.16), knob: new THREE.SphereGeometry(0.045, 12, 10),
+  };
+  portalRT = new THREE.WebGLRenderTarget(360, 800);
+  portalCam = new THREE.PerspectiveCamera(70, 0.95 / 2.22, 0.1, 100); // standing in the office doorway, looking in
+  portalCam.position.set(-7.05, 2.05, DOOR_Z); // a little above head height, so nobody's hair fills the doorway
+  portalCam.lookAt(0, 0.5, DOOR_Z - 0.8);
+  const portalMat = new THREE.MeshBasicMaterial({ map: portalRT.texture });
+  for (let k = 0; k < HALL_SEGS; k++) {
+    const g = new THREE.Group();
+    const floor = new THREE.Mesh(G.floor, M.carpet); floor.rotation.x = -Math.PI / 2; g.add(floor);
+    const ceil = new THREE.Mesh(G.floor, M.ceiling); ceil.rotation.x = Math.PI / 2; ceil.position.y = HALL_H; g.add(ceil);
+    const lamp = new THREE.Mesh(G.lamp, M.lamp); lamp.rotation.x = Math.PI / 2; lamp.position.y = HALL_H - 0.01; g.add(lamp);
+    g.userData.lamp = lamp;
+    const doors = [];
+    for (const side of [-1, 1]) {
+      const x = side * HALL_W / 2;
+        // the wall, in three pieces round a doorway (so an open door shows what's behind it)
+      for (const zc of [-1.26, 1.26]) {
+        const w = new THREE.Mesh(G.wallSide, M.wall); w.rotation.y = -side * Math.PI / 2; w.position.set(x, HALL_H / 2, zc); g.add(w);
+        const wa = new THREE.Mesh(G.wainsSide, M.wainscot); wa.rotation.y = -side * Math.PI / 2; wa.position.set(x - side * 0.002, 0.5, zc); g.add(wa);
+        const r = new THREE.Mesh(G.railSide, M.rail); r.position.set(x - side * 0.015, 1.0, zc); g.add(r);
+      }
+      const over = new THREE.Mesh(G.wallOver, M.wall); over.rotation.y = -side * Math.PI / 2; over.position.set(x, 2.36 + (HALL_H - 2.36) / 2, 0); g.add(over);
+      // the door: jambs, head, a leaf on a hinge, a knob, a number plate, light under it (some)
+      const d = new THREE.Group();
+      d.position.set(x - side * 0.01, 0, 0);
+      for (const z of [-0.52, 0.52]) { const j = new THREE.Mesh(G.jamb, M.frame); j.position.set(0, 1.125, z); d.add(j); }
+      const head = new THREE.Mesh(G.head, M.frame); head.position.set(0, 2.3, 0); d.add(head);
+      const dark = new THREE.Mesh(G.room, M.dark); dark.rotation.y = -side * Math.PI / 2; dark.position.set(side * 0.3, 1.18, 0); d.add(dark);
+      const portal = new THREE.Mesh(G.portal, portalMat); portal.rotation.y = -side * Math.PI / 2; portal.position.set(side * 0.06, 1.11, 0); portal.visible = false; d.add(portal);
+      const hinge = new THREE.Group(); hinge.position.set(0, 0, 0.475 * side); d.add(hinge);
+      const leaf = new THREE.Mesh(G.leaf, M.leaves[0]); leaf.position.set(0, 1.11, -0.475 * side); hinge.add(leaf); // up to the head, no gap
+      const knob = new THREE.Mesh(G.knob, M.knob); knob.position.set(-side * 0.05, 1.0, -0.85 * side); hinge.add(knob);
+      const glow = new THREE.Mesh(G.glow, M.glow); glow.rotation.y = -side * Math.PI / 2; glow.position.set(-side * 0.04, 0.03, 0); d.add(glow);
+      const pc = document.createElement('canvas'); pc.width = 210; pc.height = 80;
+      const plateTex = new THREE.CanvasTexture(pc); plateTex.colorSpace = THREE.SRGBColorSpace;
+      const plate = new THREE.Mesh(G.plate, new THREE.MeshBasicMaterial({ map: plateTex }));
+      plate.rotation.y = -side * Math.PI / 2; plate.position.set(-side * 0.06, 2.55, 0); d.add(plate);
+      g.add(d);
+      doors.push({ side, d, hinge, leaf, portal, glow, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 });
+    }
+    g.userData.doors = doors;
+    g.userData.n = null;
+    hallScene.add(g);
+    hallSegs.push(g);
+    g.userData.M = M;
+  }
+}
+/** Put the corridor's pieces where they are around you (it repeats for ever). */
+function layHall() {
+  const here = Math.round(HALL.s / HALL_SEG);
+  const far = Math.abs(HALL.s);
+  for (let k = 0; k < HALL_SEGS; k++) {
+    const n = here - 6 + k;
+    const g = hallSegs[k];
+    g.position.z = -n * HALL_SEG;
+    if (g.userData.n === n && g.userData.farBand === (far > 220)) continue;
+    g.userData.n = n;
+    g.userData.farBand = far > 220;
+    for (const door of g.userData.doors) {
+      const info = doorAt(n, door.side);
+      door.n = n;
+      door.info = info;
+      door.open = door.want = 0;
+      door.hinge.rotation.y = 0;
+      door.portal.visible = false;
+      door.glow.visible = !!info.opens;
+      door.leaf.material = g.userData.M.leaves[info.odd % g.userData.M.leaves.length];
+      const c = door.plate.getContext('2d');
+      c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 210, 80);
+      c.strokeStyle = '#c9b48d'; c.lineWidth = 6; c.strokeRect(3, 3, 204, 74);
+      c.fillStyle = '#6b5a3e'; c.font = `700 ${info.opens === 'home' ? 34 : 40}px -apple-system, "PingFang SC", sans-serif`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(plateText(n, door.side, far), 105, 42);
+      door.plateTex.needsUpdate = true;
+    }
+  }
+}
+
+let hallBadgeSaid = '';
+function hallBadge(line) {
+  const D = T.hall;
+  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}`;
+  if (key === hallBadgeSaid && !depthBadge.hidden) return;
+  hallBadgeSaid = key;
+  depthBadge.hidden = false;
+  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button></div>`;
+  placeBadge();
+}
+/** Things you notice the further you go (by metres walked from your door). */
+const HALL_MILES = [15, 40, 80, 140, 220, 320, 500];
+function hallMilestones() {
+  const far = Math.abs(HALL.s);
+  let i = HALL.said;
+  while (i < HALL_MILES.length && far >= HALL_MILES[i]) i++;
+  if (i !== HALL.said) { HALL.said = i; HALL.line = T.hall.lines[i]; }
+}
+
+/** Walk up to the office door; it opens; out you go. */
+function enterHall() {
+  if (HALL.on || doorTrip || dive || depth || flip || MINI) return;
+  if (!hallScene) buildHall();
+  takeCamera();
+  const look = new THREE.Vector3(-7.25, 1.2, DOOR_Z);
+  const to = { pos: look.clone().add(new THREE.Vector3(0.4, 0, 0)), look, zoom: Math.max(view() / 2.5, (view() * aspect()) / 1.3) };
+  doorTrip = { t: 0, out: true, from: nowPose(), to };
+}
+function leaveHall(through) {
+  if (!HALL.on) return;
+  flashOnce();
+  HALL.on = false;
+  depthBadge.hidden = true;
+  doorTrip = { t: 0, out: false, from: overviewPose(1.9), to: overviewPose(), through };
+}
+function updateDoorTrip(dt) {
+  if (!doorTrip) return false;
+  doorTrip.t += dt;
+  if (doorTrip.out) {
+    const k = Math.min(1, doorTrip.t / 1.4);
+    poseAt(doorTrip.from, doorTrip.to, ease(k), Math.pow(k, 2));
+    if (k >= 1) {
+      flashOnce();
+      doorTrip = null;
+      Object.assign(HALL, { on: true, s: 0.2, vel: 0, yaw: -Math.PI / 2, pitch: 0, said: 0, line: T.hall.lines[0], turn: 0 });
+      for (const g of hallSegs) g.userData.n = null;
+      layHall();
+      hallBadge();
+    }
+  } else {
+    const k = Math.min(1, doorTrip.t / 1.0);
+    poseAt(doorTrip.from, doorTrip.to, ease(k));
+    if (k >= 1) {
+      const through = doorTrip.through;
+      doorTrip = null;
+      giveCameraBack();
+      if (through) { sideToast.textContent = T.hall.backAgain; sideToast.classList.remove('go'); void sideToast.offsetWidth; sideToast.classList.add('go'); }
+    }
+  }
+  return true;
+}
+
+// Walking: the wheel or W/S (arrows); looking: drag, or A/D.
+const hallKeys = new Set();
+addEventListener('keydown', (e) => {
+  if (!HALL.on) return;
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); leaveHall(false); return; }
+  hallKeys.add(e.key.toLowerCase());
+}, true);
+addEventListener('keyup', (e) => hallKeys.delete(e.key.toLowerCase()));
+function hallWheel(e) { HALL.vel += -e.deltaY * 0.012; }
+let hallDrag = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { if (HALL.on) hallDrag = { x: e.clientX, y: e.clientY, moved: 0 }; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!HALL.on || !hallDrag || !e.buttons) return;
+  const dx = e.clientX - hallDrag.x, dy = e.clientY - hallDrag.y;
+  hallDrag.x = e.clientX; hallDrag.y = e.clientY;
+  hallDrag.moved += Math.abs(dx) + Math.abs(dy);
+  HALL.yaw += dx * 0.005;
+  HALL.pitch = Math.max(-0.45, Math.min(0.35, HALL.pitch - dy * 0.004));
+});
+const hallRay = new THREE.Raycaster();
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!HALL.on || !hallDrag) return;
+  const moved = hallDrag.moved;
+  hallDrag = null;
+  if (moved > 6) return;
+  // A click: a door?
+  const rect = renderer.domElement.getBoundingClientRect();
+  rayV.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  hallRay.setFromCamera(rayV, hallCam);
+  const hit = hallRay.intersectObjects(hallSegs, true)[0];
+  if (!hit || hit.distance > 9) return;
+  for (const g of hallSegs) for (const door of g.userData.doors) {
+    let o = hit.object, mine = false;
+    while (o) { if (o === door.d) mine = true; o = o.parent; }
+    if (!mine) continue;
+    if (!door.info.opens) {
+      door.shake = 0.5; // locked: it rattles
+      HALL.line = T.hall.locked[door.info.quip];
+      return hallBadge();
+    }
+    if (door.open > 0.6) return leaveHall(door.info.opens !== 'home'); // through the open door: the office
+    door.want = 1;
+    HALL.line = door.info.opens === 'home' ? T.hall.homeOpen : T.hall.peek;
+    return hallBadge();
+  }
+});
+
+function updateHall(dt, t) {
+  // walking
+  const fwd = (hallKeys.has('w') || hallKeys.has('arrowup') ? 1 : 0) - (hallKeys.has('s') || hallKeys.has('arrowdown') ? 1 : 0);
+  HALL.vel += fwd * dt * 9;
+  HALL.yaw += ((hallKeys.has('d') || hallKeys.has('arrowright') ? 1 : 0) - (hallKeys.has('a') || hallKeys.has('arrowleft') ? 1 : 0)) * dt * 1.6;
+  HALL.vel = Math.max(-5, Math.min(5, HALL.vel)) * Math.exp(-dt * 3.2);
+  // On the way out of the door you turn to face down the corridor.
+  if (HALL.turn < 1) { HALL.turn = Math.min(1, HALL.turn + dt / 0.9); HALL.yaw = (-Math.PI / 2) * (1 - ease(HALL.turn)); }
+  // The corridor only runs one way: looking at a door, you still stroll along it (backwards only when facing back).
+  HALL.s += HALL.vel * dt * (Math.cos(HALL.yaw) < -0.3 ? -1 : 1);
+  HALL.bob += Math.abs(HALL.vel) * dt * 2.4;
+  hallCam.position.set(0, HALL_EYE + Math.sin(HALL.bob) * 0.03, -HALL.s);
+  hallCam.rotation.set(HALL.pitch, -HALL.yaw, 0, 'YXZ');
+  hallLight.position.set(0, HALL_H - 0.3, -HALL.s - 1.2);
+  layHall();
+  hallMilestones();
+  // further on, the lights flicker
+  const far = Math.abs(HALL.s);
+  const flick = far > 80 ? (Math.sin(t * 23) * Math.sin(t * 7.3) > 0.55 ? 0.35 : 1) : 1;
+  hallHemi.intensity = 1.5 * flick * (far > 320 ? 0.75 : 1);
+  hallScene.fog.far = far > 320 ? 30 : 46;
+  // doors: opening, rattling
+  for (const g of hallSegs) for (const door of g.userData.doors) {
+    door.open += (door.want - door.open) * (1 - Math.exp(-dt * 5));
+    door.hinge.rotation.y = -door.open * 1.35; // swings away from the corridor
+    door.portal.visible = door.open > 0.05;
+    if (door.shake > 0) { door.shake = Math.max(0, door.shake - dt); door.hinge.rotation.y = Math.sin(door.shake * 60) * 0.04 * door.shake; }
+  }
+  hallBadge(); // (redraws only when the metres or the line change)
+}
+/** The office through the open doors: drawn from the office doorway each frame. */
+function drawPortal() {
+  if (!hallSegs.some((g) => g.userData.doors.some((d) => d.portal.visible))) return;
+  renderer.getClearColor(clearWas);
+  const alphaWas = renderer.getClearAlpha();
+  renderer.setClearColor(FEED_BG, 1); // the office's own pale sky behind the room, not black
+  renderer.setRenderTarget(portalRT);
+  renderer.render(scene, portalCam);
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(clearWas, alphaWas);
+}
+
 // In the Mac app's mini window a double-click opens the full office.
 renderer.domElement.addEventListener('dblclick', (e) => {
   if (MINI) { if (IN_APP) toApp({ type: 'showOffice' }); return; }
+  if (HALL.on || doorTrip || dive || flip) return;
   // A double-click on a coworker at its computer, or on a desk: into the screen.
   const a = agentAt(e.clientX, e.clientY);
   if (a) return startDive(a);
   const hit = placeAt(e.clientX, e.clientY);
   if (hit?.place.desk) diveInto(hit.place.desk, deskOwner(hit.place.desk)?.name);
+  else if (hit?.place.key === 'door') enterHall();
 });
 let hoverAt = 0;
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -4080,8 +4423,8 @@ function frame(now = performance.now()) {
     camera.zoom = 0.55 + 0.45 * (1 - Math.pow(1 - intro, 3));
     camera.updateProjectionMatrix();
   }
-  if (updateDive(dt)) {
-    // the flight into (or out of) a screen has the camera
+  if (updateDive(dt) || updateDoorTrip(dt) || HALL.on) {
+    // a flight (into a screen, out of the door) or the corridor has the camera
   } else {
     if (!userTook) {
       // (level 5 inside the screens: the floor sways)
@@ -4154,6 +4497,13 @@ function frame(now = performance.now()) {
     }
     for (const d of DESKS) d.mug.position.y = 1.25 + Math.sin(t * 1.6 + d.x) * 0.1;
     if (Math.random() < dt * 16) mote();
+  }
+  if (HALL.on) {
+    // Out in the corridor: that's what you see (the office carries on unseen).
+    updateHall(dt, t);
+    drawPortal();
+    renderer.render(hallScene, hallCam);
+    return;
   }
   drawFeed();
   renderer.render(scene, camera);
