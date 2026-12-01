@@ -595,20 +595,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   /// "Mini window", in the title bar right next to the traffic lights.
   private func miniButton() -> NSTitlebarAccessoryViewController {
-    let b = NSButton(title: t("Mini window", "缩成小窗"), target: self, action: #selector(switchToMini))
+    // A white pill with dark text: it sits on the office's light background,
+    // where the system's see-through title-bar style was hard to read.
+    let ink = NSColor(red: 0.29, green: 0.24, blue: 0.48, alpha: 1)
+    let b = NSButton(title: "", target: self, action: #selector(switchToMini))
+    b.attributedTitle = NSAttributedString(string: " " + t("Mini window", "缩成小窗"), attributes: [
+      .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: ink,
+    ])
     b.image = NSImage(systemSymbolName: "arrow.down.right.and.arrow.up.left", accessibilityDescription: nil)?
-      .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+      .withSymbolConfiguration(.init(pointSize: 10.5, weight: .bold))
+    b.contentTintColor = ink
     b.imagePosition = .imageLeading
-    b.bezelStyle = .recessed
-    b.controlSize = .small
-    b.font = .systemFont(ofSize: 11, weight: .medium)
+    b.isBordered = false
+    b.wantsLayer = true
+    b.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.92).cgColor
+    b.layer?.cornerRadius = 11
+    b.layer?.borderWidth = 1
+    b.layer?.borderColor = ink.withAlphaComponent(0.22).cgColor
     b.toolTip = t("Put the office away into the floating mini window (⌘1)", "收起大窗，回到浮在桌面上的小窗（⌘1）")
     b.translatesAutoresizingMaskIntoConstraints = false
-    let holder = NSView(frame: NSRect(x: 0, y: 0, width: b.fittingSize.width + 14, height: 28))
+    let width = b.fittingSize.width + 20
+    let holder = NSView(frame: NSRect(x: 0, y: 0, width: width + 10, height: 28))
     holder.addSubview(b)
     NSLayoutConstraint.activate([
       b.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 8),
       b.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+      b.widthAnchor.constraint(equalToConstant: width),
+      b.heightAnchor.constraint(equalToConstant: 22),
     ])
     let acc = NSTitlebarAccessoryViewController()
     acc.view = holder
