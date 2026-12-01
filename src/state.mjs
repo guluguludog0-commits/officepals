@@ -255,7 +255,7 @@ function applyEvent(state, ev, ts) {
 }
 
 /** `idleSince`: when the session last finished working (null while it works),
- *  so every page shows the same: someone idle for long is dozing. */
+ *  so every page shows the same: someone idle for long is on its phone. */
 function markIdle(s, ts) {
   s.idleSince = s.phase === 'idle' ? (s.idleSince ?? ts) : null;
 }

@@ -70,6 +70,24 @@
      over heads, so you can see what everyone is doing. */
   body.compact .tag { display: none !important; }
   /* The card for a coworker you clicked. */
+  /* A place you clicked: what happens there, and who's there now. */
+  #spot-tip { position: absolute; z-index: 21; width: 260px; max-width: calc(100% - 16px); padding: 11px 13px 10px; font-size: 12px;
+    pointer-events: auto; transform: translate(-50%, calc(-100% - 14px)); color: #4a4560; }
+  #spot-tip::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px;
+    background: inherit; border-right: 1px solid rgba(255, 255, 255, 0.7); border-bottom: 1px solid rgba(255, 255, 255, 0.7); transform: rotate(45deg); }
+  #spot-tip.below { transform: translate(-50%, 14px); }
+  #spot-tip.below::after { top: -7px; bottom: auto; transform: rotate(225deg); }
+  #spot-tip .head { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 13.5px; color: #3d3654; }
+  #spot-tip .sub { font-weight: 500; font-size: 11px; color: #8f86b8; }
+  #spot-tip .x { margin-left: auto; border: 0; background: none; font-size: 17px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 2px; }
+  #spot-tip p { margin: 6px 0 0; line-height: 1.5; }
+  #spot-tip .who { margin-top: 7px; padding-top: 6px; border-top: 1px dashed rgba(143, 134, 184, 0.35); font-size: 11.5px; }
+  #spot-tip .who b { color: #7a6aa8; font-weight: 600; }
+  #spot-tip .who .a { display: flex; gap: 5px; align-items: baseline; margin-top: 2px; }
+  #spot-tip .who .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; transform: translateY(-1px); }
+  #spot-tip .who .st { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  body.compact #spot-tip { width: 220px; font-size: 11px; padding: 8px 10px; }
+  body.compact #spot-tip p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   #card { position: absolute; top: 112px; right: 26px; width: 300px; max-height: calc(100% - 280px); overflow: auto;
     padding: 14px 16px 12px; z-index: 20; pointer-events: auto; font-size: 12.5px; }
   #card .head { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; }
@@ -260,6 +278,23 @@ const STRINGS = {
       stop: '🛑 停掉任务', watch: '👀 盯着输出', shot: '📸 截图', browse: '🌐 操作网页', repo: '🌿 处理 PR/Issue', db: '🗄 查数据库',
       term: '🖥 终端', docs: '🌐 查资料', files: '📂 翻文件', session: '🧑‍🤝‍🧑 安排会话', bugs: '🐞 查线上报错', design: '🎨 看设计稿', other: '🔌 用工具' },
     turnFor: (d) => `这一轮已经干了 ${d}`,
+    spots: {
+      files: ['📚 书架', '查资料、看代码的地方', 'Agent 读文件、搜索代码、看目录时，会来书架前翻书。看到有人站在这里，说明它正在了解你的项目、找要改的地方。'],
+      plan: ['🗒 白板', '写计划、看进度', 'Agent 制定或更新待办清单时，会走到白板前写下来。每个人的便利贴是自己的颜色，从「待办」挪到「进行中」再到「已完成」，一眼看出它做到第几步。'],
+      web: ['🌐 地球仪', '上网查资料', 'Agent 搜索网页、打开网址、用联网工具时，会站在地球仪旁边，比如查文档、找报错的解决办法。'],
+      test: ['🧪 测试台', '跑测试', 'Agent 运行测试时来这里。旁边的信号灯：黄灯闪表示测试在跑，变绿是通过，变红是没通过。'],
+      terminal: ['🖥 服务器机柜', '构建、执行命令', '构建项目、运行脚本、执行其他终端命令时，Agent 在机柜前操作，机柜上的指示灯会闪得更快。'],
+      mail: ['📮 邮筒', '提交代码（git）', 'Agent 用 git 提交、推送、查看改动时，会来邮筒投信，邮筒的小红旗会竖起来。'],
+      boxes: ['📦 纸箱堆', '安装依赖', 'Agent 安装依赖包（npm install、pip install 等）时，会来这里搬箱子。'],
+      desk: ['💻 工位', '写代码、想问题', '每个 Agent 有自己的工位：改代码、写文件时坐在这里打字，屏幕亮起来、代码在滚；想下一步时也坐在这里。空闲太久，它会回工位玩手机摸鱼。'],
+      you: ['🎀 你的工位', '谁在等你', 'Agent 需要你批准或回答问题时，会瞬间出现在这里挥手：20 秒冒汗，1 分钟冒蒸汽，3 分钟罢工。有人等你时台灯会亮。看到这里有人，就回终端处理一下吧。'],
+      coffee: ['☕ 咖啡角', '休息区', '一轮工作做完、等你下一个指令时，Agent 会来喝咖啡，有时找同事聊天。在这里的都是闲着的，可以给它派新活了。'],
+      sofa: ['🛋 沙发', '歇一会儿', '空闲的同事会来坐一会儿，一次只坐一个人。工位坐满时，多出来的同事也会坐在这里看资料。'],
+      window: ['🪟 窗边', '伸个懒腰', '空闲的同事会来窗边伸懒腰。窗外的天色跟着办公室的时间变化，有白天也有黑夜。'],
+      door: ['🚪 门', '上班、下班', '开一个新会话，就有新同事从这里走进来；会话结束，它从这里下班离开。工位和备用位置都满了时，新会话会在门外排队。'],
+      clock: ['🕐 墙上的钟', '办公室时间', '默认是办公室时间：现实 1 分钟等于办公室 1 小时，24 分钟过完一整天。左上角的按钮可以换成你电脑上的时间。'],
+      here: '现在在这里', nobody: '现在没人在这里', deskOf: (n) => `${n} 的工位`, freeDesk: '这个工位现在空着',
+    },
     card: { turn: '这一轮', lastTurn: '上一轮用时', steps: '待办进度', waited: '等过你', onDuty: '在岗', tools: '这一轮用过的工具',
       noTools: '这一轮还没用过工具', times: (n, d) => `${n} 次 · 共 ${d}`, never: '还没等过', none: '—', close: '关闭（Esc）',
       waitingNow: (what, d) => `⏳ ${what} · 已等 ${d}` },
@@ -273,7 +308,7 @@ const STRINGS = {
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', goingHome: '👋 下班啦',
     timeOffice: '🕘 办公室时间', timeReal: '🕰 现实时间', timeHint: '昼夜跟着什么走：办公室墙上的钟（1 分钟 = 1 小时，24 分钟一整天），或你电脑的真实时间。点一下切换',
-    idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 在沙发上歇会儿', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', doze: '💤 等太久，打个盹' }, boardCols: ['待办', '进行中', '已完成'],
+    idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 在沙发上歇会儿', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', phone: '📱 等太久，玩手机摸鱼' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
@@ -311,6 +346,23 @@ const STRINGS = {
       repo: '🌿 PRs & issues', db: '🗄 Querying a database', term: '🖥 Terminal', docs: '🌐 Reading docs', files: '📂 Going through files',
       session: '🧑‍🤝‍🧑 Organising sessions', bugs: '🐞 Checking error reports', design: '🎨 Reading a design', other: '🔌 Using a tool' },
     turnFor: (d) => `Working on this for ${d}`,
+    spots: {
+      files: ['📚 Bookshelf', 'Reading up', 'Agents come here when they read files, search the code or list folders. Someone at the bookshelf is getting to know your project and finding what to change.'],
+      plan: ['🗒 Whiteboard', 'Plans and progress', 'When an agent writes or updates its to-do list, it walks up and writes it here. Each one has its own colour of sticky notes, moving from "to do" to "doing" to "done": you see at a glance how far it got.'],
+      web: ['🌐 Globe', 'Looking things up online', 'Agents stand by the globe when they search the web, open a page or use an online tool: reading docs, looking up an error.'],
+      test: ['🧪 Test bench', 'Running the tests', 'Agents come here to run the tests. The signal tower blinks yellow while they run, then turns green when they pass and red when they fail.'],
+      terminal: ['🖥 Server rack', 'Builds and commands', 'Building the project, running a script, any other shell command: agents work at the rack, and its lights blink faster.'],
+      mail: ['📮 Mailbox', 'Git', 'Committing, pushing, looking at changes: agents post a letter here, and the little red flag goes up.'],
+      boxes: ['📦 Box pile', 'Installing packages', 'Installing dependencies (npm install, pip install, …): agents carry a box from here.'],
+      desk: ['💻 Desk', 'Writing code, thinking', 'Every agent has its own desk: it types here while it edits code or writes files (the screen lights up, code scrolls), and thinks here about what to do next. Idle for long, it comes back to scroll its phone.'],
+      you: ['🎀 Your desk', 'Who needs you', 'When an agent needs your approval or an answer, it pops up here and waves: sweats after 20 s, steams after a minute, goes on strike after 3. The lamp lights up while someone waits. Anyone here? Answer them in your terminal.'],
+      coffee: ['☕ Coffee corner', 'Taking a break', 'Done with a turn and waiting for your next prompt, agents have a coffee here, sometimes a chat. Whoever is here is free for a new task.'],
+      sofa: ['🛋 Sofa', 'A short rest', 'Idle coworkers sit here for a while, one at a time. When all desks are taken, one more coworker works here, reading.'],
+      window: ['🪟 Window', 'A stretch', 'Idle coworkers come for a stretch by the window. The sky outside follows the office clock, day and night.'],
+      door: ['🚪 Door', 'Clocking in and out', 'Start a session and a new coworker walks in here; end it and they leave. When every desk and spare place is taken, new sessions wait outside.'],
+      clock: ['🕐 Wall clock', 'Office time', "Office time by default: one real minute is an office hour, a whole day in 24 minutes. The button at the top left switches to your computer's clock."],
+      here: 'Here now', nobody: 'Nobody here right now', deskOf: (n) => `${n}'s desk`, freeDesk: 'This desk is free',
+    },
     card: { turn: 'This turn', lastTurn: 'Last turn took', steps: 'To-do progress', waited: 'Waited on you', onDuty: 'On duty', tools: 'Tools used this turn',
       noTools: 'No tools yet this turn', times: (n, d) => `${n}× · ${d} in all`, never: 'Never yet', none: '—', close: 'Close (Esc)',
       waitingNow: (what, d) => `⏳ ${what} · waiting ${d}` },
@@ -324,7 +376,7 @@ const STRINGS = {
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', goingHome: '👋 Heading home',
     timeOffice: '🕘 Office time', timeReal: '🕰 Real time', timeHint: "What day and night follow: the office's wall clock (a minute an hour, a day in 24 minutes) or your computer's time. Click to switch",
-    idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 Taking a break on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', doze: '💤 Waited so long it dozed off' }, boardCols: ['To do', 'Doing', 'Done'],
+    idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 Taking a break on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', phone: '📱 Waited so long, scrolling its phone' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
@@ -1135,10 +1187,10 @@ function freeSlot(key, me) {
   return slots[i ?? order[0]];
 }
 // Between turns: a few things to do, changed every IDLE_SWITCH_SEC or so;
-// after DOZE_AFTER_SEC with nothing to do it goes back to its desk and dozes
+// after PHONE_AFTER_SEC with nothing to do it goes back to its desk and scrolls its phone
 // (and stays put, which also lets the office draw less).
-const IDLE_ANIMS = new Set(['sip', 'lounge', 'stretch', 'chat', 'doze']);
-const IDLE_SWITCH_SEC = [45, 90], DOZE_AFTER_SEC = 8 * 60;
+const IDLE_ANIMS = new Set(['sip', 'lounge', 'stretch', 'chat', 'phone']);
+const IDLE_SWITCH_SEC = [45, 90], PHONE_AFTER_SEC = 8 * 60;
 const WINDOW_SPOTS = [new THREE.Vector3(0.35, 0, -4.2), new THREE.Vector3(1.45, 0, -4.2)];
 // Idle and standing still where it meant to be: someone you can chat with.
 const settledIdle = (a) => agents.includes(a) && a.idling && !a.wait && !a.exiting && !a.intent && a.path.length === 0;
@@ -1213,8 +1265,18 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   parcel.position.set(0, 0.74, 0.42);
   parcel.visible = false;
   body.add(parcel);
+  const phone = new THREE.Group();                                             // for slacking off
+  phone.add(rbox(0.13, 0.22, 0.025, 0.02, 0x3b3752));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.18), new THREE.MeshBasicMaterial({ color: 0xbfe2ff }));
+  glow.rotation.y = Math.PI; // the screen faces its owner
+  glow.position.z = -0.0135;
+  phone.add(glow);
+  phone.position.set(0, 0.74, 0.34);
+  phone.rotation.x = 0.75; // the screen tilted up towards its face
+  phone.visible = false;
+  body.add(phone);
   root.scale.setScalar(scale);
-  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, mats: [], height: 1.55 };
+  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, phone, mats: [], height: 1.55 };
 }
 
 // Little effect particles (sweat, steam, puffs)
@@ -1225,23 +1287,24 @@ function particle(pos, { color, r, vel, life, grow = 0, gravity = 0, opacity = 0
   scene.add(m);
   particles.push({ m, vel, life, age: 0, grow, gravity, opacity });
 }
-// Little "z"s floating up from a dozing coworker.
-const zTex = (() => {
+// Little reactions floating up from a coworker on its phone.
+const EMOTES = ['😂', '❤️', '👍', '✨', '🤣'];
+const emoteTex = EMOTES.map((e) => {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = '#8f86b8';
-  g.font = '800 52px -apple-system, sans-serif';
+  g.font = '46px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('z', 32, 34);
+  g.fillText(e, 32, 36);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
-})();
+});
 const zs = [];
-function zzz(pos) {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }));
+function emote(pos) {
+  const map = emoteTex[Math.floor(Math.random() * emoteTex.length)];
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
   m.position.copy(pos);
   m.scale.setScalar(0.22);
   scene.add(m);
@@ -1299,7 +1362,7 @@ function sparkle(pos, color) {
 const TELEPORT_POP_SEC = 0.4;
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
-const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'doze', 'lounge']);
+const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'phone', 'lounge']);
 /** Work "at its desk" for someone whose place has no desk (more sessions than
  *  desks): at the whiteboard it writes on the board; on the sofa, or a step
  *  back from the board, it reads. Typing on thin air looked odd. */
@@ -1403,7 +1466,7 @@ class Agent {
   /** Procedural pose for one frame (the original chibi animation). */
   pose(name, dt) {
     this.currentName = name;
-    const { body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup } = this.ch;
+    const { body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, phone } = this.ch;
     const T = this.t;
     let armLx = 0, armRx = 0, armLz = 0, armRz = 0, legLx = 0, legRx = 0, bob = 0, headYaw = 0;
     const sit = this.sitK ?? 0;
@@ -1411,6 +1474,7 @@ class Agent {
     envelope.visible = false;
     parcel.visible = false;
     cup.visible = false;
+    phone.visible = false;
     let headPitch = 0;
     switch (name) {
       case 'walk':
@@ -1481,12 +1545,19 @@ class Agent {
         armRx = -0.7 + Math.sin(T * 4.5) * 0.35; armRz = 0.25 + Math.sin(T * 2.3) * 0.15;
         headYaw = Math.sin(T * 1.7) * 0.18; headPitch = Math.max(0, Math.sin(T * 3.1)) * 0.12;
         break;
-      case 'doze':
-        // nodding off: the head drops, jerks up, drops again
-        headPitch = 0.35 + Math.sin(T * 0.7) * 0.12 - (Math.sin(T * 0.23) > 0.97 ? 0.3 : 0);
-        armLx = armRx = -0.9;
-        bob = Math.sin(T * 1.1) * 0.01;
+      case 'phone': {
+        // slacking off: phone in both hands, head down, thumb scrolling;
+        // now and then something funny (a little shake of laughter)
+        phone.visible = true;
+        armLx = armRx = -1.25; armLz = 0.42; armRz = -0.42; // both hands in front, on the phone
+        const scroll = Math.max(0, Math.sin(T * 2.6)) ** 6;
+        armRx += scroll * 0.08;
+        const laugh = Math.sin(T * 0.37) > 0.93;
+        headPitch = 0.32 - (laugh ? 0.12 : 0) + Math.sin(T * 0.5) * 0.03;
+        headYaw = Math.sin(T * 0.21) * 0.08;
+        bob = laugh ? Math.abs(Math.sin(T * 18)) * 0.02 : 0;
         break;
+      }
       case 'post':
         // posting a letter: reaching into the mailbox
         armRx = -1.75 + Math.sin(T * 2.5) * 0.15; armLx = -0.3;
@@ -1774,13 +1845,13 @@ class Agent {
 
   /** The turn is over: off to the coffee corner, then whatever the idle loop
    *  picks. `idleSec`: how long it has been idle already (a page opening late);
-   *  long enough, and it's dozing at its desk. */
+   *  long enough, and it's at its desk on its phone. */
   goIdle(idleSec = 0) {
     this.thinkAt = null;
     this.planning = null;
     this.idleSince = this.t - idleSec;
     this.idleAct = null;
-    if (idleSec >= DOZE_AFTER_SEC) this.idleAct = this.doIdle('doze');
+    if (idleSec >= PHONE_AFTER_SEC) this.idleAct = this.doIdle('phone');
     else this.idleAct = this.doIdle('sip') ?? this.doIdle('lounge') ?? this.doIdle('stretch');
     if (!this.idleAct) {
       this.status = T.idle;
@@ -1813,7 +1884,7 @@ class Agent {
       if (!s) return null;
       spot = s.pos;
       face = Math.atan2(partner.pos.x - spot.x, partner.pos.z - spot.z);
-    } else if (act === 'doze') {
+    } else if (act === 'phone') {
       [spot, face] = [this.home, this.homeFace];
     } else {
       return null;
@@ -1822,7 +1893,7 @@ class Agent {
     this.intend(spot, face, act);
     this.idling = true; // after intend, which clears it
     this.idleAct = act;
-    this.idleNext = this.t + (act === 'doze' ? Infinity : IDLE_SWITCH_SEC[0] + Math.random() * (IDLE_SWITCH_SEC[1] - IDLE_SWITCH_SEC[0]));
+    this.idleNext = this.t + (act === 'phone' ? Infinity : IDLE_SWITCH_SEC[0] + Math.random() * (IDLE_SWITCH_SEC[1] - IDLE_SWITCH_SEC[0]));
     // The one being talked to joins in once this one gets there (keepChatting).
     this.chatWith = partner;
     return act;
@@ -1844,9 +1915,9 @@ class Agent {
     else this.activity = null; // on its way somewhere else
   }
 
-  /** Next idle activity: something other than the last one; a doze once it's been long. */
+  /** Next idle activity: something other than the last one; the phone at its desk once it's been long. */
   nextIdle() {
-    if (this.t - this.idleSince >= DOZE_AFTER_SEC) return this.doIdle('doze');
+    if (this.t - this.idleSince >= PHONE_AFTER_SEC) return this.doIdle('phone');
     const options = ['sip', 'lounge', 'stretch', 'chat'].filter((x) => x !== this.idleAct).sort(() => Math.random() - 0.5);
     for (const act of options) if (this.doIdle(act)) return act;
     this.idleNext = this.t + IDLE_SWITCH_SEC[0];
@@ -1966,11 +2037,11 @@ class Agent {
     const seated = !this.sub && !walking && seatHere && SIT_ANIMS.has(anim) && seatAt(seatHere);
     this.sitK = (this.sitK ?? 0) + ((seated ? 1 : 0) - (this.sitK ?? 0)) * (1 - Math.exp(-dt * 10));
     this.pose(anim, dt);
-    if (anim === 'doze') {
-      this.zT = (this.zT ?? 0) - dt;
+    if (anim === 'phone') {
+      this.zT = (this.zT ?? 2 + Math.random() * 4) - dt;
       if (this.zT <= 0) {
-        this.zT = 1.6;
-        zzz(this.pos.clone().add(new THREE.Vector3(0.25, 1.75 + (this.sitK ?? 0) * SIT_LIFT, 0)));
+        this.zT = 4 + Math.random() * 5;
+        emote(this.pos.clone().add(new THREE.Vector3(0.25, 1.75 + (this.sitK ?? 0) * SIT_LIFT, 0)));
       }
     }
     // Step aside for anyone close by while walking (seated agents stay put).
@@ -2551,21 +2622,129 @@ function agentAt(clientX, clientY) {
   }
   return best;
 }
-// A click (not a drag to turn the camera) picks a coworker, or closes the card.
+// ── The places in the office: click one for what happens there ────
+// Each is a box in the room (x, y, z ranges); a click finds the surface under
+// the pointer and the place whose box holds it. `at` lists where its people
+// stand, for "here now".
+const box3 = (x0, x1, y0, y1, z0, z1) => new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
+const PLACES = [
+  { key: 'files', box: box3(-5.7, -3.1, 0, 2.6, -5.25, -4.45), at: () => stationSlots('files') },
+  { key: 'plan', box: box3(-7.3, -7.0, 1.2, 2.8, -3.55, -0.85), at: () => stationSlots('plan') },
+  { key: 'web', box: box3(-6.95, -5.85, 0, 1.95, 0.85, 1.95), at: () => stationSlots('web') },
+  { key: 'test', box: box3(2.9, 4.5, 0, 2.0, -5.1, -4.4), at: () => stationSlots('test') },
+  { key: 'terminal', box: box3(4.85, 6.15, 0, 2.4, -5.2, -3.95), at: () => stationSlots('terminal') },
+  { key: 'mail', box: box3(6.55, 7.3, 0, 1.45, 2.95, 3.65), at: () => stationSlots('mail') },
+  { key: 'boxes', box: box3(-2.3, -1.05, 0, 0.85, 4.55, 5.2), at: () => stationSlots('boxes') },
+  { key: 'you', box: box3(2.2, 5.0, 0, 1.75, 2.9, 4.95), at: () => YOU_SLOTS },
+  { key: 'coffee', box: box3(-7.0, -5.0, 0, 1.6, 3.85, 4.75), at: () => IDLE_SPOTS.map((p) => p.pos) },
+  { key: 'sofa', box: box3(5.75, 7.35, 0, 0.85, -1.0, 1.25), at: () => [SPARE_SEATS[0].spot] },
+  { key: 'window', box: box3(-0.75, 2.55, 1.1, 3.0, -5.25, -4.9), at: () => WINDOW_SPOTS },
+  { key: 'door', box: box3(-7.4, -6.9, 0, 2.35, DOOR_Z - DOOR_W / 2 - 0.1, DOOR_Z + DOOR_W / 2 + 0.1), at: () => [] },
+  { key: 'clock', box: box3(-2.25, -1.25, 2.05, 3.05, -5.3, -5.05), at: () => [] },
+  // The desks, each with its chair (on the side its agent sits).
+  ...DESKS.map((d) => {
+    const back = d.row === 'back', z = back ? -DESK_ROW_Z : DESK_ROW_Z;
+    return { key: 'desk', desk: d, box: back ? box3(d.x - 1.2, d.x + 1.2, 0, 1.7, z - 1.45, z + 0.62) : box3(d.x - 1.2, d.x + 1.2, 0, 1.7, z - 0.62, z + 1.45), at: () => [d.spot] };
+  }),
+];
+const raycaster = new THREE.Raycaster();
+const rayV = new THREE.Vector2();
+/** The place under the pointer, and the point on it (null for none). */
+function placeAt(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  rayV.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(rayV, camera);
+  const hit = raycaster.intersectObjects(scene.children, true).find((h) => h.object.visible && h.object !== ring && !h.object.userData.agent);
+  if (!hit) return null;
+  const place = PLACES.find((p) => p.box.containsPoint(hit.point));
+  return place ? { place, point: hit.point.clone() } : null;
+}
+
+const spotTip = document.createElement('div');
+spotTip.id = 'spot-tip';
+spotTip.className = 'panel';
+spotTip.hidden = true;
+app.append(spotTip);
+let tipPlace = null, tipPoint = null, tipDrawnAt = 0;
+
+const deskOwner = (desk) => [...deskOf].find(([, d]) => d === desk)?.[0] ?? null;
+/** Who is at the place now (standing still on one of its spots). */
+function peopleAt(place) {
+  if (place.key === 'desk') {
+    const owner = deskOwner(place.desk);
+    return owner && owner.pos.distanceTo(place.desk.spot) < 0.4 ? [owner] : [];
+  }
+  const spots = place.at();
+  return agents.concat(subs).filter((a) => !a.path.length && spots.some((p) => p.distanceTo(a.pos) < 0.45));
+}
+function renderTip() {
+  const p = tipPlace, S = T.spots;
+  const [title, sub, text] = S[p.key];
+  const here = peopleAt(p);
+  const row = (a) => `<div class="a"><span class="dot" style="background:${css(a.shirt)}"></span><span>${esc(a.name)}</span><span class="st">${esc(a.status ?? '')}</span></div>`;
+  let who = '';
+  if (p.key === 'desk') {
+    const owner = deskOwner(p.desk);
+    who = `<div class="who"><b>${owner ? esc(S.deskOf(owner.name)) : S.freeDesk}</b>${owner && here.length ? row(owner) : ''}</div>`;
+  } else if (p.key !== 'door' && p.key !== 'clock') {
+    who = `<div class="who">${here.length ? `<b>${S.here}</b>` + here.slice(0, 4).map(row).join('') + (here.length > 4 ? `<div class="a">+${here.length - 4}</div>` : '') : S.nobody}</div>`;
+  }
+  spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}">×</button></div><p>${esc(text)}</p>${who}`;
+}
+function openTip(place, point) {
+  closeCard();
+  tipPlace = place;
+  tipPoint = point;
+  spotTip.hidden = false;
+  renderTip();
+  tipDrawnAt = performance.now();
+  placeTip();
+}
+function closeTip() {
+  tipPlace = null;
+  spotTip.hidden = true;
+}
+/** Keep the bubble over the spot that was clicked (the camera drifts): above it, or below near the top. */
+function placeTip() {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pickV.copy(tipPoint).project(camera);
+  const x = ((pickV.x + 1) / 2) * rect.width, y = ((1 - pickV.y) / 2) * rect.height;
+  const half = spotTip.offsetWidth / 2;
+  spotTip.style.left = `${Math.max(half + 8, Math.min(rect.width - half - 8, x))}px`;
+  spotTip.style.top = `${y}px`;
+  spotTip.classList.toggle('below', y - spotTip.offsetHeight - 20 < 8);
+}
+function updateTip(now) {
+  if (!tipPlace) return;
+  placeTip();
+  if (now - tipDrawnAt > 500) { tipDrawnAt = now; renderTip(); }
+}
+spotTip.addEventListener('click', (e) => { if (e.target.closest('.x')) closeTip(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTip(); });
+
+// A click (not a drag to turn the camera) picks a coworker or a place, or
+// closes whatever is open.
 let downAt = null;
 renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX, e.clientY]));
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   downAt = null;
   const a = agentAt(e.clientX, e.clientY);
-  if (a) openCard(a);
-  else closeCard();
+  if (a) { closeTip(); return openCard(a); }
+  const hit = placeAt(e.clientX, e.clientY);
+  if (hit) return openTip(hit.place, hit.point);
+  closeCard();
+  closeTip();
 });
 // In the Mac app's mini window a double-click opens the full office.
 renderer.domElement.addEventListener('dblclick', () => { if (MINI && IN_APP) toApp({ type: 'showOffice' }); });
+let hoverAt = 0;
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (e.buttons) return;
-  renderer.domElement.style.cursor = agentAt(e.clientX, e.clientY) ? 'pointer' : '';
+  const now = performance.now();
+  if (now - hoverAt < 80) return; // a ray cast is cheap, but not on every mouse move
+  hoverAt = now;
+  renderer.domElement.style.cursor = agentAt(e.clientX, e.clientY) || placeAt(e.clientX, e.clientY) ? 'pointer' : '';
 });
 
 /** Each frame: keep the card fresh (twice a second) and the ring under its coworker. */
@@ -2588,7 +2767,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
@@ -3026,6 +3205,7 @@ function frame(now = performance.now()) {
   updateBoard(dt);
   updateDoor(dt);
   updateCard(now, t);
+  updateTip(now);
   for (const s of subs) s.update(dt);
   updateParticles(dt);
   updateZs(dt);
@@ -3040,7 +3220,7 @@ frame();
 
 // A hidden page draws no frames (a background tab, the app window that isn't
 // showing), but the office goes on: walks finish, idle coworkers move on and
-// doze. Without this, showing it again would show how things were when it
+// get on their phones. Without this, showing it again would show how things were when it
 // was hidden. Timers still run there, if slowly; nothing is drawn. (Calm
 // frames come at least FPS_EMPTY times a second, so a second without one
 // means nobody is drawing.)

@@ -16,13 +16,25 @@ A cozy 3D office for your Claude Code and Codex sessions. Each session is a litt
 
 ### Why
 
-Run three or four agents at once and you lose track: one is stuck on a permission prompt you never saw, one finished ten minutes ago, one is quietly running your tests. officepals puts them all in one small window you can keep in the corner of your screen:
+One Claude Code or Codex session is easy to follow: its terminal tells you everything. Run three or four at once and you lose track:
 
-- **Who needs you** — whoever is waiting walks to your desk, with what it wants and how risky it looks ("🔴 deletes files", "🟢 runs the tests"), and grows more impatient by the minute.
-- **What each one is doing** — reading, editing, testing, committing, installing, browsing, each in its own spot, with its to-do list on the whiteboard and a clock on how long this turn has run.
-- **When a long job is done** — a cheer, a chime, a notification.
+- one asked for permission to run a command; you never saw it, and it has been waiting for twenty minutes;
+- one finished ten minutes ago, and you think it's still busy;
+- one is running your tests, and you don't know whether to wait for it.
 
-Everything stays on your machine.
+With several agents, **the bottleneck is your attention**: they wait for you to approve, answer, or give the next prompt while you're in another window. Finding out means switching to each terminal and reading.
+
+officepals turns that into a glance. A small window in the corner of your screen shows who's working, who's done and who's waiting on you, by where each coworker is and what it's doing. No switching, no reading.
+
+### What it's worth
+
+1. **Agents stop waiting on you unnoticed.** Every minute an agent waits on you is wasted. Whoever is waiting walks to your desk, gets more and more impatient, and you hear about it; "kept waiting today" puts a number on it.
+2. **You know what kind of work each one is on** — testing, committing, installing, editing — from where it stands, not from reading logs.
+3. **Made for running several agents at once**, the way AI coding is heading: Claude Code and Codex, side by side.
+4. **Private.** It runs on your computer and sees only labels like "which tool, what kind of work". Your code, your commands and your conversations never leave it.
+5. **Waiting is less dull.** Coffee breaks, chats, slacking off on the phone, strikes: a little office you'll want to keep an eye on, and to show people.
+
+**What it doesn't do:** it doesn't show the exact lines changed or a command's output (your terminal does that), and you approve or answer in your terminal, not on a coworker. officepals tells you *what kind of work* and *whether it needs you*, the moment it does.
 
 ### Quick start
 
@@ -50,7 +62,8 @@ Prefer an app to a terminal? **officepals for Mac** (Apple Silicon) brings its o
 1. Download `officepals-<version>-arm64.dmg` from [Releases](https://github.com/guluguludog0-commits/officepals/releases) and drag officepals into Applications.
 2. The app isn't signed by Apple yet, so the first time macOS says it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** (once).
 3. It asks once to add the hooks, then sits in the Dock and the menu bar:
-   - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner, ↗ opens the full office, × hides it;
+   - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner; double-click it (or ↗) for the full office, × hides it;
+   - the **full office** has a **Mini window** button next to the traffic lights (⌘1); the two show the very same office;
    - the **Dock icon** brings the office back when you click it and shows a badge with how many agents are waiting on you;
    - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, turns alerts on or off, adds or removes the hooks;
    - alerts come as native notifications.
@@ -71,10 +84,32 @@ The app and `npx officepals` share the same hooks; if an office is already runni
 | writes a plan | writes it up on the whiteboard; its notes move from *to do* to *done* |
 | spawns a sub-agent | a little helper pops up beside it |
 | needs your approval or answer | teleports to your desk: raises a hand, then sweats (20 s), steams (1 min), lies down on **strike** (3 min) |
-| is between turns | coffee, the sofa, a stretch by the window, a chat; dozes off after 8 minutes |
+| is between turns | coffee, the sofa, a stretch by the window, a chat; after 8 minutes, back at its desk slacking off on its phone |
 | starts or ends a session | walks in or out through the door |
 
 Click a coworker for its card: what it's doing, its to-do progress, this turn's time, how often it has waited on you, and the tools it used this turn.
+
+Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the globe, the test bench, a desk, the door, the clock… A bubble says what agents do there and who is there right now.
+
+### What each part tells you
+
+| Part | What you see | What it tells you |
+| --- | --- | --- |
+| **Coworkers** | each session is a coworker, named after its conversation | how many sessions are open, and which task each is |
+| **Where they work** | test bench, mailbox, box pile, bookshelf, globe, their own desk (table above) | what kind of work it's doing, without reading a command |
+| **Label over its head** | name, the step it's on, how long this turn has run | how far along it is, and whether it's taking long |
+| **Waiting on you** | it pops up at your desk and waves; sweats, steams, then goes on strike after 3 minutes | someone is stuck on you, more visibly the longer it waits |
+| **Risk hints** | with an approval: how risky the command looks ("deletes files", "installs packages", "goes online") | whether to approve with an easy mind |
+| **Alerts** | a chime, a notification, the count on the menu bar and Dock icons | you won't miss it even without looking |
+| **Whiteboard** | each one's to-do list as sticky notes: *to do*, *doing*, *done* | what it plans to do, and how far it got |
+| **Card** (click a coworker) | what it's doing, to-do progress, this turn's time, waits on you today, tools used | the details of one session when you want them |
+| **Bubbles** (click a place) | what agents do at the bookshelf, whiteboard, globe, test bench, desks…, and who's there now | what the office is telling you, without reading this README |
+| **Today's totals** | coworkers in, waiting on you, how long they were kept waiting today | how much of your agents' time went to waiting on you |
+| **Office log** | who came in, who sent a helper, who finished | what just happened |
+| **Idle life** | coffee, the sofa, a stretch, a chat; after a long while, on its phone at its desk | who's free for a new task |
+| **The door** | a new session walks in; a finished one walks out | when sessions start and end |
+| **Helpers** | sub-agents run off to do their part | it split the work and runs pieces in parallel |
+| **Mini window / Mac app** | a small office above all your windows; double-click for the full one | keep it in the corner of your eye without it getting in the way |
 
 ### Made for the corner of your screen
 
@@ -139,13 +174,27 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ### 为什么用它
 
-同时开三四个 Agent 时，很容易顾不过来：一个卡在你没看到的权限确认上，一个十分钟前就干完了，一个正在默默跑测试。officepals 把它们都放进一个小窗口，你可以把它放在屏幕角落：
+一个 Claude Code 或 Codex 会话很好管，终端里写得清清楚楚。麻烦出在同时开三四个的时候：
 
-- **谁在等你**：等你批准或回答的同事会走到你的工位旁，写着它要干什么、风险高不高（"🔴 会删除文件""🟢 运行项目代码"），等得越久越着急。
-- **每个人在干什么**：读文件、改代码、跑测试、提交 git、装依赖、查资料，各有各的地方；白板上贴着它的待办清单，头顶显示这一轮干了多久。
-- **长任务什么时候干完**：小人欢呼，响提示音，弹通知。
+- 一个弹出了"要不要允许执行这条命令"，你没看到，它就干等了二十分钟；
+- 一个其实十分钟前就做完了，你还以为它在忙；
+- 一个在跑测试，你不知道是不是该等它。
 
-所有数据只留在你的电脑上。
+同时开好几个 Agent 时，**真正的瓶颈是你的注意力**：它们在等你批准、回答、给下一个指令，你却在别的窗口里。想知道它们的状态，只能一个个终端切过去看。
+
+officepals 把这件事变成"扫一眼"：桌面角落一个小窗，谁在忙、谁闲着、谁在等你，看小人在哪、在做什么动作就知道，不用切窗口，也不用读文字。
+
+一句话：**同时开好几个 AI 编程助手时，用一个小办公室告诉你：谁在忙、谁做完了、谁在等你，让 Agent 不再白白等你。**
+
+### 它的价值
+
+1. **不让 Agent 白等你**：Agent 干等你的每一分钟都是浪费。等你的同事会走到你的工位旁，越等越着急，还会提醒你；"今日干等"把浪费了多少时间直接算出来。
+2. **随时知道每个会话在干哪一类活**：跑测试、提交代码、装依赖、改代码，看它站在哪就知道，不用读日志。
+3. **为"一个人同时管好几个 Agent"而做**：这是 AI 编程现在的方向；Claude Code 和 Codex 都支持，可以混在一起用。
+4. **隐私友好**：全在你的电脑上运行，只用"在用什么工具、哪一类活"这样的标签。你的代码、命令内容和对话都不会离开电脑。
+5. **等 Agent 不再无聊**：喝咖啡、闲聊、玩手机摸鱼、罢工，像养了一个小办公室，让人愿意一直开着，也愿意截图给别人看。
+
+**它不做什么：** 不显示具体改了哪几行代码、命令输出了什么（那些还是看终端）；批准或回答也还是回终端操作，不能在小人身上点。它负责的是：告诉你**在干哪一类活**、**需不需要你**，并且第一时间告诉你。
 
 ### 快速开始
 
@@ -173,7 +222,8 @@ npx officepals
 1. 从 [Releases](https://github.com/guluguludog0-commits/officepals/releases) 下载 `officepals-<版本>-arm64.dmg`，把 officepals 拖进"应用程序"。
 2. 这个应用还没有经过苹果签名，第一次打开时 macOS 会提示"无法验证开发者"。打开**系统设置 → 隐私与安全性**，往下翻，点**仍要打开**（只需一次）。
 3. 第一次运行会询问是否添加 hooks，之后它会出现在程序坞和菜单栏里：
-   - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小，↗ 打开完整办公室，× 隐藏；
+   - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小；双击小窗（或点 ↗）打开完整办公室，× 隐藏；
+   - **大窗**左上角红黄绿旁边有"缩成小窗"按钮（⌘1）；大小窗显示的是同一个办公室；
    - **程序坞图标**：点一下就把办公室叫出来，图标上的角标显示有几个 Agent 在等你；
    - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、开关提醒、添加或卸载 hooks；
    - 提醒以系统原生通知的形式弹出。
@@ -194,10 +244,32 @@ npx officepals
 | 写计划 | 走到白板前写上，便利贴从"待办"挪到"已完成" |
 | 派出子 Agent | 身边冒出一个小助手 |
 | 需要你批准或回答 | 瞬移到你的工位旁：举手，20 秒冒汗，1 分钟冒蒸汽，3 分钟躺下**罢工** |
-| 一轮结束、等你的下一个指令 | 喝咖啡、坐沙发、在窗边伸懒腰、和同事闲聊；超过 8 分钟回工位打盹 |
+| 一轮结束、等你的下一个指令 | 喝咖啡、坐沙发、在窗边伸懒腰、和同事闲聊；超过 8 分钟回工位玩手机摸鱼 |
 | 会话开始或结束 | 从门口走进来或走出去 |
 
 点一下小人，会弹出它的卡片：在干什么、待办进度、这一轮用时、等过你几次、这一轮用过哪些工具。
+
+不知道某个地方是干什么的？**直接点它**：书架、白板、地球仪、测试台、工位、门、墙上的钟……会冒出一个气泡，告诉你 Agent 在这里做什么、现在谁在这里。
+
+### 每个部分告诉你什么
+
+| 部分 | 你看到的 | 实际告诉你什么 |
+| --- | --- | --- |
+| **小人** | 每个会话是办公室里的一个同事，头顶写着会话名字 | 现在开着几个会话，各是哪个任务 |
+| **走到哪里干活** | 测试台、邮筒、纸箱堆、书架、地球仪、自己的工位（见上表） | 它在干哪一类活，看位置就懂，不用读命令 |
+| **头顶标签** | 名字、当前在做的那一步、这一轮干了多久 | 进度到哪了，是不是跑得太久了 |
+| **等你** | 需要你批准或回答时，它瞬间出现在你的工位旁挥手；越等越着急，3 分钟后举牌罢工 | 有人卡在你这里了，等得越久越显眼 |
+| **风险提示** | 等你批准时标出这条命令看起来危不危险（"会删除文件""装依赖""联网"） | 帮你判断该不该放心点"允许" |
+| **提醒** | 提示音、系统通知；菜单栏和程序坞图标上显示等你的人数 | 不看小窗也不会错过 |
+| **白板** | 每个人的待办清单贴成便利贴，分"待办 / 进行中 / 已完成" | 它打算做哪几步、做到第几步了 |
+| **卡片**（点小人） | 在做什么、待办进度、这一轮用时、今天等了你几次、用过哪些工具 | 想细看某一个会话时用 |
+| **气泡**（点场景里的物件） | 书架、白板、地球仪、测试台、工位等处是干什么的，现在谁在那里 | 不用看说明，也能看懂办公室在告诉你什么 |
+| **今日统计** | 在岗人数、正在等你的人数、今天一共让 Agent 干等了多久 | 你今天让 Agent 白等了多少时间 |
+| **办公室动态** | 一条条滚动的记录：谁来上班、谁派了小助手、谁做完了 | 刚才都发生了什么 |
+| **空闲生活** | 干完的去喝咖啡、坐沙发、伸懒腰、找同事聊天，太久没事就回工位玩手机摸鱼 | 谁闲着、可以给它派新活了 |
+| **门** | 开新会话时有人从门口走进来，会话结束时走出去 | 会话的开始和结束 |
+| **小助手** | 会话派出的子 Agent 跑着去干活 | 它把任务拆开并行做了 |
+| **小窗 / Mac 小程序** | 浮在所有窗口上的小办公室，双击放大 | 不打扰工作，余光就能看到 |
 
 ### 适合放在屏幕角落
 
