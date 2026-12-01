@@ -62,6 +62,8 @@
   #pip-chip.alert { color: var(--red); background: rgba(255, 238, 238, 0.92); }
   /* ?mini: the compact window browsers without Document Picture-in-Picture get. */
   body.mini .hud { display: none !important; }
+  /* In the Mac app's window the traffic lights sit over the top-left corner. */
+  body.in-app #title { top: 40px; }
   /* Small windows (?mini, the pop-out, a narrow main window): no text labels
      over heads, so you can see what everyone is doing. */
   body.compact .tag { display: none !important; }
@@ -286,7 +288,7 @@ const STRINGS = {
     alertsHint: 'Agent 等你时提示音提醒；页面不在眼前时再弹系统通知',
     notifyTitle: (n) => `${n} 在等你`, strikeTitle: (n) => `${n} 罢工了 🪧`, strikeBody: '已经等了 3 分钟，快去终端看看吧',
     titleWaiting: (n) => `(${n}) 等你中 · officepals`,
-    pip: '⧉ 悬浮小窗', pipClose: '⧉ 收回小窗', pipUnsupported: '悬浮小窗需要 Chrome 或 Edge 116 以上版本',
+    pip: '⧉ 悬浮小窗', pipClose: '⧉ 收回小窗', pipApp: '⧉ 缩成小窗', pipAppHint: '收起大窗，回到浮在桌面上的小窗', pipUnsupported: '悬浮小窗需要 Chrome 或 Edge 116 以上版本',
     pipHint: '把办公室缩成一个置顶小窗，写代码时余光就能看到', pipFallback: '这个浏览器不支持置顶，将在一个小窗口里打开（可以拖到屏幕角落）', pipActive: '办公室正在悬浮小窗里', pipBack: '收回到这里',
     pipChip: (n) => (n ? `${n} 位在等你` : '大家都在干活'),
   },
@@ -337,7 +339,7 @@ const STRINGS = {
     alertsHint: 'A chime when an agent waits on you, plus a system notification when this page is out of sight',
     notifyTitle: (n) => `${n} needs you`, strikeTitle: (n) => `${n} went on strike 🪧`, strikeBody: 'Kept waiting for 3 minutes — check your terminal',
     titleWaiting: (n) => `(${n}) waiting · officepals`,
-    pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
+    pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipApp: '⧉ Mini window', pipAppHint: 'Put the office away into the floating mini window', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
     pipHint: 'Shrink the office into an always-on-top window you can glance at while you code', pipFallback: "This browser can't keep a window on top, so this opens a small window you can park in a corner", pipActive: 'The office is in the pop-out window', pipBack: 'Bring it back here',
     pipChip: (n) => (n ? `${n} waiting on you` : 'Everyone is working'),
   },
@@ -2104,6 +2106,16 @@ reqList.addEventListener('click', (e) => {
 // ── Alerts: a chime, and a system notification when the page is out of sight ──
 const ALERTS_KEY = 'officepals-alerts';
 const MOOD_SEC = { strike: 180 };
+// A hidden page (a background tab, the app's hidden mini window) draws no
+// frames, so the strike alert is also checked on a timer.
+setInterval(() => {
+  for (const a of agents.concat(subs)) {
+    const w = a.wait;
+    if (!w || w.since === undefined || w.struck || (Date.now() - w.since) / 1000 < MOOD_SEC.strike) continue;
+    w.struck = true;
+    alertStrike(a);
+  }
+}, 5000);
 const alertBtn = document.getElementById('alert-toggle');
 // ── Inside the Mac app (officepals.app) ──────────────────────────
 // The app shows this page in its own windows and talks to it through a
@@ -2113,6 +2125,7 @@ const alertBtn = document.getElementById('alert-toggle');
 const appBridge = window.webkit?.messageHandlers?.officepals ?? null;
 const IN_APP = !!appBridge;
 const ALERTS_OWNER = !IN_APP || new URLSearchParams(location.search).has('owner');
+if (IN_APP && !new URLSearchParams(location.search).has('mini')) document.body.classList.add('in-app');
 function toApp(msg) {
   try {
     appBridge?.postMessage(msg);
@@ -2240,8 +2253,8 @@ if (MINI) {
 document.body.classList.toggle('compact', MINI || innerWidth < COMPACT_BELOW_PX);
 
 function renderPipButton() {
-  pipBtn.textContent = pipWindow ? T.pipClose : T.pip;
-  pipBtn.title = canPip ? T.pipHint : T.pipFallback;
+  pipBtn.textContent = IN_APP ? T.pipApp : pipWindow ? T.pipClose : T.pip;
+  pipBtn.title = IN_APP ? T.pipAppHint : canPip ? T.pipHint : T.pipFallback;
   pipNote.hidden = !pipWindow;
 }
 

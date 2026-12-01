@@ -175,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       return
     }
     DistributedNotificationCenter.default().addObserver(forName: SHOW_NOTE, object: nil, queue: .main) { [weak self] _ in
-      self?.showMini()
+      self?.showCurrent()
     }
     UNUserNotificationCenter.current().delegate = self
     setUpMenuBar()
@@ -193,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    showMini()
+    showCurrent()
     return true
   }
 
@@ -323,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       let panel = MiniPanel(frame: frame)
       // ?owner: this page speaks for the office (menu bar count, chimes, notifications).
       let web = makeWeb(query: "?mini&app&owner")
-      panel.contentView = MiniContent(web: web, onExpand: { [weak self] in self?.showOffice() },
+      panel.contentView = MiniContent(web: web, onExpand: { [weak self] in self?.switchToOffice() },
                                       onHide: { [weak self] in self?.mini?.orderOut(nil) })
       // Size and place it after the content is in (layout would shrink it),
       // from last time if that's still on a screen.
@@ -347,8 +347,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
   }
 
-  @objc func toggleMini() {
-    if let m = mini, m.isVisible { m.orderOut(nil) } else { showMini() }
+  // The mini window and the full office are two views of the same office:
+  // switching to one puts the other away.
+  @objc func switchToMini() {
+    office?.orderOut(nil)
+    showMini()
+  }
+
+  @objc func switchToOffice() {
+    showOffice()
+    mini?.orderOut(nil)
+  }
+
+  @objc func hideAll() {
+    mini?.orderOut(nil)
+    office?.orderOut(nil)
+  }
+
+  /// Opened again, or asked from outside: show whichever view is in use.
+  func showCurrent() {
+    if let o = office, o.isVisible { switchToOffice() } else { switchToMini() }
+  }
+
+  /// Closing the full office goes back to the mini window, so the office is
+  /// never lost (hide it from the menu, or with the mini window's ×).
+  func windowWillClose(_ notification: Notification) {
+    guard (notification.object as? NSWindow) === office else { return }
+    DispatchQueue.main.async { [weak self] in self?.showMini() }
   }
 
   @objc func showOffice() {
@@ -357,6 +382,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                        styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                        backing: .buffered, defer: false)
       w.title = "officepals"
+      w.titleVisibility = .hidden // the page has its own title
       w.titlebarAppearsTransparent = true
       w.isReleasedWhenClosed = false
       w.contentView = makeWeb(query: "?app")
@@ -375,8 +401,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     updateStatusTitle()
     let menu = NSMenu()
-    menu.addItem(withTitle: t("Show / hide the mini window", "显示 / 隐藏小窗"), action: #selector(toggleMini), keyEquivalent: "")
-    menu.addItem(withTitle: t("Open the office", "打开办公室"), action: #selector(showOffice), keyEquivalent: "o")
+    menu.addItem(withTitle: t("Mini window", "小窗"), action: #selector(switchToMini), keyEquivalent: "m")
+    menu.addItem(withTitle: t("Full office", "大窗（完整办公室）"), action: #selector(switchToOffice), keyEquivalent: "o")
+    menu.addItem(withTitle: t("Hide", "隐藏"), action: #selector(hideAll), keyEquivalent: "h")
     menu.addItem(withTitle: t("Turn alerts on / off", "开启 / 关闭提醒"), action: #selector(toggleAlerts), keyEquivalent: "")
     menu.addItem(.separator())
     menu.addItem(withTitle: t("Add the hooks", "添加 hooks"), action: #selector(installHooks), keyEquivalent: "")
@@ -420,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     case "askNotify":
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     case "showMini":
-      showMini()
+      switchToMini()
     default:
       break
     }
@@ -444,7 +471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                               withCompletionHandler done: @escaping () -> Void) {
-    DispatchQueue.main.async { self.showOffice() }
+    DispatchQueue.main.async { self.switchToOffice() }
     done()
   }
 
