@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — 2026-12-02
+
+- **Into the screen.** Double-click a coworker sitting at its computer, or any desk: the camera flies up to the monitor, the screen tunes in to… this office, and you go through the glass into the office inside the screen. And then? How deep it goes, and what's down there, is for you to find out. Esc comes back up a level; "Back to reality" all the way. Someone sneaking a game has no room for you: you can only lean in and watch.
+- Mac app: a clearer "Mini window" button in the title bar.
+
 ## 0.5.1 — 2026-12-01
 
 - Mac app: switching the language in the full office no longer brings it back in the mini window's layout.
