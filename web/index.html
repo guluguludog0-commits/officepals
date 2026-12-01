@@ -61,7 +61,8 @@
   }
   #pip-chip.alert { color: var(--red); background: rgba(255, 238, 238, 0.92); }
   /* ?mini: the compact window browsers without Document Picture-in-Picture get. */
-  body.mini .hud { display: none !important; }
+  body.mini .hud { visibility: hidden; }
+  body:not(.mini):not(.pip) #pip-chip { visibility: hidden; }
   /* In the Mac app's window the traffic lights sit over the top-left corner. */
   body.in-app #title { top: 40px; }
   /* There the window's title bar has the "Mini window" button. */
@@ -286,10 +287,10 @@ const STRINGS = {
       terminal: ['🖥 服务器机柜', '构建、执行命令', '构建项目、运行脚本、执行其他终端命令时，Agent 在机柜前操作，机柜上的指示灯会闪得更快。'],
       mail: ['📮 邮筒', '提交代码（git）', 'Agent 用 git 提交、推送、查看改动时，会来邮筒投信，邮筒的小红旗会竖起来。'],
       boxes: ['📦 纸箱堆', '安装依赖', 'Agent 安装依赖包（npm install、pip install 等）时，会来这里搬箱子。'],
-      desk: ['💻 工位', '写代码、想问题', '每个 Agent 有自己的工位：改代码、写文件时坐在这里打字，屏幕亮起来、代码在滚；想下一步时也坐在这里。空闲太久，它会回工位玩手机摸鱼。'],
+      desk: ['💻 工位', '写代码、想问题', '每个 Agent 有自己的工位：改代码、写文件时坐在这里打字，屏幕亮起来、代码在滚；想下一步时也坐在这里。闲着的时候，它多半就坐在工位上玩手机摸鱼，或者偷偷用电脑打游戏（屏幕上是游戏画面）。'],
       you: ['🎀 你的工位', '谁在等你', 'Agent 需要你批准或回答问题时，会瞬间出现在这里挥手：20 秒冒汗，1 分钟冒蒸汽，3 分钟罢工。有人等你时台灯会亮。看到这里有人，就回终端处理一下吧。'],
       coffee: ['☕ 咖啡角', '休息区', '一轮工作做完、等你下一个指令时，Agent 会来喝咖啡，有时找同事聊天。在这里的都是闲着的，可以给它派新活了。'],
-      sofa: ['🛋 沙发', '歇一会儿', '空闲的同事会来坐一会儿，一次只坐一个人。工位坐满时，多出来的同事也会坐在这里看资料。'],
+      sofa: ['🛋 沙发', '窝着玩手机', '空闲的同事偶尔会来窝着玩一会儿手机，一次只坐一个人。工位坐满时，多出来的同事也会坐在这里看资料。'],
       window: ['🪟 窗边', '伸个懒腰', '空闲的同事会来窗边伸懒腰。窗外的天色跟着办公室的时间变化，有白天也有黑夜。'],
       door: ['🚪 门', '上班、下班', '开一个新会话，就有新同事从这里走进来；会话结束，它从这里下班离开。工位和备用位置都满了时，新会话会在门外排队。'],
       clock: ['🕐 墙上的钟', '办公室时间', '默认是办公室时间：现实 1 分钟等于办公室 1 小时，24 分钟过完一整天。左上角的按钮可以换成你电脑上的时间。'],
@@ -308,7 +309,7 @@ const STRINGS = {
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', goingHome: '👋 下班啦',
     timeOffice: '🕘 办公室时间', timeReal: '🕰 现实时间', timeHint: '昼夜跟着什么走：办公室墙上的钟（1 分钟 = 1 小时，24 分钟一整天），或你电脑的真实时间。点一下切换',
-    idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 在沙发上歇会儿', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', phone: '📱 等太久，玩手机摸鱼' }, boardCols: ['待办', '进行中', '已完成'],
+    idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 窝在沙发上玩手机', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', phone: '📱 摸鱼玩手机，等你的下一个指令', game: '🎮 偷偷打游戏，等你的下一个指令' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
@@ -354,10 +355,10 @@ const STRINGS = {
       terminal: ['🖥 Server rack', 'Builds and commands', 'Building the project, running a script, any other shell command: agents work at the rack, and its lights blink faster.'],
       mail: ['📮 Mailbox', 'Git', 'Committing, pushing, looking at changes: agents post a letter here, and the little red flag goes up.'],
       boxes: ['📦 Box pile', 'Installing packages', 'Installing dependencies (npm install, pip install, …): agents carry a box from here.'],
-      desk: ['💻 Desk', 'Writing code, thinking', 'Every agent has its own desk: it types here while it edits code or writes files (the screen lights up, code scrolls), and thinks here about what to do next. Idle for long, it comes back to scroll its phone.'],
+      desk: ['💻 Desk', 'Writing code, thinking', 'Every agent has its own desk: it types here while it edits code or writes files (the screen lights up, code scrolls), and thinks here about what to do next. When it has nothing to do, it\'s most likely here too, on its phone or sneaking a game on the computer (you\'ll see the game on its screen).'],
       you: ['🎀 Your desk', 'Who needs you', 'When an agent needs your approval or an answer, it pops up here and waves: sweats after 20 s, steams after a minute, goes on strike after 3. The lamp lights up while someone waits. Anyone here? Answer them in your terminal.'],
       coffee: ['☕ Coffee corner', 'Taking a break', 'Done with a turn and waiting for your next prompt, agents have a coffee here, sometimes a chat. Whoever is here is free for a new task.'],
-      sofa: ['🛋 Sofa', 'A short rest', 'Idle coworkers sit here for a while, one at a time. When all desks are taken, one more coworker works here, reading.'],
+      sofa: ['🛋 Sofa', 'Phone time', 'Now and then an idle coworker curls up here with its phone, one at a time. When all desks are taken, one more coworker works here, reading.'],
       window: ['🪟 Window', 'A stretch', 'Idle coworkers come for a stretch by the window. The sky outside follows the office clock, day and night.'],
       door: ['🚪 Door', 'Clocking in and out', 'Start a session and a new coworker walks in here; end it and they leave. When every desk and spare place is taken, new sessions wait outside.'],
       clock: ['🕐 Wall clock', 'Office time', "Office time by default: one real minute is an office hour, a whole day in 24 minutes. The button at the top left switches to your computer's clock."],
@@ -376,7 +377,7 @@ const STRINGS = {
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', goingHome: '👋 Heading home',
     timeOffice: '🕘 Office time', timeReal: '🕰 Real time', timeHint: "What day and night follow: the office's wall clock (a minute an hour, a day in 24 minutes) or your computer's time. Click to switch",
-    idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 Taking a break on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', phone: '📱 Waited so long, scrolling its phone' }, boardCols: ['To do', 'Doing', 'Done'],
+    idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 On its phone on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', phone: '📱 On its phone, waiting for your next prompt', game: '🎮 Sneaking a game, waiting for your next prompt' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
@@ -471,7 +472,13 @@ function fitTo(w, h) {
 const COMPACT_BELOW_PX = 760;
 addEventListener('resize', () => {
   document.body.classList.toggle('compact', MINI || innerWidth < COMPACT_BELOW_PX);
-  if (!pipWindow) fitTo(innerWidth, innerHeight);
+  if (pipWindow) return;
+  fitTo(innerWidth, innerHeight);
+  // Draw at the new size right away: a resized canvas is blank until it's
+  // drawn again, and waiting for the next frame shows a flash of nothing
+  // (most of all while the Mac app's window grows or shrinks).
+  renderer.render(scene, camera);
+  labels.render(scene, camera);
 });
 
 const hemi = new THREE.HemisphereLight(0xfff3e6, 0xc8b6ff, 1.25);
@@ -538,22 +545,25 @@ for (let i = -6; i <= 6; i++) {                                     // floor boa
   b.receiveShadow = true;
   at(b, i * 1.1, 0.035, 0);
 }
-at(rbox(15.4, 3.6, 0.45, 0.15, 0xfaf1e7), 0, 1.75, -5.45);           // back wall
+// Faces of two pieces that lie in the same plane flicker as the camera drifts
+// (z-fighting), so pieces that meet stop a centimetre short of each other's faces.
+at(rbox(15.38, 3.6, 0.45, 0.15, 0xfaf1e7), 0, 1.75, -5.45);          // back wall
 // Left wall, with a doorway (z DOOR_Z ± DOOR_W/2) between the globe and the coffee corner.
 const DOOR_Z = 2.45, DOOR_W = 1.0, DOOR_H = 2.25;
 {
-  const z0 = DOOR_Z - DOOR_W / 2, z1 = DOOR_Z + DOOR_W / 2, back = -5.7, front = 5.7;
-  at(rbox(0.45, 3.6, z0 - back, 0.15, 0xf6ebe0), -7.45, 1.75, (back + z0) / 2);    // left wall, back part
-  at(rbox(0.45, 3.6, front - z1, 0.15, 0xf6ebe0), -7.45, 1.75, (z1 + front) / 2);  // front part
+  const z0 = DOOR_Z - DOOR_W / 2, z1 = DOOR_Z + DOOR_W / 2, back = -5.69, front = 5.69;
+  // A touch lower than the back wall, so their tops don't meet in one plane at the corner.
+  at(rbox(0.45, 3.59, z0 - back, 0.15, 0xf6ebe0), -7.45, 1.745, (back + z0) / 2);   // left wall, back part
+  at(rbox(0.45, 3.59, front - z1, 0.15, 0xf6ebe0), -7.45, 1.745, (z1 + front) / 2); // front part
   // Over the door: wider than the gap, so it covers the rounded ends of the two parts.
   at(rbox(0.45, 3.6 - DOOR_H, DOOR_W + 0.6, 0.15, 0xf6ebe0), -7.45, DOOR_H + (3.6 - DOOR_H) / 2 - 0.05, DOOR_Z);
 }
 at(rbox(15.2, 0.24, 0.12, 0.05, 0xe7cdb2), 0, 0.12, -5.2);           // skirting
-for (const [z0, z1] of [[-5.6, DOOR_Z - DOOR_W / 2], [DOOR_Z + DOOR_W / 2, 5.6]]) {
+for (const [z0, z1] of [[-5.6, DOOR_Z - DOOR_W / 2 - 0.01], [DOOR_Z + DOOR_W / 2 + 0.01, 5.6]]) {
   at(rbox(0.12, 0.24, z1 - z0, 0.05, 0xe7cdb2), -7.2, 0.12, (z0 + z1) / 2);   // skirting either side of the door
 }
 at(rbox(10.6, 0.04, 4.4, 0.02, 0xcfd9ff), 0, 0.04, 0);               // rug under the desks
-at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.04, 3.4);            // rug under your desk
+at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.048, 3.4);           // rug under your desk (on top of the other)
 
 // Window: the view outside is painted on the glass (sky with drifting clouds,
 // and the city across the street), so it stays outside, inside the frame.
@@ -780,6 +790,32 @@ const codeCanvas = (() => {
   }
   return c;
 })();
+// The game someone sneaks between turns, drawn on its monitor: a little
+// square hopping over pillars on an endless track.
+const gameCanvas = document.createElement('canvas');
+gameCanvas.width = 256; gameCanvas.height = 144;
+const gameTex = new THREE.CanvasTexture(gameCanvas);
+gameTex.colorSpace = THREE.SRGBColorSpace;
+function drawGame(t) {
+  const g = gameCanvas.getContext('2d'), W = 256, H = 144, GY = 112;
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#2b2160'); sky.addColorStop(1, '#5b3f8f');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 14; i++) g.fillRect((i * 53 - t * 8) % W + W * (((i * 53 - t * 8) % W) < 0), (i * 37) % 70 + 6, 2, 2); // stars
+  g.fillStyle = '#7cc8ff'; g.fillRect(0, GY, W, 4);
+  g.fillStyle = '#3b6fb0'; g.fillRect(0, GY + 4, W, H - GY - 4);
+  const speed = 70, gap = 110, off = (t * speed) % gap;
+  g.fillStyle = '#b8e986';
+  for (let x = W - off; x > -20; x -= gap) g.fillRect(x, GY - 22, 14, 22);                     // pillars
+  const phase = ((t * speed) % gap) / gap;                                                       // jump as each pillar passes
+  const jump = phase > 0.55 && phase < 0.95 ? Math.sin(((phase - 0.55) / 0.4) * Math.PI) * 42 : 0;
+  g.fillStyle = '#ff9ec7'; g.fillRect(70, GY - 16 - jump, 16, 16);                              // the player
+  g.fillStyle = '#2b2160'; g.fillRect(80, GY - 12 - jump, 3, 3);
+  g.fillStyle = '#ffd36b'; g.font = 'bold 14px monospace';
+  g.fillText(String(Math.floor(t * 12) % 100000).padStart(5, '0'), 196, 20);
+  gameTex.needsUpdate = true;
+}
 const DESK_SPOT = 0.95;          // where the agent stands, from the desk centre
 const MUG_COLORS = [0xff9ec7, 0x9fd3ff, 0xb8e986, 0xffd36b, 0xc7a8ff, 0xff8f70];
 const DESKS = [
@@ -808,13 +844,13 @@ const DESKS = [
   // The desk is built for an agent on its -z side; the front row turns round.
   at(g, x, 0, z, back ? 0 : Math.PI);
   const face = back ? 0 : Math.PI;
-  return { x, row, logo, mug, screen, face, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
+  return { x, row, logo, mug, screen, codeTex, face, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
 });
 
 // Bookshelf
 {
   const g = new THREE.Group();
-  at(rbox(2.5, 2.5, 0.1, 0.04, 0xb9875c), 0, 1.25, -0.26, 0, g);   // back
+  at(rbox(2.3, 2.3, 0.1, 0.04, 0xb9875c), 0, 1.25, -0.255, 0, g);  // back, inside the frame
   for (const sx of [-1.2, 1.2]) at(rbox(0.1, 2.5, 0.62, 0.04, 0xc9976a), sx, 1.25, 0, 0, g);
   at(rbox(2.5, 0.1, 0.62, 0.04, 0xc9976a), 0, 2.45, 0, 0, g);
   at(rbox(2.5, 0.1, 0.62, 0.04, 0xc9976a), 0, 0.05, 0, 0, g);
@@ -975,8 +1011,10 @@ function updateBoard(dt) {
 {
   const g = new THREE.Group();                                              // built facing +z
   const c = 0x9fd3c7, d = 0x86c1b4, L = 1.5;
-  at(rbox(L, 0.3, 0.85, 0.1, c), 0, 0.3, 0, 0, g);                          // seat base
-  at(rbox(L, 0.75, 0.3, 0.12, d), 0, 0.6, -0.3, 0, g);                      // back
+  // The seat and back sit just inside the arms: faces that coincide flicker
+  // (z-fighting) as the camera drifts.
+  at(rbox(L - 0.06, 0.3, 0.81, 0.1, c), 0, 0.3, 0, 0, g);                   // seat base
+  at(rbox(L - 0.08, 0.75, 0.3, 0.12, d), 0, 0.6, -0.3, 0, g);               // back
   for (const x of [-(L / 2 - 0.1), L / 2 - 0.1]) at(rbox(0.2, 0.5, 0.85, 0.08, d), x, 0.42, 0, 0, g);   // arms
   for (const x of [-0.32, 0.32]) at(rbox(0.6, 0.12, 0.55, 0.08, 0xb5e3d8), x, 0.5, 0.08, 0, g);        // cushions
   at(rbox(0.32, 0.32, 0.12, 0.06, 0xffd36b), 0.4, 0.68, -0.08, 0, g).rotation.z = 0.25;                 // pillow
@@ -996,10 +1034,10 @@ const testLamps = {};
   for (const [lx, lz] of [[-0.68, -0.24], [0.68, -0.24], [-0.68, 0.24], [0.68, 0.24]]) at(cyl(0.04, 0.04, 0.8, 0xd9c8b4), lx, 0.4, lz, 0, g);
   at(rbox(0.6, 0.4, 0.05, 0.03, 0x40445a), -0.1, 1.12, -0.12, 0, g);            // console
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.32), new THREE.MeshBasicMaterial({ color: 0x2b3a33 }));
-  at(scr, -0.1, 1.12, -0.093, 0, g);
+  at(scr, -0.1, 1.12, -0.088, 0, g);
   for (let i = 0; i < 4; i++) {                                                  // a few lines of "test output"
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.12 + (i % 3) * 0.1, 0.025), new THREE.MeshBasicMaterial({ color: i === 3 ? 0x7ee2a0 : 0xb8c4bf }));
-    at(line, -0.28 + (0.06 + (i % 3) * 0.05), 1.22 - i * 0.06, -0.09, 0, g);
+    at(line, -0.28 + (0.06 + (i % 3) * 0.05), 1.22 - i * 0.06, -0.083, 0, g);
   }
   for (const [i, c] of [[0, 0x8fd3ff], [1, 0xffb3c9], [2, 0xb8e986]]) {           // test tubes in a rack
     at(cyl(0.025, 0.025, 0.22, 0xffffff), -0.62 + i * 0.08, 0.98, 0.05, 0, g);
@@ -1186,11 +1224,26 @@ function freeSlot(key, me) {
   const i = order.find((k) => !others.some((a) => a.claim.distanceTo(slots[k]) < 0.2));
   return slots[i ?? order[0]];
 }
-// Between turns: a few things to do, changed every IDLE_SWITCH_SEC or so;
-// after PHONE_AFTER_SEC with nothing to do it goes back to its desk and scrolls its phone
+// Between turns: something to do, changed every IDLE_SWITCH_SEC or so, and
+// mostly slacking off at its desk (the phone, a sneaky game), like anyone at
+// work with nothing to do; now and then a coffee, a chat, the sofa or a
+// stretch (IDLE_WEIGHTS). After SETTLE_AFTER_SEC it settles at its desk with
+// its phone or a game
 // (and stays put, which also lets the office draw less).
-const IDLE_ANIMS = new Set(['sip', 'lounge', 'stretch', 'chat', 'phone']);
-const IDLE_SWITCH_SEC = [45, 90], PHONE_AFTER_SEC = 8 * 60;
+const IDLE_ANIMS = new Set(['sip', 'lounge', 'stretch', 'chat', 'phone', 'game']);
+const IDLE_SWITCH_SEC = [45, 90], SETTLE_AFTER_SEC = 8 * 60;
+const IDLE_WEIGHTS = { phone: 4, game: 3, sip: 1.2, chat: 0.8, lounge: 0.6, stretch: 0.4 };
+/** The idle activities in a random order, the likelier ones (IDLE_WEIGHTS) first more often. */
+function idleOrder(skip) {
+  const pool = Object.entries(IDLE_WEIGHTS).filter(([k]) => k !== skip);
+  const order = [];
+  while (pool.length) {
+    let r = Math.random() * pool.reduce((n, [, w]) => n + w, 0);
+    const i = pool.findIndex(([, w]) => (r -= w) < 0);
+    order.push(pool.splice(i < 0 ? pool.length - 1 : i, 1)[0][0]);
+  }
+  return order;
+}
 const WINDOW_SPOTS = [new THREE.Vector3(0.35, 0, -4.2), new THREE.Vector3(1.45, 0, -4.2)];
 // Idle and standing still where it meant to be: someone you can chat with.
 const settledIdle = (a) => agents.includes(a) && a.idling && !a.wait && !a.exiting && !a.intent && a.path.length === 0;
@@ -1203,6 +1256,7 @@ const claimedBy = (spot, me) => agents.concat(subs).some((a) => a !== me && a.cl
 const AVOID_R = 0.6, AVOID_PUSH = 0.35;
 
 // ── Characters (the original chibi figures) ─────────────────────
+const smooth01 = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const SKIN = 0xffdcc4;
 const SKIN_C = new THREE.Color(SKIN);
 const HOT_FACE = new THREE.Color(0xff8a8a);
@@ -1247,10 +1301,11 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   legL.position.set(-0.13, 0.4, 0);
   legR.position.set(0.13, 0.4, 0);
   body.add(armL, armR, legL, legR);
-  const cup = cyl(0.06, 0.05, 0.12, 0xffffff);                                  // coffee, in the right hand
-  cup.position.set(0, -0.36, 0.07);
+  // Coffee: held by the right hand, which is too short to reach the mouth, so
+  // the cup floats up to it for a sip (a cartoon cup), placed by pose('sip').
+  const cup = cyl(0.06, 0.05, 0.12, 0xffffff);
   cup.visible = false;
-  armR.add(cup);
+  body.add(cup);
   const book = rbox(0.34, 0.26, 0.06, 0.02, 0xff8f70);
   book.position.set(0, 0.78, 0.38);
   book.rotation.x = -0.5;
@@ -1362,7 +1417,7 @@ function sparkle(pos, color) {
 const TELEPORT_POP_SEC = 0.4;
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
-const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'phone', 'lounge']);
+const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'phone', 'game', 'lounge']);
 /** Work "at its desk" for someone whose place has no desk (more sessions than
  *  desks): at the whiteboard it writes on the board; on the sofa, or a step
  *  back from the board, it reads. Typing on thin air looked odd. */
@@ -1520,18 +1575,29 @@ class Agent {
         headYaw = Math.sin(T * 1.3) * 0.12;
         break;
       case 'sip': {
-        // coffee in hand, a sip now and then
+        // coffee in hand, a sip now and then: the cup rises from the hand to
+        // the mouth and tips towards it, the head tilts back a little
         cup.visible = true;
-        const sipping = Math.sin(T * 0.9) > 0.55;
-        armRx = sipping ? -2.35 : -0.9; armRz = sipping ? 0.45 : 0.15;
-        headPitch = sipping ? -0.12 : 0;
+        const k = smooth01((Math.sin(T * 0.9) - 0.25) / 0.45);
+        cup.position.set(0.3 * (1 - k), 0.62 + 0.4 * k, 0.36 + 0.07 * k);
+        cup.rotation.set(-1.0 * k, 0, 0);
+        armRx = -1.0 - 0.9 * k; armRz = -0.3 * k;
+        headPitch = -0.1 * k;
         bob = Math.sin(T * 2) * 0.012;
         break;
       }
       case 'lounge':
-        // sunk into the sofa, arms out along the back
-        armLz = -0.55; armRz = 0.55; armLx = armRx = 0.2;
-        headYaw = Math.sin(T * 0.5) * 0.25; headPitch = 0.08;
+        // curled up on the sofa with its phone
+        phone.visible = true;
+        armLx = armRx = -1.15; armLz = 0.42; armRz = -0.42;
+        armRx += Math.max(0, Math.sin(T * 2.2)) ** 6 * 0.08;
+        headPitch = 0.28 + Math.sin(T * 0.4) * 0.04; headYaw = Math.sin(T * 0.17) * 0.1;
+        break;
+      case 'game':
+        // a sneaky game at its desk: fast keys, leaning in, a little head bob
+        armLx = -1.3 + Math.sin(T * 21) * 0.1; armRx = -1.3 + Math.cos(T * 17) * 0.13;
+        headPitch = -0.04 + Math.sin(T * 5.3) * 0.03; headYaw = Math.sin(T * 1.9) * 0.1;
+        bob = Math.abs(Math.sin(T * 5.3)) * 0.012;
         break;
       case 'stretch': {
         // a big stretch every few seconds, then a look out of the window
@@ -1845,23 +1911,17 @@ class Agent {
 
   /** The turn is over: off to the coffee corner, then whatever the idle loop
    *  picks. `idleSec`: how long it has been idle already (a page opening late);
-   *  long enough, and it's at its desk on its phone. */
+   *  long enough, and it has settled at its desk with its phone or a game. */
   goIdle(idleSec = 0) {
     this.thinkAt = null;
     this.planning = null;
     this.idleSince = this.t - idleSec;
     this.idleAct = null;
-    if (idleSec >= PHONE_AFTER_SEC) this.idleAct = this.doIdle('phone');
-    else this.idleAct = this.doIdle('sip') ?? this.doIdle('lounge') ?? this.doIdle('stretch');
-    if (!this.idleAct) {
-      this.status = T.idle;
-      this.intend(this.home, this.homeFace, null);
-      this.idling = true;
-    }
+    this.idleAct = idleSec >= SETTLE_AFTER_SEC ? this.settle() : this.pickIdle();
   }
 
   /** Try an idle activity; its name when there was room for it, else null. */
-  doIdle(act) {
+  doIdle(act, settle = false) {
     let spot, face, partner = null;
     if (act === 'sip') {
       const s = IDLE_SPOTS.find((p) => !claimedBy(p.pos, this));
@@ -1886,6 +1946,9 @@ class Agent {
       face = Math.atan2(partner.pos.x - spot.x, partner.pos.z - spot.z);
     } else if (act === 'phone') {
       [spot, face] = [this.home, this.homeFace];
+    } else if (act === 'game') {
+      if (!this.hasDesk()) return null; // needs a computer
+      [spot, face] = [this.home, this.homeFace];
     } else {
       return null;
     }
@@ -1893,7 +1956,7 @@ class Agent {
     this.intend(spot, face, act);
     this.idling = true; // after intend, which clears it
     this.idleAct = act;
-    this.idleNext = this.t + (act === 'phone' ? Infinity : IDLE_SWITCH_SEC[0] + Math.random() * (IDLE_SWITCH_SEC[1] - IDLE_SWITCH_SEC[0]));
+    this.idleNext = this.t + (settle ? Infinity : IDLE_SWITCH_SEC[0] + Math.random() * (IDLE_SWITCH_SEC[1] - IDLE_SWITCH_SEC[0]));
     // The one being talked to joins in once this one gets there (keepChatting).
     this.chatWith = partner;
     return act;
@@ -1915,14 +1978,24 @@ class Agent {
     else this.activity = null; // on its way somewhere else
   }
 
-  /** Next idle activity: something other than the last one; the phone at its desk once it's been long. */
+  /** Next idle activity: something other than the last one; settled at its desk once it's been long. */
   nextIdle() {
-    if (this.t - this.idleSince >= PHONE_AFTER_SEC) return this.doIdle('phone');
-    const options = ['sip', 'lounge', 'stretch', 'chat'].filter((x) => x !== this.idleAct).sort(() => Math.random() - 0.5);
-    for (const act of options) if (this.doIdle(act)) return act;
-    this.idleNext = this.t + IDLE_SWITCH_SEC[0];
-    return null;
+    if (this.t - this.idleSince >= SETTLE_AFTER_SEC) return (this.idleAct = this.settle());
+    return (this.idleAct = this.pickIdle(this.idleAct));
   }
+
+  /** An idle activity by IDLE_WEIGHTS, where there's room; the phone at its place always works. */
+  pickIdle(skip = null) {
+    for (const act of idleOrder(skip)) if (this.doIdle(act)) return act;
+    return this.doIdle('phone');
+  }
+
+  /** Idle for long: at its desk for good, on its phone or playing a game. */
+  settle() {
+    return (this.hasDesk() && Math.random() < 0.5 && this.doIdle('game', true)) || this.doIdle('phone', true);
+  }
+
+  hasDesk() { return DESKS.some((d) => d.spot.distanceTo(this.home) < 0.05); }
 
   /** The session ended: get up, walk out of the door, and go. */
   exit() {
@@ -2357,8 +2430,7 @@ function setMini(on) {
   MINI = on;
   document.body.classList.toggle('mini', on);
   document.body.classList.toggle('in-app', IN_APP && !on);
-  if (on) document.body.append(pipChip);
-  else if (pipChip.parentNode === document.body) pipChip.remove();
+  if (on && pipChip.parentNode !== document.body) document.body.append(pipChip); // stays, faded, in the full layout
   document.body.classList.toggle('compact', on || innerWidth < COMPACT_BELOW_PX);
   renderApprovals(true);
 }
@@ -3190,13 +3262,18 @@ function frame(now = performance.now()) {
   mailFlag.rotation.z += (flagTo - mailFlag.rotation.z) * (1 - Math.exp(-dt * 8));
   skyTex.offset.x = (t * 0.006) % 1;
   window.__clockHour.rotation.z = -((hour % 12) / 12) * Math.PI * 2;
+  let gaming = false;
   for (const [a, d] of deskOf) {
-    const on = a.activity === 'type' && a.pos.distanceTo(d.spot) < 0.3;
+    const here = a.pos.distanceTo(d.spot) < 0.3;
+    const on = a.activity === 'type' && here, game = a.activity === 'game' && here;
+    gaming ||= game;
     d.logo.material.color.set(on ? a.shirt : 0xffffff);
     d.logo.scale.setScalar(on ? 1 + 0.15 * Math.sin(t * 6) : 1);
-    d.screen.material.color.set(on ? 0xffffff : a.pos.distanceTo(d.spot) < 0.3 ? 0xa8acc0 : 0x4a4f66);
-    if (on) d.screen.material.map.offset.y = (d.screen.material.map.offset.y + dt * 0.25) % 1;
+    d.screen.material.map = game ? gameTex : d.codeTex;
+    d.screen.material.color.set(on || game ? 0xffffff : here ? 0xa8acc0 : 0x4a4f66);
+    if (on) d.codeTex.offset.y = (d.codeTex.offset.y + dt * 0.25) % 1;
   }
+  if (gaming && now - (gameTex.userData.at ?? 0) > 100) { gameTex.userData.at = now; drawGame(t); }
   const anyone = agents.some((a) => a.wait);
   deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : 0.2;
   deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : 0;

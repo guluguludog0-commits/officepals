@@ -194,7 +194,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     setUpMenuBar()
     askAboutHooksOnce()
     startServer()
-    waitForOffice { [weak self] in self?.showMini() }
+    waitForOffice { [weak self] in
+      self?.showMini()
+      #if SELFTEST
+      // Grow and shrink every few seconds, to watch the switch.
+      var big = false
+      Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+        big.toggle()
+        if big { self?.switchToOffice() } else { self?.switchToMini() }
+      }
+      #endif
+    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
@@ -332,6 +342,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// The mini window opens at its smallest (you can make it bigger while it's
   /// up), where you last left it: in the bottom-right corner the first time.
   @objc func showMini() {
+    let m = prepareMini()
+    if let holder = miniContent?.holder { put(web, in: holder, mini: true) }
+    m.orderFrontRegardless()
+  }
+
+  /// The mini window, made if need be and placed (smallest, on a screen), not shown.
+  private func prepareMini() -> MiniPanel {
     if mini == nil {
       let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
       let size = MiniPanel.smallest
@@ -347,15 +364,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       if !panel.setFrameUsingName("officepals.mini") || !onScreen(panel.frame) { panel.setFrame(frame, display: false) }
       mini = panel
     }
-    if let holder = miniContent?.holder { put(web, in: holder, mini: true) }
-    if let m = mini {
-      if !onScreen(m.frame) {
-        let screen = NSScreen.main?.visibleFrame ?? m.frame
-        m.setFrame(NSRect(x: screen.maxX - m.frame.width - 20, y: screen.minY + 24, width: m.frame.width, height: m.frame.height), display: false)
-      }
-      shrink(m)
+    let m = mini!
+    if !onScreen(m.frame) {
+      let screen = NSScreen.main?.visibleFrame ?? m.frame
+      m.setFrame(NSRect(x: screen.maxX - m.frame.width - 20, y: screen.minY + 24, width: m.frame.width, height: m.frame.height), display: false)
     }
-    mini?.orderFrontRegardless()
+    shrink(m)
+    return m
   }
 
   /// Move the page into a window, and tell it which layout to use.
@@ -397,16 +412,164 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   // The mini window and the full office are two views of the same office:
-  // switching to one puts the other away.
+  // switching to one puts the other away, the one window growing into (or
+  // shrinking down to) the other. Resizing a real window frame by frame
+  // stutters (the page relays out and the office redraws at every size), so
+  // the move is done by the GPU instead: a picture of the office as it is now
+  // flies from one window's place to the other's, while the other window gets
+  // the page ready unseen; a sharp picture of it fades in on the way, and when
+  // the move ends the real window takes over, looking exactly the same.
   @objc func switchToMini() {
-    office?.orderOut(nil)
-    showMini()
+    guard !morphing else { return }
+    guard let o = office, o.isVisible, !o.isMiniaturized, !reduceMotion else {
+      office?.orderOut(nil)
+      return showMini()
+    }
+    let m = prepareMini()
+    morph(from: o, to: m, place: { [weak self] in
+      guard let self else { return }
+      if let holder = self.miniContent?.holder { self.put(self.web, in: holder, mini: true) }
+      m.orderFrontRegardless()
+    }, done: {})
   }
 
   @objc func switchToOffice() {
-    showOffice()
-    mini?.orderOut(nil)
+    guard !morphing else { return }
+    guard let m = mini, m.isVisible, !reduceMotion else {
+      showOffice()
+      mini?.orderOut(nil)
+      return
+    }
+    let o = prepareOffice()
+    titleBar(of: o)?.alphaValue = 0
+    morph(from: m, to: o, place: { [weak self] in self?.showOffice() }, done: { [weak self] in
+      NSAnimationContext.runAnimationGroup { ctx in
+        ctx.duration = 0.15
+        self?.titleBar(of: o)?.animator().alphaValue = 1
+      }
+    })
   }
+
+  /// How long the move takes.
+  #if SELFTEST
+  private let MORPH_SEC = 2.0 // slowed down, to look at it frame by frame
+  #else
+  private let MORPH_SEC = 0.32
+  #endif
+  private var morphing = false
+  private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+  /// Move from `from` to `to` (see above). `place` puts the page in `to` and
+  /// shows it (it's kept see-through until the end); `done` runs after.
+  private func morph(from: NSWindow, to: NSWindow, place: @escaping () -> Void, done: @escaping () -> Void) {
+    morphing = true
+    let a = from.frame, b = to.frame
+    web.takeSnapshot(with: nil) { [weak self] before, _ in
+      guard let self else { return }
+      guard let before, let screen = from.screen ?? NSScreen.main else {
+        from.orderOut(nil); place(); self.morphing = false; done()
+        return
+      }
+      // A see-through window over the whole screen, for the picture to fly in.
+      let fly = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+      fly.isReleasedWhenClosed = false
+      fly.isOpaque = false
+      fly.backgroundColor = .clear
+      fly.ignoresMouseEvents = true
+      fly.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+      fly.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+      let root = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+      root.wantsLayer = true
+      fly.contentView = root
+      // The picture: laid out at `to`'s size and place, transformed to sit on `from`.
+      let card = CALayer()
+      card.bounds = CGRect(origin: .zero, size: b.size)
+      card.position = CGPoint(x: b.midX - screen.frame.minX, y: b.midY - screen.frame.minY)
+      card.shadowOpacity = 0.28
+      card.shadowRadius = 22
+      card.shadowOffset = CGSize(width: 0, height: -8)
+      card.shadowPath = CGPath(roundedRect: card.bounds, cornerWidth: 12, cornerHeight: 12, transform: nil)
+      let clip = CALayer()
+      clip.frame = card.bounds
+      clip.cornerRadius = 12
+      clip.masksToBounds = true
+      card.addSublayer(clip)
+      let picture = { (image: NSImage) -> CALayer in
+        let l = CALayer()
+        l.frame = clip.bounds
+        l.contents = image
+        l.contentsGravity = .resize
+        l.contentsScale = screen.backingScaleFactor
+        return l
+      }
+      clip.addSublayer(picture(before))
+      root.layer?.addSublayer(card)
+      let onA = CATransform3DConcat(CATransform3DMakeScale(a.width / b.width, a.height / b.height, 1),
+                                    CATransform3DMakeTranslation(a.midX - b.midX, a.midY - b.midY, 0))
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      card.transform = onA
+      CATransaction.commit()
+      fly.orderFrontRegardless()
+      from.orderOut(nil)
+
+      let began = CACurrentMediaTime()
+      let move = CABasicAnimation(keyPath: "transform")
+      move.fromValue = onA
+      move.toValue = CATransform3DIdentity
+      move.duration = self.MORPH_SEC
+      move.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.25, 1) // quick, then settling
+      card.transform = CATransform3DIdentity
+      card.add(move, forKey: "move")
+
+      // Meanwhile the real window gets the page, unseen, at its own size.
+      to.alphaValue = 0
+      place()
+      var settled = false
+      let finish = {
+        guard !settled else { return }
+        settled = true
+        to.alphaValue = 1 // looks just like the picture over it
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+          fly.orderOut(nil)
+          self.morphing = false
+          done()
+        }
+      }
+      self.whenDrawn {
+        self.web.takeSnapshot(with: nil) { after, _ in
+          let left = max(0.12, self.MORPH_SEC - (CACurrentMediaTime() - began))
+          guard let after else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + left, execute: finish)
+            return
+          }
+          // The sharp picture of where we're going fades in over the old one.
+          let sharp = picture(after)
+          clip.addSublayer(sharp)
+          let fade = CABasicAnimation(keyPath: "opacity")
+          fade.fromValue = 0
+          fade.toValue = 1
+          fade.duration = left
+          sharp.add(fade, forKey: "fade")
+          DispatchQueue.main.asyncAfter(deadline: .now() + left + 0.02, execute: finish)
+        }
+      }
+      // Never stuck: whatever happens, the real window shows.
+      DispatchQueue.main.asyncAfter(deadline: .now() + self.MORPH_SEC + 1.5, execute: finish)
+    }
+  }
+
+  /// Once the page has drawn a couple of frames (at its new size and layout).
+  private func whenDrawn(_ run: @escaping () -> Void) {
+    var ran = false
+    let once = { if !ran { ran = true; run() } }
+    web.callAsyncJavaScript("await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))",
+                            arguments: [:], in: nil, in: .page) { _ in once() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: once) // a page that draws nothing (hidden)
+  }
+
+  /// The traffic lights and the "Mini window" button.
+  private func titleBar(of w: NSWindow) -> NSView? { w.standardWindowButton(.closeButton)?.superview?.superview }
 
   @objc func hideAll() {
     mini?.orderOut(nil)
@@ -418,11 +581,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     if let o = office, o.isVisible { switchToOffice() } else { switchToMini() }
   }
 
-  /// Closing the full office goes back to the mini window, so the office is
-  /// never lost (hide it from the menu, or with the mini window's ×).
-  func windowWillClose(_ notification: Notification) {
-    guard (notification.object as? NSWindow) === office else { return }
-    DispatchQueue.main.async { [weak self] in self?.showMini() }
+  /// Closing the full office (its red button, ⌘W) shrinks it back into the
+  /// mini window, so the office is never lost (hide it from the menu, or with
+  /// the mini window's ×).
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard sender === office else { return true }
+    switchToMini()
+    return false
   }
 
   /// "Mini window", in the title bar right next to the traffic lights.
@@ -449,6 +614,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   @objc func showOffice() {
+    let o = prepareOffice()
+    put(web, in: o.contentView!, mini: false)
+    NSApp.activate(ignoringOtherApps: true)
+    o.makeKeyAndOrderFront(nil)
+  }
+
+  /// The full office window, made if need be, not shown.
+  private func prepareOffice() -> NSWindow {
     if office == nil {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
                        styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -464,9 +637,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       w.delegate = self
       office = w
     }
-    if let holder = office?.contentView { put(web, in: holder, mini: false) }
-    NSApp.activate(ignoringOtherApps: true)
-    office?.makeKeyAndOrderFront(nil)
+    return office!
   }
 
   // MARK: Menu bar
