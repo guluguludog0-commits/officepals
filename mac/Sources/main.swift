@@ -597,24 +597,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private func miniButton() -> NSTitlebarAccessoryViewController {
     // A white pill with dark text: it sits on the office's light background,
     // where the system's see-through title-bar style was hard to read.
-    let ink = NSColor(red: 0.29, green: 0.24, blue: 0.48, alpha: 1)
+    let ink = NSColor(white: 0.18, alpha: 0.82) // a soft black
     let b = NSButton(title: "", target: self, action: #selector(switchToMini))
-    b.attributedTitle = NSAttributedString(string: " " + t("Mini window", "缩成小窗"), attributes: [
+    b.attributedTitle = NSAttributedString(string: t("Mini window", "缩成小窗"), attributes: [
       .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: ink,
     ])
     b.image = NSImage(systemSymbolName: "arrow.down.right.and.arrow.up.left", accessibilityDescription: nil)?
       .withSymbolConfiguration(.init(pointSize: 10.5, weight: .bold))
     b.contentTintColor = ink
     b.imagePosition = .imageLeading
+    b.imageHugsTitle = true // icon and label together, centred in the pill
     b.isBordered = false
     b.wantsLayer = true
     b.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.92).cgColor
     b.layer?.cornerRadius = 11
     b.layer?.borderWidth = 1
-    b.layer?.borderColor = ink.withAlphaComponent(0.22).cgColor
+    b.layer?.borderColor = NSColor(white: 0, alpha: 0.12).cgColor
     b.toolTip = t("Put the office away into the floating mini window (⌘1)", "收起大窗，回到浮在桌面上的小窗（⌘1）")
     b.translatesAutoresizingMaskIntoConstraints = false
-    let width = b.fittingSize.width + 20
+    let width = b.fittingSize.width + 18
     let holder = NSView(frame: NSRect(x: 0, y: 0, width: width + 10, height: 28))
     holder.addSubview(b)
     NSLayoutConstraint.activate([
