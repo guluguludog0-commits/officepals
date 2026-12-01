@@ -3292,7 +3292,9 @@ function frame(now = performance.now()) {
   labels.render(scene, camera);
   layoutTags(dt);
 }
-setMini(new URLSearchParams(location.search).has('mini'));
+// The Mac app may have said which layout it wants before this ran (the
+// module finishes after the page's load event, as it awaits its imports).
+setMini(window.officepalsWantMini ?? new URLSearchParams(location.search).has('mini'));
 frame();
 
 // A hidden page draws no frames (a background tab, the app window that isn't

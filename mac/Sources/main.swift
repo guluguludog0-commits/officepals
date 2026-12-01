@@ -388,8 +388,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     applyMode()
   }
 
+  /// Tell the page its layout. A page that's (re)loading, after a switch of
+  /// language say, may not be ready for it yet: it reads officepalsWantMini
+  /// once it is (the load event comes before its script has finished).
   private func applyMode() {
-    web.evaluateJavaScript("window.officepalsSetMini?.(\(miniMode))")
+    web.evaluateJavaScript("window.officepalsWantMini = \(miniMode); window.officepalsSetMini?.(\(miniMode))")
   }
 
   /// Back to the smallest size, keeping the corner nearest the screen's edge
