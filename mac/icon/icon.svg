@@ -1,0 +1,25 @@
+<!-- The app icon: a little office, seen from above, with a light on.
+     Rendered to icon.png (1024×1024, transparent corners) with headless Chrome:
+     "Google Chrome" --headless=new --default-background-color=00000000
+       --window-size=1024,1024 --screenshot=icon.png file://$PWD/icon.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d0b7"/><stop offset="1" stop-color="#5e987c"/></linearGradient>
+<linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.11"/><stop offset="0.55" stop-color="#000" stop-opacity="0"/></linearGradient>
+<linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffc85a"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#1d3b2c" flood-opacity="0.24"/></filter></defs>
+<rect x="100" y="100" width="824" height="824" rx="186" fill="url(#g)"/>
+<rect x="100" y="100" width="824" height="824" rx="186" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+<g filter="url(#sh)">
+<polygon points="237.5,619.5 512.0,778.1 512.0,810.1 237.5,651.5" fill="#d2b98e" />
+<polygon points="512.0,778.1 786.5,619.5 786.5,651.5 512.0,810.1" fill="#bfa47a" />
+<polygon points="237.5,619.5 512.0,460.9 786.5,619.5 512.0,778.1" fill="#edd9b6" />
+<polygon points="237.5,619.5 512.0,460.9 786.5,619.5 512.0,778.1" fill="url(#fl)" />
+<polygon points="237.5,619.5 512.0,460.9 512.0,225.9 237.5,384.5" fill="#fbf8f2" />
+<polygon points="512.0,460.9 786.5,619.5 786.5,384.5 512.0,225.9" fill="#eee4d4" />
+<polygon points="237.5,619.5 237.5,384.5 220.2,374.5 220.2,609.5" fill="#ffffff" />
+<polygon points="786.5,619.5 786.5,384.5 803.8,374.5 803.8,609.5" fill="#e2d7c5" />
+<polygon points="237.5,384.5 512.0,225.9 494.7,215.9 220.2,374.5" fill="#ffffff" />
+<polygon points="512.0,225.9 786.5,384.5 803.8,374.5 529.3,215.9" fill="#ffffff" />
+<polygon points="512.0,225.9 494.7,215.9 512.0,205.9 529.3,215.9" fill="#ffffff" />
+<polygon points="588.9,425.4 709.6,495.2 709.6,391.8 588.9,322.0" fill="url(#win)" />
+</g></svg>

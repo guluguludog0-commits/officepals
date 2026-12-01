@@ -20,9 +20,6 @@
   <string>__VERSION__</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
-  <!-- A menu-bar app: no Dock icon. -->
-  <key>LSUIElement</key>
-  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
   <!-- The office is served on 127.0.0.1 over plain HTTP. -->

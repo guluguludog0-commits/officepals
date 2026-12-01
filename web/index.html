@@ -64,6 +64,8 @@
   body.mini .hud { display: none !important; }
   /* In the Mac app's window the traffic lights sit over the top-left corner. */
   body.in-app #title { top: 40px; }
+  /* There the window's title bar has the "Mini window" button. */
+  body.in-app #pip-toggle { display: none; }
   /* Small windows (?mini, the pop-out, a narrow main window): no text labels
      over heads, so you can see what everyone is doing. */
   body.compact .tag { display: none !important; }
@@ -2552,6 +2554,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (a) openCard(a);
   else closeCard();
 });
+// In the Mac app's mini window a double-click opens the full office.
+renderer.domElement.addEventListener('dblclick', () => { if (MINI && IN_APP) toApp({ type: 'showOffice' }); });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (e.buttons) return;
   renderer.domElement.style.cursor = agentAt(e.clientX, e.clientY) ? 'pointer' : '';

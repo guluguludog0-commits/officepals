@@ -32,14 +32,19 @@ final class MiniPanel: NSPanel {
     isOpaque = false
     backgroundColor = .clear
     hasShadow = true
-    minSize = NSSize(width: 280, height: 200)
+    minSize = Self.smallest
   }
+  static let smallest = NSSize(width: 280, height: 200)
   override var canBecomeKey: Bool { true }
 }
 
-/// Drag anywhere on it to move the window (a strip along the top).
+/// Drag anywhere on it to move the window (a strip along the top); a
+/// double-click opens the full office, like a double-click on the office.
 final class DragStrip: NSView {
-  override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+  var onDoubleClick: (() -> Void)?
+  override func mouseDown(with event: NSEvent) {
+    if event.clickCount == 2 { onDoubleClick?() } else { window?.performDrag(with: event) }
+  }
   override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
 }
 
@@ -87,6 +92,7 @@ final class MiniContent: NSView {
     addSubview(holder)
 
     let strip = DragStrip()
+    strip.onDoubleClick = onExpand
     strip.translatesAutoresizingMaskIntoConstraints = false
     addSubview(strip)
 
@@ -184,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       self?.showCurrent()
     }
     UNUserNotificationCenter.current().delegate = self
+    setUpMainMenu()
     setUpMenuBar()
     askAboutHooksOnce()
     startServer()
@@ -322,10 +329,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     return web
   }
 
+  /// The mini window opens at its smallest (you can make it bigger while it's
+  /// up), where you last left it: in the bottom-right corner the first time.
   @objc func showMini() {
     if mini == nil {
       let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-      let frame = NSRect(x: screen.maxX - 480, y: screen.minY + 24, width: 460, height: 340)
+      let size = MiniPanel.smallest
+      let frame = NSRect(x: screen.maxX - size.width - 20, y: screen.minY + 24, width: size.width, height: size.height)
       let panel = MiniPanel(frame: frame)
       let content = MiniContent(onExpand: { [weak self] in self?.switchToOffice() },
                                 onHide: { [weak self] in self?.mini?.orderOut(nil) })
@@ -338,9 +348,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       mini = panel
     }
     if let holder = miniContent?.holder { put(web, in: holder, mini: true) }
-    if let m = mini, !onScreen(m.frame) {
-      let screen = NSScreen.main?.visibleFrame ?? m.frame
-      m.setFrame(NSRect(x: screen.maxX - 480, y: screen.minY + 24, width: 460, height: 340), display: false)
+    if let m = mini {
+      if !onScreen(m.frame) {
+        let screen = NSScreen.main?.visibleFrame ?? m.frame
+        m.setFrame(NSRect(x: screen.maxX - m.frame.width - 20, y: screen.minY + 24, width: m.frame.width, height: m.frame.height), display: false)
+      }
+      shrink(m)
     }
     mini?.orderFrontRegardless()
   }
@@ -362,6 +375,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func applyMode() {
     web.evaluateJavaScript("window.officepalsSetMini?.(\(miniMode))")
+  }
+
+  /// Back to the smallest size, keeping the corner nearest the screen's edge
+  /// where it is (a window in the bottom-right corner stays there).
+  private func shrink(_ w: NSWindow) {
+    let f = w.frame, size = MiniPanel.smallest
+    guard f.size != size else { return }
+    let screen = w.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? f
+    let x = f.midX > screen.midX ? f.maxX - size.width : f.minX
+    let y = f.midY > screen.midY ? f.maxY - size.height : f.minY
+    w.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
   }
 
   /// Mostly on one of the screens (not lost off an edge).
@@ -401,6 +425,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     DispatchQueue.main.async { [weak self] in self?.showMini() }
   }
 
+  /// "Mini window", in the title bar right next to the traffic lights.
+  private func miniButton() -> NSTitlebarAccessoryViewController {
+    let b = NSButton(title: t("Mini window", "缩成小窗"), target: self, action: #selector(switchToMini))
+    b.image = NSImage(systemSymbolName: "arrow.down.right.and.arrow.up.left", accessibilityDescription: nil)?
+      .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+    b.imagePosition = .imageLeading
+    b.bezelStyle = .recessed
+    b.controlSize = .small
+    b.font = .systemFont(ofSize: 11, weight: .medium)
+    b.toolTip = t("Put the office away into the floating mini window (⌘1)", "收起大窗，回到浮在桌面上的小窗（⌘1）")
+    b.translatesAutoresizingMaskIntoConstraints = false
+    let holder = NSView(frame: NSRect(x: 0, y: 0, width: b.fittingSize.width + 14, height: 28))
+    holder.addSubview(b)
+    NSLayoutConstraint.activate([
+      b.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 8),
+      b.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+    ])
+    let acc = NSTitlebarAccessoryViewController()
+    acc.view = holder
+    acc.layoutAttribute = .leading
+    return acc
+  }
+
   @objc func showOffice() {
     if office == nil {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
@@ -411,6 +458,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       w.titlebarAppearsTransparent = true
       w.isReleasedWhenClosed = false
       w.contentView = NSView()
+      w.addTitlebarAccessoryViewController(miniButton())
       w.center()
       w.setFrameAutosaveName("officepals.office")
       w.delegate = self
@@ -422,6 +470,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   // MARK: Menu bar
+
+  /// The app's own menus (shown while it's the active app): quit, copy, the windows.
+  private func setUpMainMenu() {
+    let main = NSMenu()
+    let appMenu = NSMenu()
+    appMenu.addItem(withTitle: t("About officepals", "关于 officepals"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    appMenu.addItem(.separator())
+    appMenu.addItem(withTitle: t("Add the hooks", "添加 hooks"), action: #selector(installHooks), keyEquivalent: "").target = self
+    appMenu.addItem(withTitle: t("Remove the hooks…", "卸载 hooks…"), action: #selector(uninstallHooks), keyEquivalent: "").target = self
+    appMenu.addItem(.separator())
+    appMenu.addItem(withTitle: t("Hide officepals", "隐藏 officepals"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    appMenu.addItem(withTitle: t("Quit officepals", "退出 officepals"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    main.addItem(withTitle: "officepals", action: nil, keyEquivalent: "").submenu = appMenu
+
+    let edit = NSMenu(title: t("Edit", "编辑"))
+    edit.addItem(withTitle: t("Copy", "拷贝"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: t("Select All", "全选"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    main.addItem(withTitle: edit.title, action: nil, keyEquivalent: "").submenu = edit
+
+    let win = NSMenu(title: t("Window", "窗口"))
+    win.addItem(withTitle: t("Mini window", "小窗"), action: #selector(switchToMini), keyEquivalent: "1").target = self
+    win.addItem(withTitle: t("Full office", "大窗（完整办公室）"), action: #selector(switchToOffice), keyEquivalent: "2").target = self
+    win.addItem(.separator())
+    win.addItem(withTitle: t("Minimize", "最小化"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+    win.addItem(withTitle: t("Close", "关闭"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    main.addItem(withTitle: win.title, action: nil, keyEquivalent: "").submenu = win
+    NSApp.windowsMenu = win
+    NSApp.mainMenu = main
+  }
+
+  /// Right-click on the Dock icon.
+  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    let menu = NSMenu()
+    menu.addItem(withTitle: t("Mini window", "小窗"), action: #selector(switchToMini), keyEquivalent: "").target = self
+    menu.addItem(withTitle: t("Full office", "大窗（完整办公室）"), action: #selector(switchToOffice), keyEquivalent: "").target = self
+    menu.addItem(withTitle: t("Turn alerts on / off", "开启 / 关闭提醒"), action: #selector(toggleAlerts), keyEquivalent: "").target = self
+    return menu
+  }
 
   private func setUpMenuBar() {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -450,6 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     button.imagePosition = .imageLeading
     button.title = waiting > 0 ? " \(waiting)" : ""
     button.toolTip = waiting > 0 ? t("\(waiting) waiting on you", "\(waiting) 位在等你") : "officepals"
+    NSApp.dockTile.badgeLabel = waiting > 0 ? "\(waiting)" : nil // on the Dock icon too
   }
 
   @objc private func toggleAlerts() {
@@ -473,6 +560,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     case "showMini":
       switchToMini()
+    case "showOffice":
+      switchToOffice()
     default:
       break
     }
@@ -526,5 +615,5 @@ let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 sigterm.setEventHandler { NSApp.terminate(nil) }
 sigterm.resume()
 app.delegate = delegate
-app.setActivationPolicy(.accessory) // menu bar only, no Dock icon
+app.setActivationPolicy(.regular) // in the Dock (and the menu bar)
 app.run()
