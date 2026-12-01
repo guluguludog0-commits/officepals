@@ -72,19 +72,19 @@ final class ResizeGrip: NSView {
   }
 }
 
-/// The mini window's content: the office, a drag strip, and two light buttons
-/// (open the full office, hide) that brighten when the pointer is over it.
+/// The mini window's content: the office (the page goes in `holder`), a drag
+/// strip, and two light buttons (open the full office, hide) that brighten
+/// when the pointer is over it.
 final class MiniContent: NSView {
-  let web: WKWebView
+  let holder = NSView()
   private let buttons = NSStackView()
-  init(web: WKWebView, onExpand: @escaping () -> Void, onHide: @escaping () -> Void) {
-    self.web = web
+  init(onExpand: @escaping () -> Void, onHide: @escaping () -> Void) {
     super.init(frame: .zero)
     wantsLayer = true
     layer?.cornerRadius = 14
     layer?.masksToBounds = true
-    web.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(web)
+    holder.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(holder)
 
     let strip = DragStrip()
     strip.translatesAutoresizingMaskIntoConstraints = false
@@ -103,8 +103,8 @@ final class MiniContent: NSView {
     addSubview(grip)
 
     NSLayoutConstraint.activate([
-      web.leadingAnchor.constraint(equalTo: leadingAnchor), web.trailingAnchor.constraint(equalTo: trailingAnchor),
-      web.topAnchor.constraint(equalTo: topAnchor), web.bottomAnchor.constraint(equalTo: bottomAnchor),
+      holder.leadingAnchor.constraint(equalTo: leadingAnchor), holder.trailingAnchor.constraint(equalTo: trailingAnchor),
+      holder.topAnchor.constraint(equalTo: topAnchor), holder.bottomAnchor.constraint(equalTo: bottomAnchor),
       strip.leadingAnchor.constraint(equalTo: leadingAnchor), strip.trailingAnchor.constraint(equalTo: buttons.leadingAnchor, constant: -6),
       strip.topAnchor.constraint(equalTo: topAnchor), strip.heightAnchor.constraint(equalToConstant: 26),
       buttons.topAnchor.constraint(equalTo: topAnchor, constant: 6), buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
@@ -156,8 +156,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private var server: Process?
   private var quitting = false
   private var mini: MiniPanel?
-  private var miniWeb: WKWebView?
+  private var miniContent: MiniContent?
   private var office: NSWindow?
+  /// The office page. There is one, and it moves between the mini window and
+  /// the full office, so both always show the same office (two pages would
+  /// each run their own: who is having coffee, who dozes off).
+  /// It speaks for the office (?owner: menu bar count, chimes, notifications).
+  private lazy var web: WKWebView = makeWeb(query: "?app&owner&mini")
+  private var miniMode = true
   private var waiting = 0
 
   private let resources = Bundle.main.resourceURL!
@@ -321,22 +327,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
       let frame = NSRect(x: screen.maxX - 480, y: screen.minY + 24, width: 460, height: 340)
       let panel = MiniPanel(frame: frame)
-      // ?owner: this page speaks for the office (menu bar count, chimes, notifications).
-      let web = makeWeb(query: "?mini&app&owner")
-      panel.contentView = MiniContent(web: web, onExpand: { [weak self] in self?.switchToOffice() },
-                                      onHide: { [weak self] in self?.mini?.orderOut(nil) })
+      let content = MiniContent(onExpand: { [weak self] in self?.switchToOffice() },
+                                onHide: { [weak self] in self?.mini?.orderOut(nil) })
+      panel.contentView = content
+      miniContent = content
       // Size and place it after the content is in (layout would shrink it),
       // from last time if that's still on a screen.
       panel.setFrameAutosaveName("officepals.mini")
       if !panel.setFrameUsingName("officepals.mini") || !onScreen(panel.frame) { panel.setFrame(frame, display: false) }
       mini = panel
-      miniWeb = web
     }
+    if let holder = miniContent?.holder { put(web, in: holder, mini: true) }
     if let m = mini, !onScreen(m.frame) {
       let screen = NSScreen.main?.visibleFrame ?? m.frame
       m.setFrame(NSRect(x: screen.maxX - 480, y: screen.minY + 24, width: 460, height: 340), display: false)
     }
     mini?.orderFrontRegardless()
+  }
+
+  /// Move the page into a window, and tell it which layout to use.
+  private func put(_ web: WKWebView, in holder: NSView, mini: Bool) {
+    if web.superview !== holder {
+      web.removeFromSuperview()
+      web.translatesAutoresizingMaskIntoConstraints = false
+      holder.addSubview(web)
+      NSLayoutConstraint.activate([
+        web.leadingAnchor.constraint(equalTo: holder.leadingAnchor), web.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
+        web.topAnchor.constraint(equalTo: holder.topAnchor), web.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+      ])
+    }
+    miniMode = mini
+    applyMode()
+  }
+
+  private func applyMode() {
+    web.evaluateJavaScript("window.officepalsSetMini?.(\(miniMode))")
   }
 
   /// Mostly on one of the screens (not lost off an edge).
@@ -385,12 +410,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       w.titleVisibility = .hidden // the page has its own title
       w.titlebarAppearsTransparent = true
       w.isReleasedWhenClosed = false
-      w.contentView = makeWeb(query: "?app")
+      w.contentView = NSView()
       w.center()
       w.setFrameAutosaveName("officepals.office")
       w.delegate = self
       office = w
     }
+    if let holder = office?.contentView { put(web, in: holder, mini: false) }
     NSApp.activate(ignoringOtherApps: true)
     office?.makeKeyAndOrderFront(nil)
   }
@@ -427,8 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   @objc private func toggleAlerts() {
-    if mini == nil { showMini() }
-    miniWeb?.evaluateJavaScript("document.getElementById('alert-toggle').click()")
+    web.evaluateJavaScript("document.getElementById('alert-toggle').click()")
   }
 
   // MARK: The page's messages
@@ -474,6 +499,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     DispatchQueue.main.async { self.switchToOffice() }
     done()
   }
+
+  // A (re)loaded page starts in the layout of the window it's in.
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { applyMode() }
 
   // A page that fails to load (the office restarting): try again shortly.
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

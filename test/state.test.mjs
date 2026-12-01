@@ -124,3 +124,16 @@ describe('office state', () => {
     assert.deepEqual(st.sessions, {});
   });
 });
+
+describe('idle since', () => {
+  it('is when the session last finished working, kept through later idle events, cleared while it works', () => {
+    const st = run([[100, ev('SessionStart')], [200, ev('Notification')]]);
+    assert.equal(st.sessions.s1.idleSince, 100);
+    apply(st, ev('UserPromptSubmit'), 300);
+    assert.equal(st.sessions.s1.idleSince, null);
+    apply(st, ev('PreToolUse', { tool: 'Read' }), 350);
+    apply(st, ev('Stop'), 400);
+    apply(st, ev('Notification'), 500);
+    assert.equal(st.sessions.s1.idleSince, 400);
+  });
+});

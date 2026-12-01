@@ -279,7 +279,7 @@ const STRINGS = {
     ask: { question: '有问题想问你', plan: '请你审批计划', permission: '需要你批准' },
     gaveUp: (n, d) => `${n} 不等了（等了 ${d}）`,
     resolved: (kind, n, d) => `✓ 你${kind === 'question' ? '回答了' : '批准了'} ${n}（它等了 ${d}）`,
-    allGood: '大家都在安心干活 ☕', waited: (d, m) => `已等 ${d} · ${m}`, goTerminal: '去终端处理 ↗', btnAnswer: '回答', btnApprove: '批准',
+    allGood: '大家都在安心干活 ☕', allResting: '没人在等你，大家都在歇着 ☕', waited: (d, m) => `已等 ${d} · ${m}`, goTerminal: '去终端处理 ↗', btnAnswer: '回答', btnApprove: '批准',
     arrived: '来上班了 👋', left: '下班了', helper: '小助手', spawned: (t) => `派出小助手${t ? '「' + t + '」' : ''}`,
     overflow: (n) => `另有 ${n} 个会话在排队，等空出位置`, planLabel: '审批计划', questionLabel: '回答问题',
     demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
@@ -290,7 +290,7 @@ const STRINGS = {
     titleWaiting: (n) => `(${n}) 等你中 · officepals`,
     pip: '⧉ 悬浮小窗', pipClose: '⧉ 收回小窗', pipApp: '⧉ 缩成小窗', pipAppHint: '收起大窗，回到浮在桌面上的小窗', pipUnsupported: '悬浮小窗需要 Chrome 或 Edge 116 以上版本',
     pipHint: '把办公室缩成一个置顶小窗，写代码时余光就能看到', pipFallback: '这个浏览器不支持置顶，将在一个小窗口里打开（可以拖到屏幕角落）', pipActive: '办公室正在悬浮小窗里', pipBack: '收回到这里',
-    pipChip: (n) => (n ? `${n} 位在等你` : '大家都在干活'),
+    pipChip: (waiting, working, here) => (waiting ? `${waiting} 位在等你` : working ? `${working} 位在干活` : here ? '都在歇着' : '办公室空着'),
   },
   en: {
     brand: 'Agent Office',
@@ -330,7 +330,7 @@ const STRINGS = {
     ask: { question: 'has a question for you', plan: 'wants a plan approved', permission: 'needs your approval' },
     gaveUp: (n, d) => `${n} stopped waiting (after ${d})`,
     resolved: (kind, n, d) => `✓ You ${kind === 'question' ? 'answered' : 'approved'} ${n} (kept waiting ${d})`,
-    allGood: 'Everyone is busy working ☕', waited: (d, m) => `Waiting ${d} · ${m}`, goTerminal: 'Answer in your terminal ↗', btnAnswer: 'Answer', btnApprove: 'Approve',
+    allGood: 'Everyone is busy working ☕', allResting: 'Nobody needs you; everyone is taking a break ☕', waited: (d, m) => `Waiting ${d} · ${m}`, goTerminal: 'Answer in your terminal ↗', btnAnswer: 'Answer', btnApprove: 'Approve',
     arrived: 'clocked in 👋', left: 'clocked out', helper: 'Helper', spawned: (t) => `sent out a helper${t ? ' (' + t + ')' : ''}`,
     overflow: (n) => `${n} more session${n > 1 ? 's are' : ' is'} queuing for a free seat`, planLabel: 'Approve the plan', questionLabel: 'Answer a question',
     demoHello: '☀️ Good morning! 3 AI coworkers have clocked in', demoQuestion: 'WebGL or Canvas 2D?', demoSearch: 'three.js shadows',
@@ -341,7 +341,7 @@ const STRINGS = {
     titleWaiting: (n) => `(${n}) waiting · officepals`,
     pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipApp: '⧉ Mini window', pipAppHint: 'Put the office away into the floating mini window', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
     pipHint: 'Shrink the office into an always-on-top window you can glance at while you code', pipFallback: "This browser can't keep a window on top, so this opens a small window you can park in a corner", pipActive: 'The office is in the pop-out window', pipBack: 'Bring it back here',
-    pipChip: (n) => (n ? `${n} waiting on you` : 'Everyone is working'),
+    pipChip: (waiting, working, here) => (waiting ? `${waiting} waiting on you` : working ? `${working} at work` : here ? 'All taking a break' : 'Nobody in yet'),
   },
 };
 const T = STRINGS[LANG];
@@ -1066,13 +1066,16 @@ function aisleRoute(from, to) {
   return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 0.01);
 }
 
-// More sessions than desks: two sit on the sofa, two stand at the whiteboard.
-// When a desk frees up, the longest-seated of them moves over to it.
+// More sessions than desks: one sits on the sofa (in the middle: two would be
+// squeezed in), three stand at the whiteboard, on the places beside and
+// behind the one who writes plans up (stationSlots('plan')), so a planner
+// never squeezes in between them. When a desk frees up, the longest-seated
+// of them moves over to it.
 const SPARE_SEATS = [
-  { spot: new THREE.Vector3(6.25, 0, -0.45), face: 0, approach: [new THREE.Vector3(5.5, 0, 0.25), new THREE.Vector3(6.25, 0, 0.25)] },
-  { spot: new THREE.Vector3(6.85, 0, -0.45), face: 0, approach: [new THREE.Vector3(5.5, 0, 0.25), new THREE.Vector3(6.85, 0, 0.25)] },
-  { spot: new THREE.Vector3(-6.5, 0, -1.65), face: -Math.PI / 2 },
-  { spot: new THREE.Vector3(-6.5, 0, -2.75), face: -Math.PI / 2 },
+  { spot: new THREE.Vector3(6.55, 0, -0.45), face: 0, approach: [new THREE.Vector3(5.5, 0, 0.25), new THREE.Vector3(6.55, 0, 0.25)] },
+  { spot: new THREE.Vector3(-6.45, 0, -1.35), face: -Math.PI / 2 },
+  { spot: new THREE.Vector3(-6.45, 0, -3.05), face: -Math.PI / 2 },
+  { spot: new THREE.Vector3(-5.8, 0, -0.9), face: -Math.PI / 2 },
 ];
 
 const SPOTS = {
@@ -1103,7 +1106,7 @@ const IDLE_SPOTS = [
   { pos: new THREE.Vector3(-4.9, 0, 3.3), face: -Math.PI / 2 },
   { pos: new THREE.Vector3(-4.2, 0, 4.3), face: -Math.PI / 2 },
   { pos: new THREE.Vector3(-3.6, 0, 3.2), face: -Math.PI * 0.6 },
-  { pos: new THREE.Vector3(-5.5, 0, 3.0), face: -Math.PI * 0.85 },
+  { pos: new THREE.Vector3(-5.9, 0, 3.35), face: -Math.PI * 0.85 },
   { pos: new THREE.Vector3(-3.0, 0, 4.35), face: -Math.PI * 0.55 },
 ];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1135,6 +1138,11 @@ function freeSlot(key, me) {
 const IDLE_ANIMS = new Set(['sip', 'lounge', 'stretch', 'chat', 'doze']);
 const IDLE_SWITCH_SEC = [45, 90], DOZE_AFTER_SEC = 8 * 60;
 const WINDOW_SPOTS = [new THREE.Vector3(0.35, 0, -4.2), new THREE.Vector3(1.45, 0, -4.2)];
+// Idle and standing still where it meant to be: someone you can chat with.
+const settledIdle = (a) => agents.includes(a) && a.idling && !a.wait && !a.exiting && !a.intent && a.path.length === 0;
+const CHAT_R = 2;
+// How far apart two chatting stand (metres): a comfortable talking distance.
+const CHAT_GAP = [1.15, 1.8]; // heads have a 0.36 radius: about 0.4 m between faces
 const claimedBy = (spot, me) => agents.concat(subs).some((a) => a !== me && a.claim && a.claim.distanceTo(spot) < 0.2);
 
 // Walking past someone: step aside a little instead of walking through them.
@@ -1755,13 +1763,16 @@ class Agent {
     renderApprovals(true);
   }
 
-  /** The turn is over: off to the coffee corner, then whatever the idle loop picks. */
-  goIdle() {
+  /** The turn is over: off to the coffee corner, then whatever the idle loop
+   *  picks. `idleSec`: how long it has been idle already (a page opening late);
+   *  long enough, and it's dozing at its desk. */
+  goIdle(idleSec = 0) {
     this.thinkAt = null;
     this.planning = null;
-    this.idleSince = this.t;
+    this.idleSince = this.t - idleSec;
     this.idleAct = null;
-    this.idleAct = this.doIdle('sip') ?? this.doIdle('lounge') ?? this.doIdle('stretch');
+    if (idleSec >= DOZE_AFTER_SEC) this.idleAct = this.doIdle('doze');
+    else this.idleAct = this.doIdle('sip') ?? this.doIdle('lounge') ?? this.doIdle('stretch');
     if (!this.idleAct) {
       this.status = T.idle;
       this.intend(this.home, this.homeFace, null);
@@ -1785,9 +1796,11 @@ class Agent {
       if (!spot) return null;
       face = Math.PI;
     } else if (act === 'chat') {
-      // Someone else idling in the coffee corner, and a free spot next to them.
-      partner = agents.find((a) => a !== this && a.idling && (a.idleAct === 'sip' || a.idleAct === 'chat') && a.path.length === 0);
-      const s = partner && IDLE_SPOTS.filter((p) => !claimedBy(p.pos, this) && p.pos.distanceTo(partner.pos) < 1.8).sort((x, y) => x.pos.distanceTo(partner.pos) - y.pos.distanceTo(partner.pos))[0];
+      // Someone else already settled in the coffee corner, and a free spot near
+      // them: not so near that they'd be nose to nose.
+      partner = agents.find((a) => a !== this && (a.activity === 'sip' || a.activity === 'chat') && settledIdle(a));
+      const near = (p) => p.pos.distanceTo(partner.pos);
+      const s = partner && IDLE_SPOTS.filter((p) => !claimedBy(p.pos, this) && near(p) >= CHAT_GAP[0] && near(p) <= CHAT_GAP[1]).sort((x, y) => near(x) - near(y))[0];
       if (!s) return null;
       spot = s.pos;
       face = Math.atan2(partner.pos.x - spot.x, partner.pos.z - spot.z);
@@ -1801,14 +1814,25 @@ class Agent {
     this.idling = true; // after intend, which clears it
     this.idleAct = act;
     this.idleNext = this.t + (act === 'doze' ? Infinity : IDLE_SWITCH_SEC[0] + Math.random() * (IDLE_SWITCH_SEC[1] - IDLE_SWITCH_SEC[0]));
-    if (partner && partner.path.length === 0) {
-      // The one being talked to turns round and joins in.
-      partner.idleAct = 'chat';
-      partner.activity = 'chat';
-      partner.status = T.idleActs.chat;
-      partner.faceTarget = Math.atan2(spot.x - partner.pos.x, spot.z - partner.pos.z);
-    }
+    // The one being talked to joins in once this one gets there (keepChatting).
+    this.chatWith = partner;
     return act;
+  }
+
+  /** A chat takes two. On arrival the one it came to talk to turns round and
+   *  joins in; whoever is left alone (the other went back to work, wandered
+   *  off, or left before this one got there) goes back to its coffee, and
+   *  one called away stops talking while it waits to set off. */
+  keepChatting() {
+    const p = this.chatWith;
+    if (p && p.activity === 'sip' && settledIdle(p) && p.pos.distanceTo(this.pos) < CHAT_R) {
+      Object.assign(p, { idleAct: 'chat', activity: 'chat', status: T.idleActs.chat, chatWith: this, idleNext: this.idleNext });
+      p.faceTarget = Math.atan2(this.pos.x - p.pos.x, this.pos.z - p.pos.z);
+    }
+    this.chatWith = null;
+    if (agents.some((o) => o !== this && o.activity === 'chat' && settledIdle(o) && o.pos.distanceTo(this.pos) < CHAT_R)) return;
+    if (this.idling && !this.intent) Object.assign(this, { idleAct: 'sip', activity: 'sip', status: T.idleActs.sip });
+    else this.activity = null; // on its way somewhere else
   }
 
   /** Next idle activity: something other than the last one; a doze once it's been long. */
@@ -1875,6 +1899,7 @@ class Agent {
     }
     const walking = this.path.length > 0 && mood !== 'strike';
     if (this.idling && !this.wait && !walking && !this.intent && this.t >= (this.idleNext ?? Infinity)) this.nextIdle();
+    if (this.activity === 'chat' && !walking) this.keepChatting();
     if (this.planning) {
       const p = this.planning;
       if (!walking && !this.intent && this.pos.distanceTo(p.spot) < 0.1) p.wroteAt ??= this.t;
@@ -2066,7 +2091,7 @@ function renderApprovals(force) {
   hudTick = 8;
   const waiting = [...agents, ...subs].filter((a) => a.wait);
   reqList.innerHTML = waiting.length === 0
-    ? `<div class="empty">${T.allGood}</div>`
+    ? `<div class="empty">${agents.some((a) => !a.idling && !a.exiting) ? T.allGood : T.allResting}</div>`
     : waiting.map((a) => {
         const m = moodOf(a.wait.sec);
         return `<div class="req${m === 'steaming' || m === 'strike' ? ' hot' : ''}">` +
@@ -2084,7 +2109,8 @@ function renderApprovals(force) {
   }
   document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
   document.title = waiting.length ? T.titleWaiting(waiting.length) : 'officepals';
-  pipChip.textContent = T.pipChip(waiting.length);
+  const working = agents.filter((a) => !a.wait && !a.idling && !a.exiting).length;
+  pipChip.textContent = T.pipChip(waiting.length, working, agents.length);
   pipChip.classList.toggle('alert', waiting.length > 0);
   // Kept waiting today: the server's tally (it survives reloads) plus the waits under way.
   const ongoing = waiting.reduce((n, a) => n + a.wait.sec, 0);
@@ -2125,7 +2151,6 @@ const alertBtn = document.getElementById('alert-toggle');
 const appBridge = window.webkit?.messageHandlers?.officepals ?? null;
 const IN_APP = !!appBridge;
 const ALERTS_OWNER = !IN_APP || new URLSearchParams(location.search).has('owner');
-if (IN_APP && !new URLSearchParams(location.search).has('mini')) document.body.classList.add('in-app');
 function toApp(msg) {
   try {
     appBridge?.postMessage(msg);
@@ -2245,12 +2270,19 @@ const pipChip = document.createElement('div');
 pipChip.id = 'pip-chip';
 const canPip = 'documentPictureInPicture' in window;
 
-const MINI = new URLSearchParams(location.search).has('mini');
-if (MINI) {
-  document.body.classList.add('mini');
-  document.body.append(pipChip);
+// ?mini: the small layout. The Mac app moves its one page between its mini
+// window and the full office, and switches the layout with officepalsSetMini.
+let MINI = false;
+function setMini(on) {
+  MINI = on;
+  document.body.classList.toggle('mini', on);
+  document.body.classList.toggle('in-app', IN_APP && !on);
+  if (on) document.body.append(pipChip);
+  else if (pipChip.parentNode === document.body) pipChip.remove();
+  document.body.classList.toggle('compact', on || innerWidth < COMPACT_BELOW_PX);
+  renderApprovals(true);
 }
-document.body.classList.toggle('compact', MINI || innerWidth < COMPACT_BELOW_PX);
+window.officepalsSetMini = setMini;
 
 function renderPipButton() {
   pipBtn.textContent = IN_APP ? T.pipApp : pipWindow ? T.pipClose : T.pip;
@@ -2782,8 +2814,10 @@ function runLive() {
     else if (!w && a.wait) a.resolve({ quiet: true });
     if (!w) {
       if (sess.tool) a.liveWork(sess.tool, sess.label, sess.cmd);
-      else if (sess.phase === 'idle') a.goIdle();
-      else a.think();
+      else if (sess.phase === 'idle') {
+        // Already idle here (a reconnect): carry on with what it was doing.
+        if (!a.idling) a.goIdle(sess.idleSince ? Math.max(0, (Date.now() - toClient(sess.idleSince)) / 1000) : 0);
+      } else a.think();
     }
     for (const [id, sub] of Object.entries(sess.subagents ?? {})) {
       const h = helper(a, id, sub.type);
@@ -2990,7 +3024,30 @@ function frame(now = performance.now()) {
   labels.render(scene, camera);
   layoutTags(dt);
 }
+setMini(new URLSearchParams(location.search).has('mini'));
 frame();
+
+// A hidden page draws no frames (a background tab, the app window that isn't
+// showing), but the office goes on: walks finish, idle coworkers move on and
+// doze. Without this, showing it again would show how things were when it
+// was hidden. Timers still run there, if slowly; nothing is drawn. (Calm
+// frames come at least FPS_EMPTY times a second, so a second without one
+// means nobody is drawing.)
+const CATCH_UP_STEP = 0.2, CATCH_UP_MAX_SEC = 15 * 60;
+setInterval(() => {
+  if (performance.now() - lastDraw < 1000) return; // frames are being drawn
+  let left = Math.min(clock.getDelta(), CATCH_UP_MAX_SEC);
+  while (left > 0) {
+    const dt = Math.min(CATCH_UP_STEP, left);
+    left -= dt;
+    for (const a of agents) a.update(dt);
+    for (const s of subs) s.update(dt);
+    updateBoard(dt);
+    updateDoor(dt);
+    updateParticles(dt);
+    updateZs(dt);
+  }
+}, 1000);
 </script>
 </body>
 </html>

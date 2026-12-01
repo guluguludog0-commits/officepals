@@ -250,7 +250,14 @@ function applyEvent(state, ev, ts) {
     default:
       break;
   }
+  markIdle(s, ts);
   return state;
+}
+
+/** `idleSince`: when the session last finished working (null while it works),
+ *  so every page shows the same: someone idle for long is dozing. */
+function markIdle(s, ts) {
+  s.idleSince = s.phase === 'idle' ? (s.idleSince ?? ts) : null;
 }
 
 /** Set a session's title (read from its log); true when it changed. */
@@ -277,6 +284,7 @@ export function adopt(state, { id, project, name, busy, startedAt }, ts) {
       s.phase = 'working';
       s.turnStart = ts;
     }
+    markIdle(s, ts);
   }
   s.tracked = true;
   if (name && !s.title) s.title = name;
