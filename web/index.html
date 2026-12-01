@@ -127,7 +127,11 @@
     display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: #4a4560; pointer-events: auto; }
   #depth-badge .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.45; }
   #depth-badge b { color: #6a4fd8; }
-  #depth-badge button { flex: none; margin-left: auto; border: 0; border-radius: 10px; padding: 6px 11px; background: #6a4fd8; color: #fff; font: 600 12px inherit; cursor: pointer; white-space: nowrap; }
+  #depth-badge .btns { display: flex; flex-direction: column; gap: 5px; margin-left: auto; flex: none; }
+  #depth-badge button.all { background: #fff; color: #6a4fd8; border: 1px solid rgba(106, 79, 216, 0.4); }
+  #depth-badge.nudge { animation: nudge 0.4s; }
+  @keyframes nudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  #depth-badge button { flex: none; border: 0; border-radius: 10px; padding: 6px 11px; background: #6a4fd8; color: #fff; font: 600 12px inherit; cursor: pointer; white-space: nowrap; }
   #depth-scan { position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.4s;
     background: repeating-linear-gradient(0deg, rgba(30, 20, 60, 0.35) 0 1px, transparent 1px 3px); }
   body.mini #depth-badge, body.mini #depth-scan { display: none; }
@@ -326,17 +330,20 @@ const STRINGS = {
     },
     dive: {
       btn: '🔍 钻进 TA 的屏幕', noDesk: 'TA 没有自己的电脑，钻不进去', notSeated: 'TA 现在不在电脑前，坐回工位后才能钻进去',
-      deskBtn: '🔍 钻进这台电脑的屏幕', emptyDesk: '空工位上那台电脑', up: '⬆ 浮出屏幕（Esc）',
-      depth: (n) => `🌀 第 ${n} 层办公室`,
+      deskBtn: '🔍 钻进这台电脑的屏幕', emptyDesk: '空工位上那台电脑', peekBtn: '👀 凑近看看 TA 在玩什么',
+      maxDepth: '已经是最深的第 9 层了，钻不下去了', up: '⬆ 浮出一层（Esc）', reality: '⏏ 一键回到现实', back: '⬅ 退回去（Esc）',
+      peekHead: '🎮 TA 在偷偷打游戏', peekLine: '屏幕被 {name} 的游戏占着，钻不进去，只能凑近看看。',
+      depth: (n) => `🌀 第 ${n} / 9 层办公室`,
       lines: [
         '你钻进了 {name} 的屏幕。里面……也是一间办公室？',
-        '又是一间办公室，这里的人也都盯着屏幕。',
-        '越往里，信号越弱。',
-        '这层的 Agent 好像也在等它们的老板。',
-        '你确定还要往里钻吗？',
-        '颜色已经不太对劲了。',
-        '再往下，像素就要看不清了。',
-        '欢迎来到最深处。（真的吗？）',
+        '🌗 这一层的时间是反的：外面是白天，这里就是黑夜。',
+        '🎈 这一层的重力坏了，大家都飘起来了。',
+        '🌈 这一层在下彩色的雨。',
+        '🌀 这一层的地板在晃，看久了有点晕。',
+        '🎞 负片世界：颜色全都反过来了。',
+        '📡 信号越来越弱，像素都糊成一块块了。',
+        '📺 黑白老电视频道，滋滋滋……',
+        '👋 他们发现你了！这里是最深的第 9 层，该回去了。',
       ],
     },
     card: { turn: '这一轮', lastTurn: '上一轮用时', steps: '待办进度', waited: '等过你', onDuty: '在岗', tools: '这一轮用过的工具',
@@ -409,17 +416,20 @@ const STRINGS = {
     },
     dive: {
       btn: '🔍 Into its screen', noDesk: 'No computer of its own to go into', notSeated: 'Not at its computer now: back at its desk, you can go in',
-      deskBtn: '🔍 Into this computer\'s screen', emptyDesk: 'an empty computer', up: '⬆ Back out (Esc)',
-      depth: (n) => `🌀 Office level ${n}`,
+      deskBtn: '🔍 Into this computer\'s screen', emptyDesk: 'an empty computer', peekBtn: '👀 Lean in: what is it playing?',
+      maxDepth: 'This is level 9, the deepest: no further', up: '⬆ Up one level (Esc)', reality: '⏏ Back to reality', back: '⬅ Back (Esc)',
+      peekHead: '🎮 Sneaking a game', peekLine: "{name}'s screen is busy with a game: no way in, but you can watch.",
+      depth: (n) => `🌀 Office level ${n} / 9`,
       lines: [
         "You went into {name}'s screen. Inside… another office?",
-        'Another office. Everyone here is staring at a screen too.',
-        'The deeper you go, the weaker the signal.',
-        'The agents down here seem to wait on their boss too.',
-        'Sure you want to go deeper?',
-        'The colours are getting strange.',
-        'Any deeper and the pixels give up.',
-        'Welcome to the very bottom. (Or is it?)',
+        '🌗 Time runs backwards on this level: day out there is night in here.',
+        '🎈 Gravity is broken on this level: everyone floats.',
+        '🌈 It rains colours on this level.',
+        '🌀 The floor sways on this level. A bit dizzy?',
+        '🎞 A negative: every colour turned inside out.',
+        '📡 The signal is fading: the pixels are getting chunky.',
+        '📺 The old black-and-white channel. Kssshhh…',
+        "👋 They've spotted you! This is level 9, the deepest. Time to go back.",
       ],
     },
     card: { turn: 'This turn', lastTurn: 'Last turn took', steps: 'To-do progress', waited: 'Waited on you', onDuty: 'On duty', tools: 'Tools used this turn',
@@ -647,7 +657,12 @@ const TIME_PARAM = new URLSearchParams(location.search).get('time');
 const OFFICE_HOUR_MS = 60_000;
 let timeMode = (localStorage.getItem('officepals-time') ?? localStorage.getItem('cozy-agents-time')) === 'real' ? 'real' : 'office';
 /** Hours since midnight (fractional) on the clock the office follows. */
+// What the level you're on, inside the screens, does to the office (see EGGS).
+const EGG = { hour: 0, float: false, rain: false, sway: false, wave: false };
 function localHour() {
+  return (clockHour() + EGG.hour) % 24;
+}
+function clockHour() {
   if (TIME_PARAM !== null && Number.isFinite(+TIME_PARAM)) return ((+TIME_PARAM % 24) + 24) % 24;
   if (timeMode === 'office') return (Date.now() / OFFICE_HOUR_MS) % 24;
   const d = new Date();
@@ -1473,6 +1488,14 @@ function sparkle(pos, color) {
   }
 }
 const TELEPORT_POP_SEC = 0.4;
+const CONFETTI = [0xff9ec7, 0x7cc8ff, 0xffd36b, 0xb8e986, 0xc7a8ff, 0xff8f70];
+/** A bit of coloured rain, falling from the ceiling somewhere in the room. */
+function confetti() {
+  particle(new THREE.Vector3((Math.random() - 0.5) * 13, 3.6, (Math.random() - 0.5) * 9.5), {
+    color: CONFETTI[Math.floor(Math.random() * CONFETTI.length)], r: 0.05 + Math.random() * 0.03, life: 1.9, opacity: 1,
+    vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.6, (Math.random() - 0.5) * 0.4), gravity: -1.2,
+  });
+}
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
 const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'phone', 'game', 'lounge']);
@@ -2142,7 +2165,8 @@ class Agent {
     let diff = this.faceTarget - this.facing;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.facing += diff * (1 - Math.exp(-dt * 10));
-    root.rotation.y = this.facing;
+    // Level 9: everyone turns to look at you.
+    root.rotation.y = EGG.wave && !walking ? Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z) : this.facing;
 
     // Pick the clip for what the agent is doing and how it feels.
     const atDesk = !this.sub && this.pos.distanceTo(this.home) < 0.3;
@@ -2152,6 +2176,7 @@ class Agent {
     else if (mood === 'steaming') anim = 'steaming';
     else if (mood === 'antsy') anim = 'antsy';
     else if (mood === 'calm' && this.activity === 'wait') anim = 'wave';
+    else if (EGG.wave) anim = 'wave'; // level 9: they've spotted you
     else if (this.t < this.cheerUntil) anim = 'cheer';
     else if (this.t < (this.oopsUntil ?? 0)) anim = 'oops';
     else if (this.activity === 'think') anim = 'think';
@@ -2194,7 +2219,9 @@ class Agent {
     const ka = 1 - Math.exp(-dt * 6);
     this.avoid.x += (Math.max(-1, Math.min(1, pushX)) * AVOID_PUSH * weight - this.avoid.x) * ka;
     this.avoid.z += (Math.max(-1, Math.min(1, pushZ)) * AVOID_PUSH * weight - this.avoid.z) * ka;
-    root.position.set(this.pos.x + this.avoid.x, 0, this.pos.z + this.avoid.z);
+    // Level 3 inside the screens: no gravity, everyone bobs in the air.
+    const float = EGG.float && !this.sub ? 0.45 + Math.sin(this.t * 1.4 + (this.shirt % 7)) * 0.15 : 0;
+    root.position.set(this.pos.x + this.avoid.x, float, this.pos.z + this.avoid.z);
     // Popping in after a teleport.
     this.baseScale ??= root.scale.x;
     const pop = this.appearAt === undefined ? 1 : Math.min(1, (this.t - this.appearAt) / TELEPORT_POP_SEC);
@@ -2721,7 +2748,9 @@ function renderCard() {
     (chips.length
       ? `<div class="chips">${chips.map(([name, n]) => `<span class="chip">${esc(name)}<b>×${n}</b></span>`).join('')}</div>`
       : `<div class="none">${T.card.noTools}</div>`) +
-    (diveDeskOf(a) ? `<button class="dive">${T.dive.btn}</button>` : `<button class="dive" disabled title="${esc(noDiveWhy(a))}">${T.dive.btn}</button><div class="none dive-why">${esc(noDiveWhy(a))}</div>`);
+    (diveDeskOf(a)
+      ? `<button class="dive">${a.activity === 'game' ? T.dive.peekBtn : T.dive.btn}</button>`
+      : `<button class="dive" disabled title="${esc(noDiveWhy(a))}">${T.dive.btn}</button><div class="none dive-why">${esc(noDiveWhy(a))}</div>`);
 }
 
 function openCard(a) {
@@ -2824,7 +2853,9 @@ function renderTip() {
   } else if (p.key !== 'door' && p.key !== 'clock') {
     who = `<div class="who">${here.length ? `<b>${S.here}</b>` + here.slice(0, 4).map(row).join('') + (here.length > 4 ? `<div class="a">+${here.length - 4}</div>` : '') : S.nobody}</div>`;
   }
-  const diveBtn = p.key === 'desk' && !MINI ? `<button class="dive">${T.dive.deskBtn}</button>` : '';
+  const diveBtn = p.key !== 'desk' || MINI ? ''
+    : depth >= MAX_DEPTH ? `<button class="dive" disabled title="${esc(T.dive.maxDepth)}">${T.dive.deskBtn}</button>`
+    : `<button class="dive">${gamingAt(p.desk) ? T.dive.peekBtn : T.dive.deskBtn}</button>`;
   spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}">×</button></div><p>${esc(text)}</p>${who}${diveBtn}`;
 }
 function openTip(place, point) {
@@ -2877,22 +2908,27 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   closeTip();
 });
 // ── Into the screen: the office inside the office ────────────────
-// Click a coworker, then "into its screen" (or double-click it): the camera
-// flies up to its monitor, which now shows this very office, live. Its
-// monitor in there shows the office again, and so on: the picture on the
-// screen is drawn from a render of the office made the frame before, so
-// every frame adds a level, without end. Go all the way in and you land in
-// the office on the screen: one level deeper, a little more "digital" each
-// time. Esc (or the button) comes back out, one level at a time.
+// Double-click a coworker at its computer, or a desk (or the buttons on the
+// card and the desk's bubble): the camera flies up to the monitor. As it
+// gets there the screen tunes in to... this very office, live, and you go
+// through the glass and land in it: one level deeper. Nine levels at most,
+// each with its own little surprise. Esc comes back out one level (the way
+// you came, through the same screen); "Back to reality" goes all the way.
+// Someone sneaking a game can't be gone into: you can only lean in and
+// watch them play.
 const FEED_ASPECT = 1.0 / 0.56;                          // the monitors' screens
 const feedCam = new THREE.OrthographicCamera(-13.5 * FEED_ASPECT / 2, 13.5 * FEED_ASPECT / 2, 13.5 / 2, -13.5 / 2, 0.1, 200);
 feedCam.position.setFromSpherical(new THREE.Spherical(40, 1.13, Math.PI / 4)).add(target);
 feedCam.lookAt(target);
+const MAX_DEPTH = 9;
 let feedR = null, feedW = null;                          // read / write, swapped every frame
-let feedDesk = null;                                     // the monitor showing the office
+let feedShowOn = null;                                   // the one monitor showing the office, if any
 let depth = 0;                                           // how many screens deep you are
-let dive = null;                                         // a flight in progress
-const DIVE_IN_SEC = 1.7, DIVE_OUT_SEC = 1.3, LAND_SEC = 1.0;
+let dive = null;                                         // a flight in progress (or a look at a game)
+const diveStack = [];                                    // the screens gone into, outermost first
+let diveName = '';
+const DIVE_IN_SEC = 1.7, DIVE_OUT_SEC = 1.3, LAND_SEC = 1.0, PEEK_SEC = 1.3;
+const TUNE_IN = 0.88;                                    // how far in the screen switches to the office
 const flash = document.createElement('div');
 flash.id = 'dive-flash';
 app.append(flash);
@@ -2905,32 +2941,29 @@ const scan = document.createElement('div');
 scan.id = 'depth-scan';
 app.append(scan);
 
-function feedSize() {
-  const w = Math.min(1600, Math.round(viewW * Math.min(devicePixelRatio || 1, 2)));
-  return [w, Math.round(w / FEED_ASPECT)];
+function feedAlloc() {
+  if (feedR) return;
+  const w = Math.min(1600, Math.round(viewW * Math.min(devicePixelRatio || 1, 2))), h = Math.round(w / FEED_ASPECT);
+  feedR = new THREE.WebGLRenderTarget(w, h);
+  feedW = new THREE.WebGLRenderTarget(w, h);
 }
-function feedOn(desk) {
-  feedDesk = desk;
-  const [w, h] = feedSize();
-  if (!feedR) {
-    feedR = new THREE.WebGLRenderTarget(w, h);
-    feedW = new THREE.WebGLRenderTarget(w, h);
-  }
+function feedShow(desk) {
+  if (feedShowOn && feedShowOn !== desk) { feedShowOn.screen.material.map = feedShowOn.codeTex; feedShowOn.screen.material.color.set(0x4a4f66); }
+  feedShowOn = desk;
 }
-function feedOff() {
-  feedDesk = null;
-  for (const d of DESKS) { d.screen.material.map = d.codeTex; d.screen.material.color.set(0x4a4f66); } // owned desks: redrawn each frame
+function feedFree() {
+  feedShow(null);
   feedR?.dispose(); feedW?.dispose();
   feedR = feedW = null;
 }
-/** Each frame while in (or on the way into) a screen: every monitor in the
- *  office shows the office (they're all watching one), drawn from the frame
- *  before, so the screens in the screen show it again, and so on. */
+/** While a monitor shows the office: draw the office into it, from the frame
+ *  before (so that monitor, seen in there, shows the office again). */
 const FEED_BG = new THREE.Color(0xeee6fa), clearWas = new THREE.Color();
 function drawFeed() {
-  if (!feedDesk) return;
-  const show = (tex) => { for (const d of DESKS) { d.screen.material.map = tex; d.screen.material.color.set(0xffffff); } };
-  show(feedR.texture);
+  const d = feedShowOn;
+  if (!d || !feedR) return;
+  d.screen.material.map = feedR.texture;
+  d.screen.material.color.set(0xffffff);
   renderer.getClearColor(clearWas);
   const alphaWas = renderer.getClearAlpha();
   renderer.setClearColor(FEED_BG, 1); // the page's own colour behind the room, not black
@@ -2939,16 +2972,16 @@ function drawFeed() {
   renderer.setRenderTarget(null);
   renderer.setClearColor(clearWas, alphaWas);
   [feedR, feedW] = [feedW, feedR];
-  show(feedR.texture);
+  d.screen.material.map = feedR.texture;
 }
 
-/** The camera pose right in front of a desk's screen, the screen filling the view. */
-function screenPose(desk) {
+/** The camera pose right in front of a desk's screen, the screen filling `fill` of the view. */
+function screenPose(desk, fill = 1.03) {
   const center = new THREE.Vector3(), normal = new THREE.Vector3();
   desk.screen.getWorldPosition(center);
   desk.screen.getWorldDirection(normal);
-  const fill = Math.max(view() / 0.56, (view() * aspect()) / 1.0) * 1.03;
-  return { pos: center.clone().addScaledVector(normal, 0.3), look: center, zoom: fill };
+  const zoom = Math.max(view() / 0.56, (view() * aspect()) / 1.0) * fill;
+  return { pos: center.clone().addScaledVector(normal, 0.3), look: center, zoom };
 }
 const overviewPose = (zoom = 1) => ({ pos: feedCam.position.clone(), look: target.clone(), zoom });
 const nowPose = () => ({ pos: camera.position.clone(), look: controls.target.clone(), zoom: camera.zoom });
@@ -2965,93 +2998,181 @@ function flashOnce() {
   void flash.offsetWidth; // restart the animation
   flash.classList.add('go');
 }
+function takeCamera() {
+  closeCard();
+  closeTip();
+  labels.domElement.style.opacity = '0';
+  controls.enabled = false;
+}
+function giveCameraBack() {
+  dive = null;
+  userTook = false; // back to the usual gently drifting overview
+  sph.set(40, 1.13, Math.PI / 4);
+  controls.target.copy(target);
+  controls.enabled = true;
+  labels.domElement.style.opacity = '';
+  applyDepth();
+}
 
-/** Can we go into this coworker's screen? Only while it sits at its own
- *  computer (a desk of its own, and it's there, not walking or waiting on you). */
+/** A coworker's computer, while it sits at it (not walking, not waiting on you). */
 const seatedAt = (a) => {
   const desk = a && deskOf.get(a);
   return desk && !a.path.length && !a.wait && a.pos.distanceTo(desk.spot) < 0.3 ? desk : null;
 };
-const diveDeskOf = (a) => (!MINI ? seatedAt(a) : null);
+const diveDeskOf = (a) => (!MINI && depth < MAX_DEPTH ? seatedAt(a) : null);
 /** Why a coworker's screen can't be gone into now (for the card's button). */
-const noDiveWhy = (a) => (deskOf.get(a) ? T.dive.notSeated : T.dive.noDesk);
-// The screens gone into, outermost first: coming back out retraces them.
-const diveStack = [];
+const noDiveWhy = (a) => (depth >= MAX_DEPTH ? T.dive.maxDepth : deskOf.get(a) ? T.dive.notSeated : T.dive.noDesk);
+const gamingAt = (desk) => { const o = deskOwner(desk); return o && seatedAt(o) === desk && o.activity === 'game' ? o : null; };
 function startDive(a) {
   const desk = diveDeskOf(a);
   if (desk) diveInto(desk, a.name);
 }
-/** Into any desk's screen (a coworker's, or an empty one). */
+/** Into any desk's screen (a coworker's, or an empty one); a game can only be watched. */
 function diveInto(desk, name) {
   if (dive || MINI) return;
-  closeCard();
-  closeTip();
-  if (!feedDesk) feedOn(desk);
+  if (depth >= MAX_DEPTH) return nudgeBadge();
+  takeCamera();
+  const gamer = gamingAt(desk);
+  if (gamer) {
+    dive = { phase: 'peek-in', t: 0, from: nowPose(), to: screenPose(desk, 0.55), back: nowPose(), name: gamer.name };
+    return showBadge();
+  }
+  feedAlloc();
   dive = { phase: 'in', t: 0, from: nowPose(), to: screenPose(desk), desk, name: name ?? T.dive.emptyDesk };
-  labels.domElement.style.opacity = '0';
-  controls.enabled = false;
 }
+/** Out one level, through the screen we came in by. */
 function surface() {
+  if (dive?.phase === 'peek' || dive?.phase === 'peek-in') return leavePeek(); // even before it got there
   if (dive || depth === 0) return;
   const { desk } = diveStack.pop();
-  dive = { phase: 'out', t: 0, from: screenPose(desk), to: overviewPose() };
-  flashOnce();
-  depth--;
+  goOut(desk, depth - 1);
+}
+/** Out of every screen at once, back to the real office. */
+function surfaceAll() {
+  if (dive || depth === 0) return;
+  const { desk } = diveStack[0];
+  diveStack.length = 0;
+  goOut(desk, 0);
+}
+function goOut(desk, to) {
+  takeCamera();
+  feedAlloc();
+  feedShow(desk); // the office we're leaving, on that screen, as we pull back from it
+  depth = to;
   diveName = diveStack.at(-1)?.name ?? '';
+  flashOnce();
   applyDepth();
-  labels.domElement.style.opacity = '0';
-  controls.enabled = false;
+  dive = { phase: 'out', t: 0, from: screenPose(desk), to: overviewPose() };
+}
+function leavePeek() {
+  dive = { phase: 'peek-out', t: 0, from: nowPose(), to: dive.back };
+  applyDepth();
 }
 /** Each frame of a flight; true while one is going (it drives the camera). */
 function updateDive(dt) {
   if (!dive) return false;
   dive.t += dt;
-  if (dive.phase === 'in') {
-    const k = Math.min(1, dive.t / DIVE_IN_SEC);
-    poseAt(dive.from, dive.to, ease(k), Math.pow(k, 2.2)); // the zoom rushes in at the end
-    if (k >= 1) {
-      // Through the glass: the screen showed the office as feedCam sees it, so
-      // carry on from there, a step closer, and settle.
-      flashOnce();
-      depth++;
-      diveName = dive.name;
-      diveStack.push({ desk: dive.desk, name: dive.name });
-      applyDepth();
-      dive = { phase: 'land', t: 0, from: overviewPose(1.9), to: overviewPose() };
+  const k = (sec) => Math.min(1, dive.t / sec);
+  switch (dive.phase) {
+    case 'in': {
+      const p = k(DIVE_IN_SEC);
+      poseAt(dive.from, dive.to, ease(p), Math.pow(p, 2.2)); // the zoom rushes in at the end
+      if (p >= TUNE_IN && feedShowOn !== dive.desk) feedShow(dive.desk); // nearly there: the screen tunes in to the office
+      if (p >= 1) {
+        // Through the glass: the screen showed the office as feedCam sees it,
+        // so carry on from there, a step closer, and settle.
+        flashOnce();
+        depth++;
+        diveName = dive.name;
+        diveStack.push({ desk: dive.desk, name: dive.name });
+        feedFree();
+        applyDepth();
+        dive = { phase: 'land', t: 0, from: overviewPose(1.9), to: overviewPose() };
+      }
+      break;
     }
-  } else {
-    const sec = dive.phase === 'land' ? LAND_SEC : DIVE_OUT_SEC;
-    const k = Math.min(1, dive.t / sec);
-    poseAt(dive.from, dive.to, ease(k), dive.phase === 'land' ? ease(k) : 1 - Math.pow(1 - k, 2.2));
-    if (k >= 1) {
-      dive = null;
-      // Back to the usual gently drifting overview.
-      userTook = false;
-      sph.set(40, 1.13, Math.PI / 4);
-      controls.target.copy(target);
-      controls.enabled = true;
-      labels.domElement.style.opacity = '';
-      if (depth === 0) feedOff();
+    case 'land': {
+      const p = k(LAND_SEC);
+      poseAt(dive.from, dive.to, ease(p));
+      if (p >= 1) giveCameraBack();
+      break;
+    }
+    case 'out': {
+      const p = k(DIVE_OUT_SEC);
+      poseAt(dive.from, dive.to, ease(p), 1 - Math.pow(1 - p, 2.2));
+      if (p >= 0.85 && feedShowOn) feedFree(); // far enough out: that screen goes back to its own picture
+      if (p >= 1) giveCameraBack();
+      break;
+    }
+    case 'peek-in': {
+      const p = k(PEEK_SEC);
+      poseAt(dive.from, dive.to, ease(p));
+      if (p >= 1) dive.phase = 'peek';
+      break;
+    }
+    case 'peek': break; // leaning in, watching the game, until Esc
+    case 'peek-out': {
+      const p = k(PEEK_SEC * 0.8);
+      poseAt(dive.from, dive.to, ease(p));
+      if (p >= 1) giveCameraBack();
+      break;
     }
   }
   return true;
 }
-let diveName = '';
-/** The deeper, the more "digital": hue, scanlines, then fewer pixels. */
+
+// ── A surprise on every level ──
+// What each level does to the office (from 1 to MAX_DEPTH); the badge says it.
+const EGGS = [
+  {},                                          // 1: just another office... or is it?
+  { hour: 12 },                                // 2: day and night swapped
+  { float: true },                             // 3: gravity's off
+  { rain: true },                              // 4: it rains colours
+  { sway: true },                              // 5: the floor sways
+  { filter: 'invert(1) hue-rotate(180deg)' },  // 6: a negative
+  { pixel: 0.4 },                              // 7: the signal is weak
+  { filter: 'grayscale(1) contrast(1.15) sepia(0.2)', scan: 0.55, pixel: 0.6 }, // 8: an old black-and-white TV
+  { wave: true, rain: true },                  // 9: they've spotted you
+];
 function applyDepth() {
-  const D = T.dive;
-  depthBadge.hidden = depth === 0;
-  if (depth) {
-    const line = D.lines[Math.min(depth, D.lines.length) - 1].replace('{name}', diveName);
-    depthBadge.innerHTML = `<div class="txt"><b>${esc(D.depth(depth))}</b><span>${esc(line)}</span></div><button>${esc(D.up)}</button>`;
-  }
-  renderer.domElement.style.filter = depth ? `hue-rotate(${depth * 22}deg) saturate(${1 + depth * 0.08})` : '';
-  scan.style.opacity = String(Math.min(0.06 * depth, 0.4));
-  pixelScale = depth >= 7 ? 1 / (depth - 5) : 1;
+  const egg = depth ? EGGS[depth - 1] : {};
+  EGG.hour = egg.hour ?? 0;
+  EGG.float = !!egg.float;
+  EGG.rain = !!egg.rain;
+  EGG.sway = !!egg.sway;
+  EGG.wave = !!egg.wave;
+  renderer.domElement.style.filter = egg.filter ?? (depth ? `hue-rotate(${depth * 12}deg) saturate(${1 + depth * 0.05})` : '');
+  scan.style.opacity = String(egg.scan ?? Math.min(0.05 * depth, 0.35));
+  pixelScale = egg.pixel ?? 1;
   applyQuality();
   fitTo(viewW, viewH);
+  lastDaylight = null;
+  applyDaylight();
+  showBadge();
 }
-depthBadge.addEventListener('click', (e) => { if (e.target.closest('button')) surface(); });
+function showBadge() {
+  const D = T.dive;
+  const peeking = dive && dive.phase.startsWith('peek');
+  depthBadge.hidden = !depth && !peeking;
+  if (depthBadge.hidden) return;
+  const head = peeking ? D.peekHead : D.depth(depth);
+  const line = peeking ? D.peekLine.replace('{name}', dive.name) : D.lines[depth - 1].replace('{name}', diveName);
+  const buttons = peeking
+    ? `<button data-do="out">${esc(D.back)}</button>`
+    : `<button data-do="out">${esc(D.up)}</button>` + (depth >= 2 ? `<button data-do="all" class="all">${esc(D.reality)}</button>` : '');
+  depthBadge.innerHTML = `<div class="txt"><b>${esc(head)}</b><span>${esc(line)}</span></div><div class="btns">${buttons}</div>`;
+}
+function nudgeBadge() {
+  depthBadge.classList.remove('nudge');
+  void depthBadge.offsetWidth;
+  depthBadge.classList.add('nudge');
+}
+depthBadge.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.do === 'all') surfaceAll();
+  else surface();
+});
 // Esc closes an open card or bubble first (those listeners run after this one).
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cardAgent && !tipPlace) surface(); }, true);
 
@@ -3497,7 +3618,9 @@ function frame(now = performance.now()) {
     // the flight into (or out of) a screen has the camera
   } else {
     if (!userTook) {
-      sph.theta = Math.PI / 4 + Math.sin(t * 0.12) * 0.28;
+      // (level 5 inside the screens: the floor sways)
+      sph.theta = Math.PI / 4 + (EGG.sway ? Math.sin(t * 0.9) * 0.5 : Math.sin(t * 0.12) * 0.28);
+      sph.phi = 1.13 + (EGG.sway ? Math.sin(t * 0.7) * 0.12 : 0);
       camera.position.setFromSpherical(sph).add(target);
       camera.lookAt(target);
     }
@@ -3546,6 +3669,7 @@ function frame(now = performance.now()) {
   updateZs(dt);
   renderApprovals(false);
 
+  if (EGG.rain && Math.random() < dt * 30) confetti(); // levels 4 and 9 inside the screens
   drawFeed();
   renderer.render(scene, camera);
   labels.render(scene, camera);
