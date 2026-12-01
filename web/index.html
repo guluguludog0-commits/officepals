@@ -110,16 +110,24 @@
   #card .dive:hover { background: linear-gradient(135deg, #ebe2ff, #dcecff); }
   #card .dive:disabled { opacity: 0.5; cursor: default; }
   body.compact #card .dive { display: none; }
+  #card .dive-why { margin-top: 5px; font-size: 11px; text-align: center; }
+  body.compact #card .dive-why { display: none; }
+  #spot-tip .dive { margin-top: 8px; width: 100%; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(143, 134, 184, 0.35);
+    background: linear-gradient(135deg, #f3edff, #e7f3ff); color: #5b4f8f; font: 600 12px inherit; cursor: pointer; }
+  #spot-tip .dive:hover { background: linear-gradient(135deg, #ebe2ff, #dcecff); }
   /* Into the screen: the flash through the glass, how deep you are, scanlines. */
   #dive-flash { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
     background: radial-gradient(circle, #ffffff 0%, #e9f3ff 55%, #cfd9ff 100%); }
   #dive-flash.go { animation: dive-flash 0.42s ease-out; }
   @keyframes dive-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
   #depth-badge[hidden] { display: none; }
-  #depth-badge { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 25; padding: 10px 14px 10px 16px;
-    display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: #4a4560; pointer-events: auto; white-space: nowrap; }
+  /* In the gap between the office log (left) and the waiting panel (right),
+     so it never covers either; the text wraps to fit. */
+  #depth-badge { position: fixed; left: 412px; right: 362px; bottom: 24px; z-index: 25; padding: 11px 12px 11px 15px;
+    display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: #4a4560; pointer-events: auto; }
+  #depth-badge .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.45; }
   #depth-badge b { color: #6a4fd8; }
-  #depth-badge button { border: 0; border-radius: 10px; padding: 5px 10px; background: #6a4fd8; color: #fff; font: 600 12px inherit; cursor: pointer; }
+  #depth-badge button { flex: none; margin-left: auto; border: 0; border-radius: 10px; padding: 6px 11px; background: #6a4fd8; color: #fff; font: 600 12px inherit; cursor: pointer; white-space: nowrap; }
   #depth-scan { position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.4s;
     background: repeating-linear-gradient(0deg, rgba(30, 20, 60, 0.35) 0 1px, transparent 1px 3px); }
   body.mini #depth-badge, body.mini #depth-scan { display: none; }
@@ -189,6 +197,8 @@
     .stat .v { font-size: 18px; }
     #log { display: none; }
     #approvals { width: 270px; right: 18px; bottom: 18px; }
+    /* the stats move down here, so the top right is free */
+    #depth-badge { top: 18px; right: 18px; left: auto; bottom: auto; width: 300px; }
   }
 
   #title .badge.live { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.3); }
@@ -315,11 +325,12 @@ const STRINGS = {
       here: '现在在这里', nobody: '现在没人在这里', deskOf: (n) => `${n} 的工位`, freeDesk: '这个工位现在空着',
     },
     dive: {
-      btn: '🔍 钻进 TA 的屏幕', noDesk: 'TA 没有自己的电脑，钻不进去', up: '⬆ 浮出屏幕（Esc）',
+      btn: '🔍 钻进 TA 的屏幕', noDesk: 'TA 没有自己的电脑，钻不进去', notSeated: 'TA 现在不在电脑前，坐回工位后才能钻进去',
+      deskBtn: '🔍 钻进这台电脑的屏幕', emptyDesk: '空工位上那台电脑', up: '⬆ 浮出屏幕（Esc）',
       depth: (n) => `🌀 第 ${n} 层办公室`,
       lines: [
         '你钻进了 {name} 的屏幕。里面……也是一间办公室？',
-        '又是一间办公室。这里的 {name} 也盯着屏幕。',
+        '又是一间办公室，这里的人也都盯着屏幕。',
         '越往里，信号越弱。',
         '这层的 Agent 好像也在等它们的老板。',
         '你确定还要往里钻吗？',
@@ -397,11 +408,12 @@ const STRINGS = {
       here: 'Here now', nobody: 'Nobody here right now', deskOf: (n) => `${n}'s desk`, freeDesk: 'This desk is free',
     },
     dive: {
-      btn: '🔍 Into its screen', noDesk: 'No computer of its own to go into', up: '⬆ Back out (Esc)',
+      btn: '🔍 Into its screen', noDesk: 'No computer of its own to go into', notSeated: 'Not at its computer now: back at its desk, you can go in',
+      deskBtn: '🔍 Into this computer\'s screen', emptyDesk: 'an empty computer', up: '⬆ Back out (Esc)',
       depth: (n) => `🌀 Office level ${n}`,
       lines: [
         "You went into {name}'s screen. Inside… another office?",
-        'Another office. Its {name} is staring at a screen too.',
+        'Another office. Everyone here is staring at a screen too.',
         'The deeper you go, the weaker the signal.',
         'The agents down here seem to wait on their boss too.',
         'Sure you want to go deeper?',
@@ -2709,7 +2721,7 @@ function renderCard() {
     (chips.length
       ? `<div class="chips">${chips.map(([name, n]) => `<span class="chip">${esc(name)}<b>×${n}</b></span>`).join('')}</div>`
       : `<div class="none">${T.card.noTools}</div>`) +
-    (diveDeskOf(a) ? `<button class="dive">${T.dive.btn}</button>` : `<button class="dive" disabled title="${esc(T.dive.noDesk)}">${T.dive.btn}</button>`);
+    (diveDeskOf(a) ? `<button class="dive">${T.dive.btn}</button>` : `<button class="dive" disabled title="${esc(noDiveWhy(a))}">${T.dive.btn}</button><div class="none dive-why">${esc(noDiveWhy(a))}</div>`);
 }
 
 function openCard(a) {
@@ -2812,7 +2824,8 @@ function renderTip() {
   } else if (p.key !== 'door' && p.key !== 'clock') {
     who = `<div class="who">${here.length ? `<b>${S.here}</b>` + here.slice(0, 4).map(row).join('') + (here.length > 4 ? `<div class="a">+${here.length - 4}</div>` : '') : S.nobody}</div>`;
   }
-  spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}">×</button></div><p>${esc(text)}</p>${who}`;
+  const diveBtn = p.key === 'desk' && !MINI ? `<button class="dive">${T.dive.deskBtn}</button>` : '';
+  spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}">×</button></div><p>${esc(text)}</p>${who}${diveBtn}`;
 }
 function openTip(place, point) {
   closeCard();
@@ -2842,7 +2855,10 @@ function updateTip(now) {
   placeTip();
   if (now - tipDrawnAt > 500) { tipDrawnAt = now; renderTip(); }
 }
-spotTip.addEventListener('click', (e) => { if (e.target.closest('.x')) closeTip(); });
+spotTip.addEventListener('click', (e) => {
+  if (e.target.closest('.x')) closeTip();
+  else if (e.target.closest('.dive') && tipPlace?.desk) diveInto(tipPlace.desk, deskOwner(tipPlace.desk)?.name);
+});
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTip(); });
 
 // A click (not a drag to turn the camera) picks a coworker or a place, or
@@ -2950,23 +2966,38 @@ function flashOnce() {
   flash.classList.add('go');
 }
 
-/** Can we go into this coworker's screen? It needs a desk (a computer). */
-const diveDeskOf = (a) => (a && !MINI ? deskOf.get(a) ?? null : null);
+/** Can we go into this coworker's screen? Only while it sits at its own
+ *  computer (a desk of its own, and it's there, not walking or waiting on you). */
+const seatedAt = (a) => {
+  const desk = a && deskOf.get(a);
+  return desk && !a.path.length && !a.wait && a.pos.distanceTo(desk.spot) < 0.3 ? desk : null;
+};
+const diveDeskOf = (a) => (!MINI ? seatedAt(a) : null);
+/** Why a coworker's screen can't be gone into now (for the card's button). */
+const noDiveWhy = (a) => (deskOf.get(a) ? T.dive.notSeated : T.dive.noDesk);
+// The screens gone into, outermost first: coming back out retraces them.
+const diveStack = [];
 function startDive(a) {
   const desk = diveDeskOf(a);
-  if (!desk || dive) return;
+  if (desk) diveInto(desk, a.name);
+}
+/** Into any desk's screen (a coworker's, or an empty one). */
+function diveInto(desk, name) {
+  if (dive || MINI) return;
   closeCard();
   closeTip();
   if (!feedDesk) feedOn(desk);
-  dive = { phase: 'in', t: 0, from: nowPose(), to: screenPose(feedDesk), name: a.name };
+  dive = { phase: 'in', t: 0, from: nowPose(), to: screenPose(desk), desk, name: name ?? T.dive.emptyDesk };
   labels.domElement.style.opacity = '0';
   controls.enabled = false;
 }
 function surface() {
   if (dive || depth === 0) return;
-  dive = { phase: 'out', t: 0, from: screenPose(feedDesk), to: overviewPose() };
+  const { desk } = diveStack.pop();
+  dive = { phase: 'out', t: 0, from: screenPose(desk), to: overviewPose() };
   flashOnce();
   depth--;
+  diveName = diveStack.at(-1)?.name ?? '';
   applyDepth();
   labels.domElement.style.opacity = '0';
   controls.enabled = false;
@@ -2984,6 +3015,7 @@ function updateDive(dt) {
       flashOnce();
       depth++;
       diveName = dive.name;
+      diveStack.push({ desk: dive.desk, name: dive.name });
       applyDepth();
       dive = { phase: 'land', t: 0, from: overviewPose(1.9), to: overviewPose() };
     }
@@ -3011,7 +3043,7 @@ function applyDepth() {
   depthBadge.hidden = depth === 0;
   if (depth) {
     const line = D.lines[Math.min(depth, D.lines.length) - 1].replace('{name}', diveName);
-    depthBadge.innerHTML = `<b>${esc(D.depth(depth))}</b><span>${esc(line)}</span><button>${esc(D.up)}</button>`;
+    depthBadge.innerHTML = `<div class="txt"><b>${esc(D.depth(depth))}</b><span>${esc(line)}</span></div><button>${esc(D.up)}</button>`;
   }
   renderer.domElement.style.filter = depth ? `hue-rotate(${depth * 22}deg) saturate(${1 + depth * 0.08})` : '';
   scan.style.opacity = String(Math.min(0.06 * depth, 0.4));
@@ -3026,8 +3058,11 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cardAgent && !ti
 // In the Mac app's mini window a double-click opens the full office.
 renderer.domElement.addEventListener('dblclick', (e) => {
   if (MINI) { if (IN_APP) toApp({ type: 'showOffice' }); return; }
-  const a = agentAt(e.clientX, e.clientY); // a double-click on a coworker: into its screen
-  if (a) startDive(a);
+  // A double-click on a coworker at its computer, or on a desk: into the screen.
+  const a = agentAt(e.clientX, e.clientY);
+  if (a) return startDive(a);
+  const hit = placeAt(e.clientX, e.clientY);
+  if (hit?.place.desk) diveInto(hit.place.desk, deskOwner(hit.place.desk)?.name);
 });
 let hoverAt = 0;
 renderer.domElement.addEventListener('pointermove', (e) => {

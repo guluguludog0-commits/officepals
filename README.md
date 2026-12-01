@@ -91,7 +91,7 @@ Click a coworker for its card: what it's doing, its to-do progress, this turn's 
 
 Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the globe, the test bench, a desk, the door, the clock… A bubble says what agents do there and who is there right now.
 
-**Go into a screen.** Double-click a coworker (or **🔍 Into its screen** on its card): the camera flies up to its monitor, and every monitor in the office is showing… this office, whose monitors show the office, and so on. Fly all the way in and you land in the office inside the screen, one level deeper, and a little stranger each time (colours, scanlines, fewer pixels). Esc comes back out, one level at a time.
+**Go into a screen.** Double-click a coworker sitting at its computer, or any desk (or use **🔍 Into its screen** on its card, or the button in a desk's bubble): the camera flies up to the monitor, and every monitor in the office is showing… this office, whose monitors show the office, and so on. Fly all the way in and you land in the office inside the screen, one level deeper, and a little stranger each time (colours, scanlines, fewer pixels). Esc comes back out, one level at a time.
 
 ### What each part tells you
 
@@ -105,7 +105,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | **Alerts** | a chime, a notification, the count on the menu bar and Dock icons | you won't miss it even without looking |
 | **Whiteboard** | each one's to-do list as sticky notes: *to do*, *doing*, *done* | what it plans to do, and how far it got |
 | **Card** (click a coworker) | what it's doing, to-do progress, this turn's time, waits on you today, tools used | the details of one session when you want them |
-| **Into the screen** (double-click a coworker) | the camera dives into its monitor, which shows this very office, screens within screens | just for fun: how deep can you go? |
+| **Into the screen** (double-click a coworker at its computer, or a desk) | the camera dives into its monitor, which shows this very office, screens within screens | just for fun: how deep can you go? |
 | **Bubbles** (click a place) | what agents do at the bookshelf, whiteboard, globe, test bench, desks…, and who's there now | what the office is telling you, without reading this README |
 | **Today's totals** | coworkers in, waiting on you, how long they were kept waiting today | how much of your agents' time went to waiting on you |
 | **Office log** | who came in, who sent a helper, who finished | what just happened |
@@ -254,7 +254,7 @@ npx officepals
 
 不知道某个地方是干什么的？**直接点它**：书架、白板、地球仪、测试台、工位、门、墙上的钟……会冒出一个气泡，告诉你 Agent 在这里做什么、现在谁在这里。
 
-**钻进屏幕。** 双击一个小人（或点它卡片上的 **🔍 钻进 TA 的屏幕**）：镜头飞到它的显示器前，你会发现办公室里每一台显示器都在播……这间办公室，里面的显示器又在播这间办公室，一层套一层。一直钻进去，就落进了屏幕里的那间办公室：每深一层，颜色、扫描线、像素都会更“不对劲”一点。按 Esc 一层层浮出来。
+**钻进屏幕。** 双击一个正坐在电脑前的小人，或者双击任意一个工位（也可以用小人卡片上的 **🔍 钻进 TA 的屏幕**，或工位气泡里的按钮）：镜头飞到那台显示器前，你会发现办公室里每一台显示器都在播……这间办公室，里面的显示器又在播这间办公室，一层套一层。一直钻进去，就落进了屏幕里的那间办公室：每深一层，颜色、扫描线、像素都会更“不对劲”一点。按 Esc 一层层浮出来。
 
 ### 每个部分告诉你什么
 
@@ -268,7 +268,7 @@ npx officepals
 | **提醒** | 提示音、系统通知；菜单栏和程序坞图标上显示等你的人数 | 不看小窗也不会错过 |
 | **白板** | 每个人的待办清单贴成便利贴，分"待办 / 进行中 / 已完成" | 它打算做哪几步、做到第几步了 |
 | **卡片**（点小人） | 在做什么、待办进度、这一轮用时、今天等了你几次、用过哪些工具 | 想细看某一个会话时用 |
-| **钻进屏幕**（双击小人） | 镜头钻进它的显示器，屏幕里是这间办公室，屏幕里还有屏幕 | 纯粹好玩：你能钻多深？ |
+| **钻进屏幕**（双击坐在电脑前的小人，或双击工位） | 镜头钻进它的显示器，屏幕里是这间办公室，屏幕里还有屏幕 | 纯粹好玩：你能钻多深？ |
 | **气泡**（点场景里的物件） | 书架、白板、地球仪、测试台、工位等处是干什么的，现在谁在那里 | 不用看说明，也能看懂办公室在告诉你什么 |
 | **今日统计** | 在岗人数、正在等你的人数、今天一共让 Agent 干等了多久 | 你今天让 Agent 白等了多少时间 |
 | **办公室动态** | 一条条滚动的记录：谁来上班、谁派了小助手、谁做完了 | 刚才都发生了什么 |
