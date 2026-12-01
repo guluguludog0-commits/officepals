@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 — 2026-12-01
+
+- **Mac app**
+  - In the Dock, with a new, plain icon (a little office with a light on). Click it for the office; right-click for the mini window or the full office; a badge shows how many agents are waiting on you. Its own menus: Mini window ⌘1, Full office ⌘2, Copy, Quit.
+  - The mini window and the full office are one page now, so they always show the same thing.
+  - The full office's **Mini window** button sits next to the traffic lights. The mini window opens at its smallest; double-click it for the full office.
+- **The office**
+  - Someone idle for a long time is dozing as soon as you open the office (the server remembers when each session went idle), and a reconnect doesn't reset what anyone is doing.
+  - A hidden office keeps going, so it's up to date when you look again.
+  - Chats take two, at a comfortable distance; nobody talks to thin air. One person on the sofa at a time; no two people squeezed together in the coffee corner or at the whiteboard.
+  - The mini window's chip and the waiting panel say who's actually working, instead of always "everyone is working".
+
 ## 0.4.1 — 2026-12-01
 
 - Mac app: the mini window and the full office take turns instead of piling up. Expanding the mini window puts it away; the office's **Mini window** button, or closing the office, brings it back. The menu offers Mini window / Full office / Hide.
