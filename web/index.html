@@ -1077,7 +1077,7 @@ const SPARE_SEATS = [
   { spot: new THREE.Vector3(6.55, 0, -0.45), face: 0, approach: [new THREE.Vector3(5.5, 0, 0.25), new THREE.Vector3(6.55, 0, 0.25)] },
   { spot: new THREE.Vector3(-6.45, 0, -1.35), face: -Math.PI / 2 },
   { spot: new THREE.Vector3(-6.45, 0, -3.05), face: -Math.PI / 2 },
-  { spot: new THREE.Vector3(-5.8, 0, -0.9), face: -Math.PI / 2 },
+  { spot: new THREE.Vector3(-5.65, 0, -0.8), face: -Math.PI / 2 },
 ];
 
 const SPOTS = {
@@ -1116,7 +1116,7 @@ const YOU_SLOTS = [[1.75, 3.0], [1.75, 4.25], [0.6, 3.6], [0.6, 2.75], [0.6, 4.5
 
 // Each station has a few places to stand: in front, either side, then a row
 // behind ([sideways, back], metres). Whoever comes first takes the front.
-const SLOT_OFFSETS = [[0, 0], [0.85, 0], [-0.85, 0], [1.3, 0.65], [-1.3, 0.65]]; // heads are wide: keep clear
+const SLOT_OFFSETS = [[0, 0], [0.85, 0], [-0.85, 0], [1.4, 0.8], [-1.4, 0.8]]; // heads are wide: nobody closer than ~0.85
 const slotCache = {};
 function stationSlots(key) {
   if (slotCache[key]) return slotCache[key];
@@ -1299,7 +1299,14 @@ function sparkle(pos, color) {
 const TELEPORT_POP_SEC = 0.4;
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
-const SIT_ANIMS = new Set(['type', 'think', 'oops', 'idle', 'doze', 'lounge']);
+const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'doze', 'lounge']);
+/** Work "at its desk" for someone whose place has no desk (more sessions than
+ *  desks): at the whiteboard it writes on the board; on the sofa, or a step
+ *  back from the board, it reads. Typing on thin air looked odd. */
+function homeWork(home) {
+  if (DESKS.some((d) => d.spot.distanceTo(home) < 0.05)) return 'type';
+  return Math.abs(home.x - SPOTS.plan.pos.x) < 0.05 ? 'write' : 'read';
+}
 /** Homes with somewhere to sit: the desks' chairs and the sofa. */
 const seatAt = (p) => DESKS.some((d) => d.spot.distanceTo(p) < 0.05) || SPARE_SEATS.some((s) => s.approach && s.spot.distanceTo(p) < 0.05);
 const easeOutBack = (x) => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
@@ -1558,7 +1565,7 @@ class Agent {
     this.activity = null;
     if (key) await this.goTo(freeSlot(key, this), SPOTS[key].face);
     else await this.goTo(this.home, this.homeFace);
-    this.activity = key ? SPOTS[key].act : 'type';
+    this.activity = key ? SPOTS[key].act : homeWork(this.home);
     if (cmd === 'test') {
       testRunning();
       setTimeout(() => testResult(Math.random() < 0.75, this), 1800);
@@ -1644,7 +1651,7 @@ class Agent {
     if (key === null) return; // just the label changes
     if (key) this.intend(freeSlot(key, this), SPOTS[key].face, SPOTS[key].act);
     else if (this.sub) this.activity = 'type';
-    else this.intend(this.home, this.homeFace, 'type');
+    else this.intend(this.home, this.homeFace, homeWork(this.home));
   }
 
   /** Live mode: take the session's title as the name (folder beside it) and
@@ -1690,7 +1697,7 @@ class Agent {
     if (this.wait) return;
     if (nextStatus) this.status = nextStatus;
     if (next?.key) this.intend(freeSlot(next.key, this), SPOTS[next.key].face, SPOTS[next.key].act);
-    else if (next) this.intend(this.home, this.homeFace, 'type');
+    else if (next) this.intend(this.home, this.homeFace, homeWork(this.home));
     else this.think();
   }
 
