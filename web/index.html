@@ -33,6 +33,20 @@
     opacity: calc(var(--night, 0) * 0.3);
   }
   #app { position: fixed; inset: 0; }
+  /* The back of the slab: the page goes over to a neon night (--back: 0..1). */
+  #back-sky { position: fixed; inset: 0; pointer-events: none; opacity: var(--back, 0);
+    background: radial-gradient(ellipse at 50% 40%, #3b2a7a 0%, #1d1640 55%, #0f0b26 100%); }
+  #back-sky::after { content: ''; position: absolute; inset: 0; opacity: 0.55;
+    background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 14%, #cfe 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 85% 62%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 30% 75%, #fdf 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 52% 8%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 8% 88%, #dff 50%, transparent 51%); }
+  /* the title over the dark page on the back: light text */
+  #title h1 { color: color-mix(in srgb, #3d3654, #f4f0ff calc(var(--back, 0) * 100%)); }
+  body #title p { color: color-mix(in srgb, var(--muted), #cfc6f5 calc(var(--back, 0) * 100%)); }
+  #side-toast { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 26; padding: 10px 18px; font-weight: 700;
+    color: #5b3fd0; pointer-events: none; opacity: 0; }
+  #side-toast.go { animation: side-toast 3.6s ease forwards; }
+  @keyframes side-toast { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
   .hud { position: fixed; z-index: 10; pointer-events: none; }
   .panel {
     background: var(--panel);
@@ -52,6 +66,7 @@
   }
   #title button:hover, #pip-back:hover { background: #fff; }
   #title button:disabled { opacity: 0.45; cursor: not-allowed; }
+  #title #side-toggle.alert { color: var(--red); border-color: rgba(229, 72, 77, 0.4); background: rgba(255, 238, 238, 0.9); }
   #title button.on { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.35); }
   #pip-note { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; pointer-events: auto; }
   #pip-back { font-size: 13px; padding: 6px 16px; margin-top: 12px; }
@@ -255,6 +270,7 @@
 </script>
 </head>
 <body>
+<div id="back-sky"></div>
 <div id="app"></div>
 
 <div id="title" class="hud">
@@ -264,6 +280,8 @@
   <button id="lang-toggle" title="Language / 语言"></button>
   <button id="alert-toggle"></button>
   <button id="time-toggle"></button>
+  <button id="side-toggle"></button>
+  <button id="side-mode"></button>
   <button id="pip-toggle"></button>
 </div>
 <div id="stats" class="hud">
@@ -360,6 +378,13 @@ const STRINGS = {
       'outside-write': '改项目外的文件', 'outside-read': '读项目外的文件', edit: '改项目里的文件', read: '读项目里的文件', web: '上网查资料' },
     statTip: (turns, work) => `今天：等了你 ${'{w}'}；完成 ${turns} 轮，干活 ${work}（重启也不清零）`,
     writingPlan: '📝 在白板上写计划', goingHome: '👋 下班啦',
+    side: {
+      front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
+      btn: (where, n, w) => `⇅ 翻到${where}${n ? ` · ${n} 人` : ''}${w ? ` · ${w} 位在等你` : ''}`,
+      hint: '这块地板的另一面还有一间办公室：点这里，滚动滚轮，或者把视角拉到最高后继续用力往下拖，都能翻过去',
+      modeAuto: '🗂 背面：坐满了才去', modeCodex: '🗂 背面：放 Codex',
+      modeHint: '谁去背面那间办公室：正面坐满了才去（自动），或者 Codex 在背面、Claude Code 在正面。点一下切换',
+    },
     timeOffice: '🕘 办公室时间', timeReal: '🕰 现实时间', timeHint: '昼夜跟着什么走：办公室墙上的钟（1 分钟 = 1 小时，24 分钟一整天），或你电脑的真实时间。点一下切换',
     idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 窝在沙发上玩手机', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', phone: '📱 摸鱼玩手机，等你的下一个指令', game: '🎮 偷偷打游戏，等你的下一个指令' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
@@ -446,6 +471,13 @@ const STRINGS = {
       'outside-write': 'Edits a file outside the project', 'outside-read': 'Reads a file outside the project', edit: 'Edits a project file', read: 'Reads a project file', web: 'Looks something up online' },
     statTip: (turns, work) => `Today: kept waiting ${'{w}'}; ${turns} turns finished, ${work} of work (kept across restarts)`,
     writingPlan: '📝 Writing the plan on the board', goingHome: '👋 Heading home',
+    side: {
+      front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
+      btn: (where, n, w) => `⇅ Flip to ${where}${n ? ` · ${n}` : ''}${w ? ` · ${w} waiting` : ''}`,
+      hint: 'There is another office on the other side of this floor: click here, scroll, or drag the view to the top and keep pulling down to flip it over',
+      modeAuto: '🗂 Back: overflow', modeCodex: '🗂 Back: Codex',
+      modeHint: 'Who works on the back: whoever finds no seat on the front (auto), or Codex on the back and Claude Code on the front. Click to switch',
+    },
     timeOffice: '🕘 Office time', timeReal: '🕰 Real time', timeHint: "What day and night follow: the office's wall clock (a minute an hour, a day in 24 minutes) or your computer's time. Click to switch",
     idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 On its phone on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', phone: '📱 On its phone, waiting for your next prompt', game: '🎮 Sneaking a game, waiting for your next prompt' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
@@ -501,6 +533,21 @@ Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', point
 app.appendChild(labels.domElement);
 
 const scene = new THREE.Scene();
+// The office sits on a thick slab (the "island"), and the slab has a second
+// office on its underside, hanging upside down. Flipping the slab over (the
+// wheel, or a firm drag down) brings that one up. Only one of them is real:
+// officeRoom, the side facing up, with its furniture and the coworkers on
+// it; the other side is a copy of the room (backRoom, made when first needed)
+// that holds the other side's coworkers and is only drawn during a flip.
+const SLAB_MID = -0.42;                                  // the slab's middle: what it turns about
+const flipPivot = new THREE.Group();
+flipPivot.position.set(0, SLAB_MID, 0);
+scene.add(flipPivot);
+const slabWorld = new THREE.Group();
+slabWorld.position.set(0, -SLAB_MID, 0);
+flipPivot.add(slabWorld);
+const officeRoom = new THREE.Group();
+slabWorld.add(officeRoom);
 // The canvas follows the main window, or the pop-out window while it is open.
 let viewW = innerWidth, viewH = innerHeight;
 const aspect = () => viewW / viewH;
@@ -516,13 +563,18 @@ camera.updateProjectionMatrix();
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(target);
-controls.enablePan = false;
-controls.minAzimuthAngle = -0.05;
-controls.maxAzimuthAngle = Math.PI / 2 + 0.05;
-controls.minPolarAngle = 0.55;
-controls.maxPolarAngle = 1.25;
-controls.minZoom = 0.6;
-controls.maxZoom = 2.4;
+// Free to look anywhere: all the way round (the wall in the way fades), from
+// nearly straight above to low over the floor, up close, and moved about
+// (right-drag, or shift-drag). Never below the floor: the other side of the
+// slab is a surprise.
+controls.enablePan = true;
+controls.screenSpacePanning = false; // panning glides over the floor
+controls.minAzimuthAngle = -Infinity;
+controls.maxAzimuthAngle = Infinity;
+controls.minPolarAngle = 0.12;
+controls.maxPolarAngle = 1.32;
+controls.minZoom = 0.5;
+controls.maxZoom = 5;
 let userTook = false;
 controls.addEventListener('start', () => (userTook = true));
 
@@ -580,7 +632,12 @@ function cyl(rt, rb, h, color, seg = 24) {
 function ball(r, color, extra) {
   return shade(new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat(color, extra)));
 }
-function at(obj, x, y, z, ry = 0, parent = scene) {
+// What turns strange on the back of the slab (see dressSides): things that
+// float, and the views out of the window.
+const FLOATERS = [];
+const WINDOW_VIEWS = [];
+const floats = (o) => { o.userData.baseY = o.position.y; FLOATERS.push(o); return o; };
+function at(obj, x, y, z, ry = 0, parent = officeRoom) {
   obj.position.set(x, y, z);
   obj.rotation.y = ry;
   parent.add(obj);
@@ -608,7 +665,7 @@ function label(html, className) {
 }
 
 // ── The room ────────────────────────────────────────────────────
-at(rbox(15.4, 0.8, 11.4, 0.3, 0xf2dcc4), 0, -0.42, 0);              // island slab
+at(rbox(15.4, 0.8, 11.4, 0.3, 0xf2dcc4), 0, -0.42, 0, 0, slabWorld); // island slab (shared by both sides)
 at(rbox(14.8, 0.1, 10.8, 0.04, 0xe9c79e), 0, -0.02, 0);             // wooden floor
 for (let i = -6; i <= 6; i++) {                                     // floor boards
   const b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 10.7), mat(0xd8b083));
@@ -617,20 +674,21 @@ for (let i = -6; i <= 6; i++) {                                     // floor boa
 }
 // Faces of two pieces that lie in the same plane flicker as the camera drifts
 // (z-fighting), so pieces that meet stop a centimetre short of each other's faces.
-at(rbox(15.38, 3.6, 0.45, 0.15, 0xfaf1e7), 0, 1.75, -5.45);          // back wall
+const WALLS = { back: [], left: [] };                   // (fade out when the camera is behind them; none on the back of the slab)
+WALLS.back.push(at(rbox(15.38, 3.6, 0.45, 0.15, 0xfaf1e7), 0, 1.75, -5.45)); // back wall
 // Left wall, with a doorway (z DOOR_Z ± DOOR_W/2) between the globe and the coffee corner.
 const DOOR_Z = 2.45, DOOR_W = 1.0, DOOR_H = 2.25;
 {
   const z0 = DOOR_Z - DOOR_W / 2, z1 = DOOR_Z + DOOR_W / 2, back = -5.69, front = 5.69;
   // A touch lower than the back wall, so their tops don't meet in one plane at the corner.
-  at(rbox(0.45, 3.59, z0 - back, 0.15, 0xf6ebe0), -7.45, 1.745, (back + z0) / 2);   // left wall, back part
-  at(rbox(0.45, 3.59, front - z1, 0.15, 0xf6ebe0), -7.45, 1.745, (z1 + front) / 2); // front part
+  WALLS.left.push(at(rbox(0.45, 3.59, z0 - back, 0.15, 0xf6ebe0), -7.45, 1.745, (back + z0) / 2));   // left wall, back part
+  WALLS.left.push(at(rbox(0.45, 3.59, front - z1, 0.15, 0xf6ebe0), -7.45, 1.745, (z1 + front) / 2)); // front part
   // Over the door: wider than the gap, so it covers the rounded ends of the two parts.
-  at(rbox(0.45, 3.6 - DOOR_H, DOOR_W + 0.6, 0.15, 0xf6ebe0), -7.45, DOOR_H + (3.6 - DOOR_H) / 2 - 0.05, DOOR_Z);
+  WALLS.left.push(at(rbox(0.45, 3.6 - DOOR_H, DOOR_W + 0.6, 0.15, 0xf6ebe0), -7.45, DOOR_H + (3.6 - DOOR_H) / 2 - 0.05, DOOR_Z));
 }
-at(rbox(15.2, 0.24, 0.12, 0.05, 0xe7cdb2), 0, 0.12, -5.2);           // skirting
+WALLS.back.push(at(rbox(15.2, 0.24, 0.12, 0.05, 0xe7cdb2), 0, 0.12, -5.2)); // skirting
 for (const [z0, z1] of [[-5.6, DOOR_Z - DOOR_W / 2 - 0.01], [DOOR_Z + DOOR_W / 2 + 0.01, 5.6]]) {
-  at(rbox(0.12, 0.24, z1 - z0, 0.05, 0xe7cdb2), -7.2, 0.12, (z0 + z1) / 2);   // skirting either side of the door
+  WALLS.left.push(at(rbox(0.12, 0.24, z1 - z0, 0.05, 0xe7cdb2), -7.2, 0.12, (z0 + z1) / 2)); // skirting either side of the door
 }
 at(rbox(10.6, 0.04, 4.4, 0.02, 0xcfd9ff), 0, 0.04, 0);               // rug under the desks
 at(rbox(3.6, 0.04, 2.6, 0.02, 0xffd6e3), 3.6, 0.048, 3.4);           // rug under your desk (on top of the other)
@@ -724,9 +782,13 @@ function daylight(hour) {
   skyTex.wrapS = THREE.RepeatWrapping;
   skyTex.repeat.x = 0.62; // the window shows a slice of the panorama
 
-  at(rbox(3.4, 2.0, 0.14, 0.06, 0xffffff), 0.9, 2.05, -5.18);                     // frame
+  // The frame: four bars round an open middle (a solid board here would
+  // show from behind the wall, where you should be looking in through the glass).
+  for (const [w, h, x, y] of [[3.4, 0.15, 0.9, 2.975], [3.4, 0.15, 0.9, 1.125], [0.15, 2.0, -0.725, 2.05], [0.15, 2.0, 2.525, 2.05]]) {
+    at(rbox(w, h, 0.14, 0.05, 0xffffff), x, y, -5.18);
+  }
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ map: skyTex }));
-  at(pane, 0.9, 2.05, -5.105);
+  WINDOW_VIEWS.push(at(pane, 0.9, 2.05, -5.105));
   // The city across the street: a still layer in front of the drifting sky,
   // pale and soft so it reads as far away.
   {
@@ -766,7 +828,7 @@ function daylight(hour) {
     cityTex = new THREE.CanvasTexture(cc);
     cityTex.colorSpace = THREE.SRGBColorSpace;
     const city = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ map: cityTex, transparent: true }));
-    at(city, 0.9, 2.05, -5.103);
+    WINDOW_VIEWS.push(at(city, 0.9, 2.05, -5.103));
   }
   // A faint glass sheen.
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.7), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
@@ -812,7 +874,7 @@ function plant(x, z, s = 1) {
     leaf.rotation.z = Math.cos(a) * 0.5;
     leaf.rotation.x = Math.sin(a) * 0.5;
   }
-  return at(g, x, 0, z);
+  return floats(at(g, x, 0, z));
 }
 plant(-6.6, -4.6, 1.2);
 plant(6.6, 4.6, 1.1);
@@ -981,7 +1043,7 @@ let globe;
   const ring = shade(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.025, 8, 48), mat(0xc9976a)));
   ring.rotation.x = Math.PI / 2.6;
   at(ring, 0, 1.35, 0, 0, g);
-  at(g, -6.4, 0, 1.4);
+  floats(at(g, -6.4, 0, 1.4));
 }
 
 // The door: hinged on the coffee-corner side, swinging out into the hallway
@@ -1053,6 +1115,7 @@ function updateBoard(dt) {
   const want = new Map();
   const counts = [0, 0, 0];
   for (const a of agents) {
+    if (a.side !== shownSide) continue;
     (a.steps ?? []).forEach((status, i) => {
       const col = BOARD_COL[status] ?? 0;
       const n = counts[col]++;
@@ -1149,8 +1212,8 @@ let mailFlag;
 // Cardboard boxes (installing packages)
 {
   const box = (w, h, d, x, y, z, ry) => {
-    const b = at(rbox(w, h, d, 0.02, 0xd9a066), x, y, z, ry);
-    at(rbox(w + 0.005, 0.012, 0.07, 0.004, 0xf3d6a8), x, y + h / 2, z, ry);       // tape
+    const b = floats(at(rbox(w, h, d, 0.02, 0xd9a066), x, y, z, ry));
+    floats(at(rbox(w + 0.005, 0.012, 0.07, 0.004, 0xf3d6a8), x, y + h / 2, z, ry)); // tape
     return b;
   };
   box(0.52, 0.4, 0.46, -1.95, 0.2, 4.9, 0.1);
@@ -1294,7 +1357,7 @@ function stationSlots(key) {
 function freeSlot(key, me) {
   const slots = stationSlots(key);
   if (me.claim && slots.some((s) => s.distanceTo(me.claim) < 0.05)) return me.claim; // staying put
-  const others = agents.concat(subs).filter((a) => a !== me && a.claim);
+  const others = agents.concat(subs).filter((a) => a !== me && a.side === me.side && a.claim);
   const order = me.sub ? [1, 2, 3, 4, 0] : [0, 1, 2, 3, 4];
   const i = order.find((k) => !others.some((a) => a.claim.distanceTo(slots[k]) < 0.2));
   return slots[i ?? order[0]];
@@ -1325,7 +1388,7 @@ const settledIdle = (a) => agents.includes(a) && a.idling && !a.wait && !a.exiti
 const CHAT_R = 2;
 // How far apart two chatting stand (metres): a comfortable talking distance.
 const CHAT_GAP = [1.15, 1.8]; // heads have a 0.36 radius: about 0.4 m between faces
-const claimedBy = (spot, me) => agents.concat(subs).some((a) => a !== me && a.claim && a.claim.distanceTo(spot) < 0.2);
+const claimedBy = (spot, me) => agents.concat(subs).some((a) => a !== me && a.side === me.side && a.claim && a.claim.distanceTo(spot) < 0.2);
 
 // Walking past someone: step aside a little instead of walking through them.
 const AVOID_R = 0.6, AVOID_PUSH = 0.35;
@@ -1346,6 +1409,19 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   const headGroup = new THREE.Group();
   headGroup.position.y = 1.18;
   body.add(headGroup);
+  // Sunglasses, for the back of the slab (where everything runs backwards).
+  const shades = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.03), new THREE.MeshStandardMaterial({ color: 0x15122a, roughness: 0.2, metalness: 0.3 }));
+    lens.position.set(0.11 * s, -0.02, 0.335);
+    lens.rotation.y = 0.28 * s;
+    shades.add(lens);
+  }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.02), new THREE.MeshStandardMaterial({ color: 0x15122a }));
+  bridge.position.set(0, 0.0, 0.345);
+  shades.add(bridge);
+  shades.visible = false;
+  headGroup.add(shades);
   const headMat = mat(SKIN);
   headGroup.add(shade(new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), headMat)));
   const hairM = shade(new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hairColor)));
@@ -1406,15 +1482,19 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   phone.visible = false;
   body.add(phone);
   root.scale.setScalar(scale);
-  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, phone, mats: [], height: 1.55 };
+  return { root, body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, phone, shades, mats: [], height: 1.55 };
 }
 
 // Little effect particles (sweat, steam, puffs)
 const particles = [];
+// Off while a coworker on the side facing down is updated: its sweat, puffs
+// and emotes would show up on this side.
+let FX_ON = true;
 function particle(pos, { color, r, vel, life, grow = 0, gravity = 0, opacity = 0.9 }) {
+  if (!FX_ON) return;
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshStandardMaterial({ color, transparent: true, opacity, roughness: 0.4 }));
   m.position.copy(pos);
-  scene.add(m);
+  officeRoom.add(m);
   particles.push({ m, vel, life, age: 0, grow, gravity, opacity });
 }
 // Little reactions floating up from a coworker on its phone.
@@ -1433,11 +1513,12 @@ const emoteTex = EMOTES.map((e) => {
 });
 const zs = [];
 function emote(pos) {
+  if (!FX_ON) return;
   const map = emoteTex[Math.floor(Math.random() * emoteTex.length)];
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
   m.position.copy(pos);
   m.scale.setScalar(0.22);
-  scene.add(m);
+  officeRoom.add(m);
   zs.push({ m, age: 0 });
 }
 function updateZs(dt) {
@@ -1448,7 +1529,7 @@ function updateZs(dt) {
     z.m.scale.setScalar(0.22 + z.age * 0.12);
     z.m.material.opacity = Math.max(0, 1 - z.age / 2.2);
     if (z.age >= 2.2) {
-      scene.remove(z.m);
+      z.m.removeFromParent();
       z.m.material.dispose();
       zs.splice(zs.indexOf(z), 1);
     }
@@ -1463,7 +1544,7 @@ function updateParticles(dt) {
     p.m.scale.setScalar(1 + p.grow * p.age);
     p.m.material.opacity = p.opacity * Math.max(0, 1 - p.age / p.life);
     if (p.age >= p.life) {
-      scene.remove(p.m);
+      p.m.removeFromParent();
       p.m.geometry.dispose();
       particles.splice(particles.indexOf(p), 1);
     }
@@ -1491,6 +1572,35 @@ function sparkle(pos, color) {
 }
 const TELEPORT_POP_SEC = 0.4;
 const CONFETTI = [0xff9ec7, 0x7cc8ff, 0xffd36b, 0xb8e986, 0xc7a8ff, 0xff8f70];
+const MOTES = [0x7cf7d4, 0xd38cff, 0xfff27c, 0x8cc8ff];
+/** A wall between the camera and the room fades almost away (from behind the
+ *  back wall you look in through it), and comes back when you come round. */
+const wallFade = { back: 1, left: 1 };
+function fadeWalls(dt) {
+  if (flip || Math.abs(flipAngle) > 0.002) return;
+  const k = 1 - Math.exp(-dt * 8);
+  for (const side of ['back', 'left']) {
+    const behind = side === 'back' ? camera.position.z < -5.3 : camera.position.x < -7.3;
+    const want = behind ? 0.1 : 1;
+    if (Math.abs(wallFade[side] - want) < 0.001) continue;
+    wallFade[side] += (want - wallFade[side]) * k;
+    if (Math.abs(wallFade[side] - want) < 0.01) wallFade[side] = want;
+    for (const w of WALLS[side]) {
+      w.material.transparent = wallFade[side] < 1;
+      w.material.opacity = wallFade[side];
+      w.material.depthWrite = wallFade[side] > 0.5;
+      w.castShadow = wallFade[side] > 0.5;
+      w.material.needsUpdate = true;
+    }
+  }
+}
+/** A speck of light rising from the floor (the back of the slab). */
+function mote() {
+  particle(new THREE.Vector3((Math.random() - 0.5) * 13, 0.15, (Math.random() - 0.5) * 9.5), {
+    color: MOTES[Math.floor(Math.random() * MOTES.length)], r: 0.03 + Math.random() * 0.03, life: 3.2, opacity: 0.95,
+    vel: new THREE.Vector3(0, 0.25 + Math.random() * 0.3, 0), gravity: -0.12,
+  });
+}
 /** A bit of coloured rain, falling from the ceiling somewhere in the room. */
 function confetti() {
   particle(new THREE.Vector3((Math.random() - 0.5) * 13, 3.6, (Math.random() - 0.5) * 9.5), {
@@ -1587,8 +1697,10 @@ class Agent {
     this.status = T.justArrived;
     this.wait = null;
     this.cheerUntil = 0;
-    scene.add(this.ch.root);
+    this.side = 0;                                     // 0: the office facing up at first; 1: the other one
+    roomFor(this.side).add(this.ch.root);              // (setSide moves it, if it belongs on the other side)
     this.tag = label('', sub ? 'tag sub' : 'tag');
+    this.tag.visible = this.side === shownSide;
     this.baseTagY = this.ch.height + (sub ? 0.35 : 0.5);
     this.tag.position.set(0, this.baseTagY, 0);
     this.ch.root.add(this.tag);
@@ -1663,7 +1775,7 @@ class Agent {
         cup.visible = true;
         const k = smooth01((Math.sin(T * 0.9) - 0.25) / 0.45);
         cup.position.set(0.3 * (1 - k), 0.62 + 0.4 * k, 0.36 + 0.07 * k);
-        cup.rotation.set(-1.0 * k, 0, 0);
+        cup.rotation.set(-1.0 * k + (this.side === 1 ? Math.PI : 0), 0, 0); // on the back: poured upwards
         armRx = -1.0 - 0.9 * k; armRz = -0.3 * k;
         headPitch = -0.1 * k;
         bob = Math.sin(T * 2) * 0.012;
@@ -1794,7 +1906,7 @@ class Agent {
   }
 
   async ask(kind, detail, risk = null) {
-    const slot = YOU_SLOTS.find((s) => !agents.some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
+    const slot = YOU_SLOTS.find((s) => !agents.some((a) => a !== this && a.side === this.side && a.wait?.slot === s)) ?? YOU_SLOTS[0];
     this.wait = { kind, detail, risk, sec: 0, slot };
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}: ${esc(detail)}</span>`);
     renderApprovals(true);
@@ -1814,7 +1926,7 @@ class Agent {
     this.wait = null;
     this.activity = null;
     this.tag.position.y = this.baseTagY;
-    if (this.sign) { scene.remove(this.sign); this.sign = null; }
+    if (this.sign) { this.sign.removeFromParent(); this.sign = null; }
     if (quiet) {
       log(`<span style="color:var(--muted)">${esc(T.gaveUp(this.name, fmt(sec)))}</span>`);
     } else {
@@ -1928,7 +2040,7 @@ class Agent {
     this.idling = false;
     clearTimeout(this.walkTimer);
     this.intent = null;
-    sparkle(this.pos, this.shirt);
+    if (this.side === shownSide) sparkle(this.pos, this.shirt);
     this.pos.copy(spot);
     this.path = [];
     this.facing = this.faceTarget = face ?? this.faceTarget;
@@ -1936,7 +2048,7 @@ class Agent {
     this.arriveActivity = undefined;
     this.arrivedAt = this.t;
     this.appearAt = this.t;
-    sparkle(spot, this.shirt);
+    if (this.side === shownSide) sparkle(spot, this.shirt);
   }
 
   /** Live mode: head somewhere without thrashing. The label changes at once;
@@ -1980,7 +2092,7 @@ class Agent {
 
   liveAsk(kind, detail, since, risk = null) {
     if (this.wait) return;
-    const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.wait?.slot === s)) ?? YOU_SLOTS[0];
+    const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.side === this.side && a.wait?.slot === s)) ?? YOU_SLOTS[0];
     // A wait already past the strike when we first see it (a reload) doesn't alert again.
     this.wait = { kind, detail: detail ?? '', risk, sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
     this.tag.position.y = this.baseTagY;
@@ -2021,7 +2133,7 @@ class Agent {
     } else if (act === 'chat') {
       // Someone else already settled in the coffee corner, and a free spot near
       // them: not so near that they'd be nose to nose.
-      partner = agents.find((a) => a !== this && (a.activity === 'sip' || a.activity === 'chat') && settledIdle(a));
+      partner = agents.find((a) => a !== this && a.side === this.side && (a.activity === 'sip' || a.activity === 'chat') && settledIdle(a));
       const near = (p) => p.pos.distanceTo(partner.pos);
       const s = partner && IDLE_SPOTS.filter((p) => !claimedBy(p.pos, this) && near(p) >= CHAT_GAP[0] && near(p) <= CHAT_GAP[1]).sort((x, y) => near(x) - near(y))[0];
       if (!s) return null;
@@ -2056,9 +2168,18 @@ class Agent {
       p.faceTarget = Math.atan2(this.pos.x - p.pos.x, this.pos.z - p.pos.z);
     }
     this.chatWith = null;
-    if (agents.some((o) => o !== this && o.activity === 'chat' && settledIdle(o) && o.pos.distanceTo(this.pos) < CHAT_R)) return;
+    if (agents.some((o) => o !== this && o.side === this.side && o.activity === 'chat' && settledIdle(o) && o.pos.distanceTo(this.pos) < CHAT_R)) return;
     if (this.idling && !this.intent) Object.assign(this, { idleAct: 'sip', activity: 'sip', status: T.idleActs.sip });
     else this.activity = null; // on its way somewhere else
+  }
+
+  /** Which side of the slab it lives on: its figure goes on that side's room. */
+  setSide(side) {
+    this.side = side;
+    roomFor(side).add(this.ch.root);
+    if (this.sign) roomFor(side).add(this.sign);
+    this.tag.visible = side === shownSide;
+    this.ch.shades.visible = side === 1; // the back's twins
   }
 
   /** Next idle activity: something other than the last one; settled at its desk once it's been long. */
@@ -2085,7 +2206,7 @@ class Agent {
     if (this.sub) return this.leave();
     clearTimeout(this.walkTimer);
     Object.assign(this, { exiting: true, wait: null, planning: null, idling: false, intent: null, thinkAt: null, cheerUntil: 0, oopsPending: false });
-    if (this.sign) { scene.remove(this.sign); this.sign = null; }
+    if (this.sign) { this.sign.removeFromParent(); this.sign = null; }
     this.steps = [];
     this.turnStartedAt = null;
     this.status = T.goingHome;
@@ -2107,10 +2228,10 @@ class Agent {
 
   leave(quiet = false) {
     clearTimeout(this.walkTimer);
-    if (!quiet) puff(this.pos);
-    scene.remove(this.ch.root);
+    if (!quiet && this.side === shownSide) puff(this.pos);
+    this.ch.root.removeFromParent();
     this.tag.element.remove();
-    if (this.sign) scene.remove(this.sign);
+    if (this.sign) this.sign.removeFromParent();
     for (const list of [agents, subs]) if (list.includes(this)) list.splice(list.indexOf(this), 1);
     deskOf.delete(this);
     renderApprovals(true);
@@ -2168,7 +2289,8 @@ class Agent {
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.facing += diff * (1 - Math.exp(-dt * 10));
     // Level 9: everyone turns to look at you.
-    root.rotation.y = EGG.wave && !walking ? Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z) : this.facing;
+    // (On the back of the slab they walk backwards: a moonwalk.)
+    root.rotation.y = EGG.wave && !walking ? Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z) : this.facing + (walking && this.side === 1 ? Math.PI : 0);
 
     // Pick the clip for what the agent is doing and how it feels.
     const atDesk = !this.sub && this.pos.distanceTo(this.home) < 0.3;
@@ -2208,7 +2330,7 @@ class Agent {
     const weight = walking ? 1 : (this.sitK ?? 0) > 0.5 ? 0 : 0.6;
     if (weight) {
       for (const o of agents.concat(subs)) {
-        if (o === this) continue;
+        if (o === this || o.side !== this.side) continue;
         let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
         let d = Math.hypot(dx, dz);
         if (d >= AVOID_R) continue;
@@ -2295,7 +2417,7 @@ class Agent {
     at(board, 0, 1.3, 0, 0, g);
     g.position.set(this.pos.x - 0.8, 0, this.pos.z + 0.2);
     g.rotation.z = -0.12;
-    scene.add(g);
+    this.ch.root.parent.add(g); // on its side of the slab
     this.sign = g;
   }
 }
@@ -2343,6 +2465,7 @@ function renderApprovals(force) {
       }).join('');
   document.getElementById('s-run').innerHTML = `${agents.length + subs.length}${OVERFLOW.n ? ` <small title="${esc(T.overflow(OVERFLOW.n))}">+${OVERFLOW.n}</small>` : ''}`;
   document.getElementById('s-wait').textContent = waiting.length;
+  refreshSideButton();
   if (IN_APP && ALERTS_OWNER && waiting.length !== lastWaitingSent) {
     lastWaitingSent = waiting.length;
     toApp({ type: 'waiting', count: waiting.length });
@@ -2594,7 +2717,7 @@ let dragging = false, draggedAt = 0;
 controls.addEventListener('start', () => (dragging = true));
 controls.addEventListener('end', () => { dragging = false; draggedAt = performance.now(); });
 function sceneBusy(now) {
-  if (intro < 1 || dive || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
+  if (intro < 1 || dive || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
   for (const a of agents.concat(subs)) {
     if (a.path.length || a.wait || a.t < a.cheerUntil || a.t < (a.oopsUntil ?? 0)) return true;
     if (a.appearAt !== undefined && a.t - a.appearAt < TELEPORT_POP_SEC) return true;
@@ -2615,6 +2738,21 @@ const LIGHT_DAY = { sun: [0xfff1dd, 2.4], hemi: [0xfff3e6, 0xc8b6ff, 1.25], fill
 // Night only a little warmer and lower than day: the office has its lights on.
 const LIGHT_NIGHT = { sun: [0xffe6c8, 2.1], hemi: [0xfff0df, 0xb9aef0, 1.18], fill: 0.6 };
 let lastDaylight = null;
+// The back of the slab: a neon night, mixed in by backMix (0 front, 1 back).
+const MOOD = { sun: new THREE.Color(0xb7a2ff), sunI: 2.0, sky: new THREE.Color(0xa797ff), ground: new THREE.Color(0x3a2f78), hemiI: 1.3, fillI: 0.45 };
+const baseLight = { sun: new THREE.Color(), sunI: 0, sky: new THREE.Color(), ground: new THREE.Color(), hemiI: 0, fillI: 0 };
+let backMix = 0;
+const lerpN = (a, b, k) => a + (b - a) * k;
+function applyMood() {
+  const m = backMix;
+  sun.color.copy(baseLight.sun).lerp(MOOD.sun, m);
+  sun.intensity = lerpN(baseLight.sunI, MOOD.sunI, m);
+  hemi.color.copy(baseLight.sky).lerp(MOOD.sky, m);
+  hemi.groundColor.copy(baseLight.ground).lerp(MOOD.ground, m);
+  hemi.intensity = lerpN(baseLight.hemiI, MOOD.hemiI, m);
+  fill.intensity = lerpN(baseLight.fillI, MOOD.fillI, m);
+  document.body.style.setProperty('--back', m.toFixed(3));
+}
 function applyDaylight() {
   const look = daylight(localHour());
   const key = `${look.top}${look.bottom}${look.dark.toFixed(2)}`;
@@ -2629,6 +2767,10 @@ function applyDaylight() {
   hemi.groundColor.set(LIGHT_DAY.hemi[1]).lerp(new THREE.Color(LIGHT_NIGHT.hemi[1]), d);
   hemi.intensity = LIGHT_DAY.hemi[2] + (LIGHT_NIGHT.hemi[2] - LIGHT_DAY.hemi[2]) * d;
   fill.intensity = LIGHT_DAY.fill + (LIGHT_NIGHT.fill - LIGHT_DAY.fill) * d;
+  baseLight.sun.copy(sun.color); baseLight.sunI = sun.intensity;
+  baseLight.sky.copy(hemi.color); baseLight.ground.copy(hemi.groundColor); baseLight.hemiI = hemi.intensity;
+  baseLight.fillI = fill.intensity;
+  applyMood();
   for (const doc of [document, pipWindow?.document].filter(Boolean)) {
     doc.body.style.setProperty('--night', d.toFixed(3));
   }
@@ -2663,7 +2805,7 @@ function layoutTags(dt) {
   const items = [];
   for (const a of agents.concat(subs)) {
     const el = a.tag.element;
-    if (!el.isConnected) continue;
+    if (!el.isConnected || a.side !== shownSide) continue;
     a.tag.getWorldPosition(tagV).project(camera);
     const key = a.lastTag + el.className;
     if (a.tagSizeFor !== key) {
@@ -2705,7 +2847,7 @@ let cardAgent = null, cardDrawnAt = 0;
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
 ring.rotation.x = -Math.PI / 2;
 ring.visible = false;
-scene.add(ring);
+officeRoom.add(ring);
 
 
 /** Tool calls this turn, by what they were ("🌐 Using a web page" ×12), most first. */
@@ -2780,6 +2922,7 @@ function agentAt(clientX, clientY) {
   const pxPerUnit = (rect.height * camera.zoom) / view();
   let best = null, bestD = 0.55 * pxPerUnit;
   for (const a of agents) {
+    if (a.side !== shownSide) continue;
     for (const y of [0.6, 1.2]) {
       pickV.set(a.pos.x, y, a.pos.z).project(camera);
       const d = Math.hypot(rect.left + ((pickV.x + 1) / 2) * rect.width - clientX, rect.top + ((1 - pickV.y) / 2) * rect.height - clientY);
@@ -2833,7 +2976,7 @@ spotTip.hidden = true;
 app.append(spotTip);
 let tipPlace = null, tipPoint = null, tipDrawnAt = 0;
 
-const deskOwner = (desk) => [...deskOf].find(([, d]) => d === desk)?.[0] ?? null;
+const deskOwner = (desk) => [...deskOf].find(([a, d]) => d === desk && a.side === shownSide)?.[0] ?? null;
 /** Who is at the place now (standing still on one of its spots). */
 function peopleAt(place) {
   if (place.key === 'desk') {
@@ -2841,7 +2984,7 @@ function peopleAt(place) {
     return owner && owner.pos.distanceTo(place.desk.spot) < 0.4 ? [owner] : [];
   }
   const spots = place.at();
-  return agents.concat(subs).filter((a) => !a.path.length && spots.some((p) => p.distanceTo(a.pos) < 0.45));
+  return agents.concat(subs).filter((a) => a.side === shownSide && !a.path.length && spots.some((p) => p.distanceTo(a.pos) < 0.45));
 }
 function renderTip() {
   const p = tipPlace, S = T.spots;
@@ -3049,7 +3192,7 @@ function startDive(a) {
 }
 /** Into any desk's screen (a coworker's, or an empty one); a game can only be watched. */
 function diveInto(desk, name) {
-  if (dive || MINI) return;
+  if (dive || MINI || flip) return;
   if (depth >= MAX_DEPTH) return nudgeBadge();
   takeCamera();
   const gamer = gamingAt(desk);
@@ -3227,6 +3370,252 @@ depthBadge.addEventListener('click', (e) => {
 // Esc closes an open card or bubble first (those listeners run after this one).
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cardAgent && !tipPlace) surface(); }, true);
 
+// ── Two sides of one slab ──────────────────────────────────────
+// Who goes on the side facing down (SIDE_MODE): "auto", the overflow, once
+// every seat up here is taken; or "codex": Codex sessions down there, Claude
+// Code up here (so a busy day stays tidy). The wheel flips the slab over, and
+// so does a firm drag down (past the top of the view, against a little
+// resistance, so it doesn't fire while you're just turning the camera).
+let SIDE_MODE = localStorage.getItem('officepals-side') === 'codex' ? 'codex' : 'auto';
+const sideFor = (provider) => (SIDE_MODE === 'codex' && provider === 'codex' ? 1 : 0);
+let shownSide = 0;                                       // which side is facing up
+const ROOM_PARTS = officeRoom.children.filter((c) => c !== ring); // the room as built, before anyone came in
+let backHolder = null, backRoom = null;
+/** The copy of the room on the underside: hanging upside down below the slab. */
+function ensureBack() {
+  if (backRoom) return;
+  backRoom = new THREE.Group();
+  copyOf = new Map();
+  for (const part of ROOM_PARTS) {
+    const c = part.clone(true);
+    copyOf.set(part, c);
+    const lights = [];
+    c.traverse((o) => { if (o.isLight) lights.push(o); }); // no second set of lights (every material would recompile)
+    lights.forEach((l) => l.removeFromParent());
+    if (!part.isLight) backRoom.add(c);
+  }
+  // The back is another office, not a mirror: cooler walls, floor and rug.
+  const theirs = new Map();
+  backRoom.traverse((o) => {
+    const m = o.isMesh && !Array.isArray(o.material) ? o.material : null;
+    const back = m?.color && BACK_COLOURS[m.color.getHex()];
+    if (back === undefined) return;
+    if (!theirs.has(m)) {
+      const b = m.clone();
+      theirs.set(m, b);
+      sidePaint.push({ real: m, copy: b, front: m.color.getHex(), back });
+    }
+    o.material = theirs.get(m);
+  });
+  paintSides();
+  backRoom.position.set(0, -SLAB_MID, 0);
+  backHolder = new THREE.Group();
+  backHolder.position.set(0, SLAB_MID, 0);
+  backHolder.quaternion.setFromAxisAngle(flipAxis, Math.PI);
+  backHolder.visible = false;
+  backHolder.add(backRoom);
+  slabWorld.add(backHolder);
+}
+// The back office's own colours (front colour -> back colour), and the
+// materials they apply to: the real room's and the copy's, swapped with the sides.
+const BACK_COLOURS = {
+  0xcfd9ff: 0x37e8c0,                       // the rug: neon mint (the floor is the same wood: it's one slab)
+};
+const sidePaint = [];
+let copyOf = new Map();                                  // a room part -> its copy on the back
+function paintSides() {
+  for (const p of sidePaint) {
+    p.real.color.setHex(shownSide === 0 ? p.front : p.back);
+    p.copy.color.setHex(shownSide === 0 ? p.back : p.front);
+  }
+  dressRoom((o) => o, shownSide === 1);
+  if (backRoom) dressRoom((o) => copyOf.get(o) ?? null, shownSide === 0);
+}
+/** The back runs backwards: whiteboard upside down, the city outside upside
+ *  down, the loose things up in the air. (`pick` finds the part in that room.) */
+function dressRoom(pick, isBack) {
+  // No walls on the back: it's open to the starry dark, and nothing of it
+  // could ever stick out from under the floor before you turned it over.
+  for (const w of [...WALLS.back, ...WALLS.left]) { const o = pick(w); if (o) o.visible = !isBack; }
+  const b = pick(board);
+  if (b) b.rotation.x = isBack ? Math.PI : 0;
+  for (const v of WINDOW_VIEWS) { const o = pick(v); if (o) o.rotation.z = isBack ? Math.PI : 0; }
+  for (const f of FLOATERS) {
+    const o = pick(f);
+    if (!o) continue;
+    o.position.y = f.userData.baseY + (isBack ? 0.4 : 0);
+    o.rotation.z = 0; // (it wobbles while afloat)
+  }
+}
+function roomFor(side) {
+  if (side === shownSide) return officeRoom;
+  ensureBack();
+  return backRoom;
+}
+// Turning over about one of the slab's own axes (so the room underneath stays
+// within the slab's outline all the way round): the one across the view, the
+// edge nearest you lifting first, like lifting a board by its near edge.
+const flipAxis = new THREE.Vector3(1, 0, 0);
+let flipSign = 1;
+function aimFlip() {
+  const v = camera.position.clone().sub(controls.target);
+  if (Math.abs(v.x) >= Math.abs(v.z)) { flipAxis.set(0, 0, 1); flipSign = Math.sign(v.x) || 1; }   // near edge: ±x
+  else { flipAxis.set(1, 0, 0); flipSign = -(Math.sign(v.z) || 1); }                              // near edge: ±z
+  ensureBack();
+  backHolder.quaternion.setFromAxisAngle(flipAxis, Math.PI); // the other side hangs the same way round
+}
+const FLIP_SEC = 1.1;
+let flip = null;                                         // a flip under way
+let flipAngle = 0;                                       // how far the slab is turned (a pull, a flip)
+let spring = null;                                       // a pull let go of, settling back
+function setFlipAngle(a) {
+  flipAngle = a;
+  flipPivot.quaternion.setFromAxisAngle(flipAxis, a);
+  if (backHolder) backHolder.visible = Math.abs(a) > 0.002;
+  setBackMix();
+}
+/** The lights and the page go over to the back's night as the slab turns. */
+function setBackMix() {
+  const f = Math.min(1, Math.abs(flipAngle) / Math.PI);
+  const m = shownSide === 1 ? 1 - f : f;
+  if (Math.abs(m - backMix) > 0.001) { backMix = m; applyMood(); }
+}
+/** The other side up: everyone on it moves into the real room, and back. */
+function swapSides() {
+  shownSide = 1 - shownSide;
+  ensureBack();
+  for (const a of agents.concat(subs)) a.setSide(a.side);
+  paintSides();
+  for (const p of particles) p.m.removeFromParent();
+  particles.length = 0;
+  for (const z of zs) z.m.removeFromParent();
+  zs.length = 0;
+  for (const d of DESKS) d.mug.position.y = 0.96;
+  renderSideButton();
+  if (shownSide === 1 && !welcomed && !MINI) {
+    welcomed = true;
+    sideToast.textContent = T.side.welcome;
+    sideToast.classList.remove('go');
+    void sideToast.offsetWidth;
+    sideToast.classList.add('go');
+  }
+}
+let welcomed = false;
+const sideToast = document.createElement('div');
+sideToast.id = 'side-toast';
+sideToast.className = 'panel';
+app.append(sideToast);
+function startFlip(dir) {
+  if (flip || dive || depth || MINI) return;
+  if (Math.abs(flipAngle) < 0.002) aimFlip(); // (a pull under way has aimed already)
+  closeCard();
+  closeTip();
+  spring = null;
+  flip = { t: 0, from: flipAngle, to: flipSign * Math.PI };
+  labels.domElement.style.opacity = '0';
+}
+function updateFlip(dt) {
+  if (spring) {
+    spring.t += dt;
+    const k = Math.min(1, spring.t / 0.3);
+    setFlipAngle(spring.from * (1 - ease(k)));
+    if (k >= 1) spring = null;
+  }
+  if (!flip) return;
+  flip.t += dt;
+  const k = Math.min(1, flip.t / FLIP_SEC);
+  setFlipAngle(flip.from + (flip.to - flip.from) * ease(k));
+  if (k >= 1) {
+    // Turned right over: the copy underneath is now exactly where the room
+    // was. Put the slab back and the other side's people in the real room.
+    flip = null;
+    swapSides();
+    setFlipAngle(0);
+    labels.domElement.style.opacity = '';
+  }
+}
+
+// The wheel: a flip (a pinch, which the browser sends as ctrl + wheel, still zooms).
+let wheelAcc = 0, wheelQuietUntil = 0;
+renderer.domElement.addEventListener('wheel', (e) => {
+  if (e.ctrlKey) return;
+  e.preventDefault();
+  e.stopImmediatePropagation(); // not a zoom
+  if (flip || dive || depth || MINI || performance.now() < wheelQuietUntil) { wheelAcc = 0; return; }
+  wheelAcc += e.deltaY;
+  if (Math.abs(wheelAcc) > 80) {
+    startFlip(Math.sign(wheelAcc));
+    wheelAcc = 0;
+    wheelQuietUntil = performance.now() + FLIP_SEC * 1000 + 450; // a trackpad keeps scrolling for a while
+  }
+}, { capture: true, passive: false });
+
+// A firm drag down: once the camera is as high as it goes, dragging on pulls
+// the slab over a little, harder and harder; let go and it settles back, keep
+// going (PULL_FLIP pixels) and over it goes. The same up, at the lowest view.
+const PULL_FLIP = 190;
+let pull = 0, pullY = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { pull = 0; pullY = e.clientY; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (pullY === null || !e.buttons || flip || dive || depth || MINI) return;
+  const dy = e.clientY - pullY;
+  pullY = e.clientY;
+  const polar = controls.getPolarAngle();
+  const atTop = polar <= controls.minPolarAngle + 0.01, atBottom = polar >= controls.maxPolarAngle - 0.01;
+  if ((dy > 0 && atTop) || (dy < 0 && atBottom) || (pull > 0 && dy < 0) || (pull < 0 && dy > 0)) pull += dy;
+  if (Math.abs(pull) < 4) return;
+  if (Math.abs(pull) >= PULL_FLIP) {
+    startFlip(Math.sign(pull));
+    pull = 0;
+    pullY = null;
+    return;
+  }
+  if (Math.abs(flipAngle) < 0.002 && !spring) aimFlip();
+  spring = null;
+  setFlipAngle(flipSign * 0.55 * (1 - Math.exp(-Math.abs(pull) / 110))); // resisting more the further it goes
+});
+const letGo = () => {
+  pullY = null;
+  if (!flip && Math.abs(flipAngle) > 0.002) spring = { t: 0, from: flipAngle };
+  pull = 0;
+};
+addEventListener('pointerup', letGo);
+addEventListener('pointercancel', letGo);
+
+// The button: the other side, how many are there, whether anyone's waiting
+// on you there; and the setting for who goes down there.
+const sideBtn = document.getElementById('side-toggle');
+const sideModeBtn = document.getElementById('side-mode');
+function renderSideButton() {
+  const other = agents.filter((a) => a.side !== shownSide);
+  const waiting = other.filter((a) => a.wait).length + subs.filter((s) => s.side !== shownSide && s.wait).length;
+  const S = T.side;
+  sideBtn.textContent = S.btn(shownSide === 0 ? S.back : S.front, other.length, waiting);
+  sideBtn.title = S.hint;
+  sideBtn.classList.toggle('alert', waiting > 0);
+  sideModeBtn.textContent = SIDE_MODE === 'codex' ? S.modeCodex : S.modeAuto;
+  sideModeBtn.title = S.modeHint;
+}
+let sideRendered = '';
+/** Cheap enough to call often: redraws only when something changed. */
+function refreshSideButton() {
+  const key = `${shownSide}|${agents.map((a) => a.side + (a.wait ? 'w' : '')).join('')}|${SIDE_MODE}|${LANG}`;
+  if (key !== sideRendered) { sideRendered = key; renderSideButton(); }
+  // In the small window: show the side someone is waiting on you on.
+  if (MINI && !flip) {
+    const waits = (side) => agents.some((a) => a.side === side && a.wait);
+    if (!waits(shownSide) && waits(1 - shownSide)) swapSides();
+  }
+}
+sideBtn.addEventListener('click', () => startFlip(1));
+sideModeBtn.addEventListener('click', () => {
+  SIDE_MODE = SIDE_MODE === 'codex' ? 'auto' : 'codex';
+  localStorage.setItem('officepals-side', SIDE_MODE);
+  reseatAll();
+  renderSideButton();
+});
+let reseatAll = () => {}; // (set by the live office: it knows the seats)
+
 // In the Mac app's mini window a double-click opens the full office.
 renderer.domElement.addEventListener('dblclick', (e) => {
   if (MINI) { if (IN_APP) toApp({ type: 'showOffice' }); return; }
@@ -3330,7 +3719,7 @@ function runDemo() {
     }
     await s.goTo(parent.pos.clone().add(new THREE.Vector3(0.8, 0, -0.6)), 0);
     puff(s.pos);
-    scene.remove(s.ch.root);
+    s.ch.root.removeFromParent();
     s.tag.element.remove();
     subs.splice(subs.indexOf(s), 1);
   }
@@ -3394,8 +3783,12 @@ function runLive() {
 
   function coworker(sess, { enter = true } = {}) {
     if (bySession.has(sess.id)) return bySession.get(sess.id);
-    const taken = (seat) => [...bySession.values()].some((a) => a.desk === seat);
-    const desk = DESKS.find((d) => !taken(d)) ?? SPARE_SEATS.find((d) => !taken(d));
+    // A seat on the side it belongs on (see SIDE_MODE), else on the other side.
+    const taken = (seat, side) => [...bySession.values()].some((a) => a.desk === seat && a.side === side);
+    const seatOn = (side) => DESKS.find((d) => !taken(d, side)) ?? SPARE_SEATS.find((d) => !taken(d, side));
+    const first = sideFor(sess.provider);
+    let side = first, desk = seatOn(first);
+    if (!desk) { side = 1 - first; desk = seatOn(side); }
     if (!desk) {
       overflow.set(sess.id, sess);
       updateEmpty();
@@ -3428,6 +3821,7 @@ function runLive() {
       project: sess.title ? base : '#' + sess.id.slice(0, 4),
     });
     a.desk = desk;
+    a.setSide(side);
     a.provider = sess.provider ?? 'claude';
     a.hair = hair;
     a.baseName = base;
@@ -3451,7 +3845,7 @@ function runLive() {
     bySession.delete(sessionId);
     // A desk freed up: whoever has been on the sofa or at the whiteboard longest moves over.
     if (DESKS.includes(a.desk)) {
-      const spare = [...bySession.values()].find((x) => SPARE_SEATS.includes(x.desk));
+      const spare = [...bySession.values()].find((x) => x.side === a.side && SPARE_SEATS.includes(x.desk));
       if (spare) moveHome(spare, a.desk);
     }
     // A seat just freed up: seat the longest-waiting overflow session.
@@ -3474,12 +3868,33 @@ function runLive() {
     if (wasHome && !a.wait) a.walkTo(seat.spot, seat.face, a.activity); // at once: someone may take its seat
   }
 
+  /** The setting for who works on the back changed: move whoever is now on
+   *  the wrong side over (to a free seat there; nobody's waiting gets moved). */
+  reseatAll = () => {
+    for (const a of [...bySession.values()]) {
+      const want = sideFor(a.provider);
+      if (a.side === want || a.wait) continue;
+      const taken = (seat) => [...bySession.values()].some((x) => x !== a && x.desk === seat && x.side === want);
+      const seat = DESKS.find((d) => !taken(d)) ?? SPARE_SEATS.find((d) => !taken(d));
+      if (!seat) continue;
+      deskOf.delete(a);
+      if (DESKS.includes(seat)) deskOf.set(a, seat);
+      Object.assign(a, { desk: seat, home: seat.spot, homeFace: seat.face });
+      a.setSide(want);
+      for (const h of helpers.values()) if (h.parent === a) h.setSide(want);
+      a.teleportTo(seat.spot, seat.face, null);
+      if (a.idling) a.goIdle();
+      else a.think();
+    }
+  };
+
   function helper(parent, id, type) {
     if (helpers.has(id)) return helpers.get(id);
     const near = parent.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, 0.9));
-    puff(near);
+    if (parent.side === shownSide) puff(near);
     const h = new Agent({ name: `${T.helper} ${type ?? ''}`.trim(), color: parent.shirt, look: { hairColor: 0x6b4430 }, home: near, project: '', sub: true });
     h.parent = parent;
+    h.setSide(parent.side);
     subs.push(h);
     helpers.set(id, h);
     log(`<b style="color:${css(parent.shirt)}">${esc(parent.name)}</b> ${esc(T.spawned(type))}`);
@@ -3676,14 +4091,19 @@ function frame(now = performance.now()) {
       camera.lookAt(target);
     }
     controls.update();
+    // Panning stays over the office.
+    controls.target.x = Math.max(-6.5, Math.min(6.5, controls.target.x));
+    controls.target.z = Math.max(-5, Math.min(5, controls.target.z));
+    controls.target.y = Math.max(0, Math.min(2.2, controls.target.y));
   }
+  fadeWalls(dt);
 
   globe.rotation.y += dt * (agents.some((a) => a.activity === 'point') || subs.some((s) => s.activity === 'point') ? 2.2 : 0.3);
   const busyTerm = [...agents, ...subs].some((a) => a.activity === 'type' && a.pos.distanceTo(SPOTS.terminal.pos) < 1.2);
   LEDS.forEach((l, i) => (l.visible = Math.sin(t * (busyTerm ? 14 : 3) + i * 1.7) > -0.2));
   // The wall clock shows the time the office follows.
   const hour = localHour();
-  window.__clockHand.rotation.z = -(hour % 1) * Math.PI * 2;
+  window.__clockHand.rotation.z = shownSide === 1 ? t * 1.3 : -(hour % 1) * Math.PI * 2; // on the back: backwards
   if (testLight.state !== 'idle' && now > testLight.until) testLight.state = 'idle';
   const lampOn = { green: testLight.state === 'pass', red: testLight.state === 'fail', yellow: testLight.state === 'run' && Math.sin(t * 9) > 0 };
   for (const [k, lamp] of Object.entries(testLamps)) {
@@ -3693,35 +4113,48 @@ function frame(now = performance.now()) {
   const flagTo = now < flagUntil ? 0 : -Math.PI / 2;
   mailFlag.rotation.z += (flagTo - mailFlag.rotation.z) * (1 - Math.exp(-dt * 8));
   skyTex.offset.x = (t * 0.006) % 1;
-  window.__clockHour.rotation.z = -((hour % 12) / 12) * Math.PI * 2;
+  window.__clockHour.rotation.z = shownSide === 1 ? t * 0.11 : -((hour % 12) / 12) * Math.PI * 2;
   let gaming = false;
-  for (const [a, d] of deskOf) {
-    const here = a.pos.distanceTo(d.spot) < 0.3;
-    const on = a.activity === 'type' && here, game = a.activity === 'game' && here;
+  for (const d of DESKS) {
+    const a = deskOwner(d); // whoever has it on the side facing up
+    const here = !!a && a.pos.distanceTo(d.spot) < 0.3;
+    const on = here && a.activity === 'type', game = here && a.activity === 'game';
     gaming ||= game;
     d.logo.material.color.set(on ? a.shirt : 0xffffff);
     d.logo.scale.setScalar(on ? 1 + 0.15 * Math.sin(t * 6) : 1);
     d.screen.material.map = game ? gameTex : d.codeTex;
     d.screen.material.color.set(on || game ? 0xffffff : here ? 0xa8acc0 : 0x4a4f66);
-    if (on) d.codeTex.offset.y = (d.codeTex.offset.y + dt * 0.25) % 1;
+    if (on) d.codeTex.offset.y = (d.codeTex.offset.y + dt * 0.25 * (shownSide === 1 ? -1 : 1) + 1) % 1; // (upwards on the back)
   }
   if (gaming && now - (gameTex.userData.at ?? 0) > 100) { gameTex.userData.at = now; drawGame(t); }
-  const anyone = agents.some((a) => a.wait);
+  const anyone = agents.some((a) => a.wait && a.side === shownSide);
   deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : 0.2;
   deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : 0;
 
-  for (const a of agents) a.update(dt);
+  for (const a of agents) { FX_ON = a.side === shownSide; a.update(dt); }
+  FX_ON = true;
+  updateFlip(dt);
   updateBoard(dt);
   updateDoor(dt);
   updateCard(now, t);
   updateTip(now);
   if (now - badgePlacedAt > 500) { badgePlacedAt = now; placeBadge(); } // the panels grow and shrink
-  for (const s of subs) s.update(dt);
+  for (const s of subs) { FX_ON = s.side === shownSide; s.update(dt); }
+  FX_ON = true;
   updateParticles(dt);
   updateZs(dt);
   renderApprovals(false);
 
   if (EGG.rain && Math.random() < dt * 30) confetti(); // levels 4 and 9 inside the screens
+  if (shownSide === 1 && !flip) {
+    // The back: no gravity for the loose things, and specks of light rising.
+    for (const f of FLOATERS) {
+      f.position.y = f.userData.baseY + 0.4 + Math.sin(t * 1.1 + f.userData.baseY * 7 + f.position.x) * 0.13;
+      f.rotation.z = Math.sin(t * 0.7 + f.position.z) * 0.12;
+    }
+    for (const d of DESKS) d.mug.position.y = 1.25 + Math.sin(t * 1.6 + d.x) * 0.1;
+    if (Math.random() < dt * 16) mote();
+  }
   drawFeed();
   renderer.render(scene, camera);
   labels.render(scene, camera);
@@ -3745,8 +4178,10 @@ setInterval(() => {
   while (left > 0) {
     const dt = Math.min(CATCH_UP_STEP, left);
     left -= dt;
+    FX_ON = false; // nobody sees these frames
     for (const a of agents) a.update(dt);
     for (const s of subs) s.update(dt);
+    FX_ON = true;
     updateBoard(dt);
     updateDoor(dt);
     updateParticles(dt);
