@@ -382,7 +382,7 @@ const STRINGS = {
       out: '🚪 推门出去看看', back: '⬅ 回办公室（Esc）', home: '你的办公室',
       head: (m) => `🚪 走廊 · 已走 ${m} 米`,
       lines: [
-        '门外是一条走廊，两头都看不到尽头。W/A/S/D 或方向键走（滚轮也行），按住 Shift 跑，拖动看四周。',
+        '门外是一条走廊，两头都看不到尽头。W/A/S/D 或方向键走（滚轮也行），按住 Shift 跑，拖动看四周，V 切换第一 / 第三人称。',
         '这条走廊……好像比整栋楼还长。',
         '每隔几扇门，门缝下面就漏出一点光。',
         '灯开始一闪一闪。',
@@ -398,6 +398,7 @@ const STRINGS = {
       peek: '门开了，里面是……你的办公室？再点一下走进去。', homeOpen: '这是你的办公室。再点一下回去。',
       backAgain: '🌀 ……又回到了办公室。',
       run: '🏃 跑起来！灯一盏一盏地从头顶飞过去。',
+      toThird: '🧍 第三人称（V）', toFirst: '👀 第一人称（V）',
       me: '你', as: (n) => `${n}（你）`, possess: '👻 附身 TA，出门逛逛', possessed: (n) => `👻 你附身在 ${n} 身上。TA 的工作不会停，放心逛。`,
       bump: '撞墙了。走廊比你想象的窄。',
     },
@@ -498,7 +499,7 @@ const STRINGS = {
       out: '🚪 Step outside', back: '⬅ Back to the office (Esc)', home: 'Your office',
       head: (m) => `🚪 The corridor · ${m} m walked`,
       lines: [
-        'Outside the door: a corridor, no end in sight either way. W/A/S/D or the arrows to walk (or scroll), hold Shift to run, drag to look round.',
+        'Outside the door: a corridor, no end in sight either way. W/A/S/D or the arrows to walk (or scroll), hold Shift to run, drag to look round, V for first / third person.',
         'This corridor is... longer than the building?',
         'Every few doors, light leaks out from under one.',
         'The lights start to flicker.',
@@ -514,6 +515,7 @@ const STRINGS = {
       peek: 'It opens onto... your office? Click again to step in.', homeOpen: 'Your office. Click again to go back in.',
       backAgain: '🌀 ...and you are back in the office.',
       run: '🏃 Run! The lights fly past overhead, one after another.',
+      toThird: '🧍 Third person (V)', toFirst: '👀 First person (V)',
       me: 'You', as: (n) => `${n} (you)`, possess: '👻 Possess them, go for a walk', possessed: (n) => `👻 You are in ${n}'s body. Their work carries on, don't worry.`,
       bump: 'Wall. The corridor is narrower than you thought.',
     },
@@ -3417,6 +3419,7 @@ depthBadge.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.do === 'all') surfaceAll();
   else if (b.dataset.do === 'hall') leaveHall(false);
+  else if (b.dataset.do === 'view') toggleHallView();
   else surface();
 });
 // Esc closes an open card or bubble first (those listeners run after this one).
@@ -3685,7 +3688,10 @@ const HALL_SEGS = 26;                                    // built once, moved al
 const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, face: 0, push: 0, yaw: 0, pitch: 0, phase: 0, said: 0, rush: 0, ran: false, as: null };
 const HALL_WALK = 2.6, HALL_RUN = 6.8;                   // top speeds, m/s
 const HALL_REACH = HALL_W / 2 - 0.32;                    // how near a wall the little body gets
-let hallMe = null;                                       // { ch, tag, shadow, who }
+let hallMe = null;                                       // { ch, tag, shadow }
+// Through your own eyes (the default) or from behind; V or the badge's button switches, and it's remembered.
+let HALL_FIRST = localStorage.getItem('officepals-hall-view') !== 'third';
+const HALL_EYE = 1.22;                                   // a little person's eye height
 let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
 const hallSegs = [];
 let doorTrip = null;                                     // the walk to the office door, or back
@@ -3821,11 +3827,11 @@ function layHall() {
 let hallBadgeSaid = '';
 function hallBadge(line) {
   const D = T.hall;
-  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}`;
+  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}|${HALL_FIRST}`;
   if (key === hallBadgeSaid && !depthBadge.hidden) return;
   hallBadgeSaid = key;
   depthBadge.hidden = false;
-  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button></div>`;
+  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button><button class="all" data-do="view">${esc(HALL_FIRST ? D.toThird : D.toFirst)}</button></div>`;
   placeBadge();
 }
 /** Things you notice the further you go (by metres walked from your door). */
@@ -3867,7 +3873,7 @@ function updateDoorTrip(dt) {
       // You come out of your own door (on the right), which swings shut behind you.
       Object.assign(HALL, { on: true, s: 0, x: HALL_W / 2 - 0.15, z: 0, vx: 0, vz: 0, face: -Math.PI / 2, push: 0, yaw: -0.9, pitch: 0,
         phase: 0, said: 0, line: HALL.as ? T.hall.possessed(HALL.as.name) : T.hall.lines[0], hold: HALL.as ? performance.now() + 3500 : 0,
-        turn: 0, rush: 0, ran: false, intro: 0.55, bumpAt: 0, bumped: '' });
+        turn: 0, rush: 0, ran: false, intro: 0.55, bumpAt: 0, bumped: '', fp: HALL_FIRST ? 1 : 0 });
       dressMe(HALL.as);
       for (const g of hallSegs) g.userData.n = null;
       layHall();
@@ -3894,6 +3900,7 @@ const hallKeys = new Set();
 addEventListener('keydown', (e) => {
   if (!HALL.on) return;
   if (e.key === 'Escape') { e.stopImmediatePropagation(); leaveHall(false); return; }
+  if (e.key.toLowerCase() === 'v' && !e.repeat && !e.metaKey && !e.ctrlKey) { toggleHallView(); return; }
   hallKeys.add(e.key.toLowerCase());
 }, true);
 addEventListener('keyup', (e) => { hallKeys.delete(e.key.toLowerCase()); if (e.key === 'Shift') hallKeys.delete('shift'); });
@@ -4056,20 +4063,36 @@ function poseMe(dt) {
   shadow.position.set(HALL.x, 0.012, HALL.z);
   shadow.scale.setScalar(1 - ch.body.position.y * 1.5);
 }
-/** The camera: behind you and a little above, catching up smoothly (no shaking). */
+function toggleHallView() {
+  HALL_FIRST = !HALL_FIRST;
+  localStorage.setItem('officepals-hall-view', HALL_FIRST ? 'first' : 'third');
+  hallBadge();
+}
+/** The camera: through your eyes, or behind you and a little above; it glides between the two
+ *  and always catches up smoothly (no shaking). */
+const hallLook = new THREE.Vector3();
 function placeHallCam(dt, snap = false) {
   if (HALL.turn < 1) { HALL.turn = Math.min(1, HALL.turn + dt / 1.2); HALL.yaw = -0.9 * (1 - ease(HALL.turn)); }
-  const elev = Math.max(-0.12, Math.min(0.7, 0.3 - HALL.pitch * 0.9)), dist = 3.9;
+  HALL.fp = snap ? (HALL_FIRST ? 1 : 0) : HALL.fp + ((HALL_FIRST ? 1 : 0) - HALL.fp) * (1 - Math.exp(-dt * 6));
   const fx = Math.sin(HALL.yaw), fz = -Math.cos(HALL.yaw);
-  const cx = Math.max(-HALL_W / 2 + 0.2, Math.min(HALL_W / 2 - 0.2, HALL.x - fx * dist * Math.cos(elev)));
-  const cy = Math.max(0.45, Math.min(HALL_H - 0.2, 1.15 + dist * Math.sin(elev)));
-  const cz = HALL.z - fz * dist * Math.cos(elev);
-  const k = snap ? 1 : 1 - Math.exp(-dt * 7);
-  hallCam.position.x += (cx - hallCam.position.x) * k;
-  hallCam.position.y += (cy - hallCam.position.y) * k;
-  hallCam.position.z += (cz - hallCam.position.z) * k;
-  hallCam.lookAt(HALL.x + fx * 1.6, 1.05, HALL.z + fz * 1.6); // a little ahead of you: more corridor, less back of your head
-  const fov = 62 + HALL.rush * 6; // a touch wider at a run
+  // behind you
+  const elev = Math.max(-0.12, Math.min(0.7, 0.3 - HALL.pitch * 0.9)), dist = 3.9;
+  const bx = Math.max(-HALL_W / 2 + 0.2, Math.min(HALL_W / 2 - 0.2, HALL.x - fx * dist * Math.cos(elev)));
+  const by = Math.max(0.45, Math.min(HALL_H - 0.2, 1.15 + dist * Math.sin(elev)));
+  const bz = HALL.z - fz * dist * Math.cos(elev);
+  // your eyes (a gentle bob, no sway)
+  const sp = Math.hypot(HALL.vx, HALL.vz);
+  const ey = HALL_EYE + Math.abs(Math.cos(HALL.phase)) * 0.025 * Math.min(1, sp / 0.7);
+  const f = ease(HALL.fp), k = snap ? 1 : 1 - Math.exp(-dt * (f > 0.98 ? 30 : 7));
+  hallCam.position.x += (bx + (HALL.x - bx) * f - hallCam.position.x) * k;
+  hallCam.position.y += (by + (ey - by) * f - hallCam.position.y) * k;
+  hallCam.position.z += (bz + (HALL.z - bz) * f - hallCam.position.z) * k;
+  const cp = Math.cos(HALL.pitch);
+  hallLook.set(HALL.x + fx * 1.6, 1.05, HALL.z + fz * 1.6) // a little ahead of you: more corridor, less back of your head
+    .lerp(new THREE.Vector3(HALL.x + fx * 4 * cp, ey + Math.sin(HALL.pitch) * 4, HALL.z + fz * 4 * cp), f);
+  hallCam.lookAt(hallLook);
+  if (hallMe) hallMe.ch.root.visible = hallMe.shadow.visible = f < 0.8; // in first person you are the camera
+  const fov = 62 + 8 * f + HALL.rush * 6; // a touch wider at a run
   if (Math.abs(hallCam.fov - fov) > 0.01) { hallCam.fov = fov; hallCam.updateProjectionMatrix(); }
 }
 
