@@ -112,7 +112,10 @@
   #spot-tip.below::after { top: -7px; bottom: auto; transform: rotate(225deg); }
   #spot-tip .head { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 13.5px; color: #3d3654; }
   #spot-tip .sub { font-weight: 500; font-size: 11px; color: #8f86b8; }
-  #spot-tip .x { margin-left: auto; border: 0; background: none; font-size: 17px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 2px; }
+  #spot-tip .x, #card .x { margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; padding: 0; }
+  #spot-tip .x:hover, #card .x:hover { background: rgba(143, 134, 184, 0.14); color: #5b4f8f; }
+  #spot-tip .x { align-self: center; }
+  #spot-tip .x svg, #card .x svg { display: block; } /* (an SVG cross: the × character sits low in its font) */
   #spot-tip p { margin: 6px 0 0; line-height: 1.5; }
   #spot-tip .who { margin-top: 7px; padding-top: 6px; border-top: 1px dashed rgba(143, 134, 184, 0.35); font-size: 11.5px; }
   #spot-tip .who b { color: #7a6aa8; font-weight: 600; }
@@ -127,7 +130,6 @@
   #card .head .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   #card .head .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #card .head .proj { font-weight: 400; font-size: 11px; color: var(--muted); white-space: nowrap; }
-  #card .x { margin-left: auto; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 2px; }
   #card .now { margin-top: 8px; color: #4a4560; }
   #card .now.waiting { color: var(--amber); font-weight: 600; }
   #card .task { margin-top: 3px; color: #7a6aa8; font-size: 12px; }
@@ -182,7 +184,7 @@
   body.mini #card, body.pip #card { top: 8px; max-height: calc(100% - 16px); }
   #title p { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
   #title .badge {
-    display: inline-block; margin-top: 10px; padding: 3px 10px; font-size: 11px; border-radius: 999px;
+    margin-top: 10px; padding: 0 10px; font-size: 11px; border-radius: 999px; /* (the box and centring: with the buttons, above) */
     background: rgba(255, 255, 255, 0.7); color: var(--amber); border: 1px solid rgba(232, 145, 45, 0.25);
   }
 
@@ -3021,7 +3023,7 @@ function renderCard() {
   const chips = toolChips(info.turnTools);
   card.innerHTML =
     `<div class="head"><span class="dot" style="background:${css(a.shirt)}"></span><span class="nm">${esc(a.name)}</span>${provBadge(a)}` +
-    `<span class="proj">${esc(a.project ?? '')}</span><button class="x" title="${esc(T.card.close)}">×</button></div>` +
+    `<span class="proj">${esc(a.project ?? '')}</span><button class="x" title="${esc(T.card.close)}" aria-label="${esc(T.card.close)}"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>` +
     now +
     askLine +
     (a.task ? `<div class="task">📋 ${esc(a.task)}</div>` : '') +
@@ -3162,7 +3164,7 @@ function renderTip() {
     : p.key !== 'desk' || MINI ? ''
     : depth >= MAX_DEPTH ? `<button class="dive" disabled title="${esc(T.dive.maxDepth)}">${T.dive.deskBtn}</button>`
     : `<button class="dive">${gamingAt(p.desk) ? T.dive.peekBtn : T.dive.deskBtn}</button>`;
-  spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}">×</button></div><p>${esc(text)}</p>${who}${diveBtn}`;
+  spotTip.innerHTML = `<div class="head"><span>${esc(title)}</span><span class="sub">${esc(sub)}</span><button class="x" title="${esc(T.card.close)}" aria-label="${esc(T.card.close)}"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div><p>${esc(text)}</p>${who}${diveBtn}`;
 }
 function openTip(place, point) {
   closeCard();
@@ -4279,7 +4281,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, hall: () => ({ cam: hallCam }) }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, hall: () => ({ cam: hallCam }), tip: (key) => { const p = PLACES.find((q) => q.key === key); openTip(p, p.box.getCenter(new THREE.Vector3())); } }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
