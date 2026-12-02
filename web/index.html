@@ -75,6 +75,8 @@
   #title button:disabled { opacity: 0.45; cursor: not-allowed; }
   /* A small gear: the view and the floor's other side live in its menu, out of the way. */
   #gear-wrap { position: relative; display: inline-block; }
+  body.roaming #log { display: none; }
+  body.roaming #approvals { opacity: 0.55; }
   #title #gear { position: relative; width: 23px; padding: 0; color: #b3a6dd; opacity: 0.7; }
   #title #gear svg { display: block; }
   #title #gear:hover, #title #gear.open { opacity: 1; color: #a07bff; }
@@ -140,11 +142,13 @@
   #card .steps i { display: block; height: 100%; border-radius: 3px; }
   #card .tools-title { margin-top: 12px; }
   /* Two quiet little icons in the corner (into its screen, possess it): there to be found, not announced. */
-  #card .acts { display: flex; justify-content: flex-end; gap: 2px; margin: 6px -4px -4px 0; }
-  #card .dive { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  #card .acts, #spot-tip .acts { display: flex; justify-content: flex-end; gap: 2px; margin: 6px -4px -4px 0; }
+  #spot-tip .acts .dive { margin: 0; }
+  #card .dive, #spot-tip .acts .dive { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
     width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: #8f86b8;
     cursor: pointer; opacity: 0.55; transition: opacity 0.15s, color 0.15s, transform 0.15s, background 0.15s; }
-  #card .dive svg { display: block; }
+  #card .dive svg, #spot-tip .acts .dive svg { display: block; }
+  #spot-tip .acts .dive:hover { opacity: 1; color: #7a5cf0; background: rgba(160, 123, 255, 0.12); transform: scale(1.12); }
   #card .dive:hover { opacity: 1; color: #7a5cf0; background: rgba(160, 123, 255, 0.12); transform: scale(1.12); }
   #card .dive:disabled { opacity: 0.18; cursor: default; transform: none; background: none; }
   body.compact #card .acts { display: none; }
@@ -333,7 +337,7 @@
 // offline and loads nothing from third parties.
 const THREE = await import('three');
 const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
-const { dressUp } = await import('/characters.js'); // anime-style coworkers over the little figures
+const { dressUp, ME_MODEL } = await import('/characters.js'); // anime-style coworkers over the little figures (and you)
 
 // ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
 const LANG = (() => {
@@ -426,8 +430,16 @@ const STRINGS = {
       peek: '门开了，里面是……你的办公室？再点一下走进去。', homeOpen: '这是你的办公室。再点一下回去。',
       backAgain: '🌀 ……又回到了办公室。',
       run: '🏃 跑起来！灯一盏一盏地从头顶飞过去。',
-      possess: '👻 附身 TA，出门逛逛', possessed: (n) => `👻 你附身在 ${n} 身上。TA 的工作不会停，放心逛。`,
+      mirror: '🪞 一面镜子。镜子里的你也在看你。',
       bump: '撞墙了。走廊比你想象的窄。',
+    },
+    roam: {
+      possess: '👻 回到自己身上，在办公室里走走', head: '👻 你在自己身体里',
+      hello: '低头看看？W/A/S/D 走，拖动看四周，Shift 跑，E 坐下 / 开门，V 换第三人称。',
+      hint: 'W/A/S/D 走，拖动看四周，Shift 跑；走到椅子、沙发或门边按 E。',
+      sit: { desk: 'E 坐到这个工位上', mine: 'E 坐回你的工位', sofa: 'E 坐到沙发上' },
+      stand: '坐着呢。E 站起来，或者直接走开。', door: 'E 推门出去',
+      out: '⏏ 回到俯视（Esc）', third: '🧍 第三人称（V）', first: '👀 第一人称（V）',
     },
     gear: '设置',
     home: { btn: '🎯 归位', hint: '镜头回到默认的位置（R）。方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放' },
@@ -544,8 +556,16 @@ const STRINGS = {
       peek: 'It opens onto... your office? Click again to step in.', homeOpen: 'Your office. Click again to go back in.',
       backAgain: '🌀 ...and you are back in the office.',
       run: '🏃 Run! The lights fly past overhead, one after another.',
-      possess: '👻 Possess them, go for a walk', possessed: (n) => `👻 You are in ${n}'s body. Their work carries on, don't worry.`,
+      mirror: '🪞 A mirror. The you in it looks back.',
       bump: 'Wall. The corridor is narrower than you thought.',
+    },
+    roam: {
+      possess: '👻 Step into yourself, walk the office', head: '👻 You, in your own body',
+      hello: 'Look down? W/A/S/D to walk, drag to look round, Shift to run, E to sit / open the door, V for third person.',
+      hint: 'W/A/S/D to walk, drag to look round, Shift to run; at a chair, the sofa or the door, press E.',
+      sit: { desk: 'E to sit at this desk', mine: 'E to sit back at your desk', sofa: 'E to sit on the sofa' },
+      stand: 'Sitting. E to get up, or just walk off.', door: 'E to open the door and go out',
+      out: '⏏ Back to the overview (Esc)', third: '🧍 Third person (V)', first: '👀 First person (V)',
     },
     gear: 'Settings',
     home: { btn: '🎯 Recenter', hint: 'Back to the usual view (R). Arrows or W/A/S/D move, Q/E turn, +/- zoom' },
@@ -593,6 +613,7 @@ langToggle.addEventListener('click', () => {
 const { OrbitControls } = await import('/vendor/three/OrbitControls.js');
 const { RoundedBoxGeometry } = await import('/vendor/three/RoundedBoxGeometry.js');
 const { CSS2DRenderer, CSS2DObject } = await import('/vendor/three/CSS2DRenderer.js');
+const { Reflector } = await import('/vendor/three/Reflector.js'); // (the corridor's mirrors)
 
 // ── Renderer, camera, light ─────────────────────────────────────
 const app = document.getElementById('app');
@@ -638,6 +659,7 @@ camera.position.setFromSpherical(sph).add(target);
 camera.lookAt(target);
 camera.zoom = 0.55;
 camera.updateProjectionMatrix();
+const roamCam = new THREE.PerspectiveCamera(70, 1, 0.03, 80); // your own eyes, walking about the office ("Being you")
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(target);
@@ -658,10 +680,10 @@ controls.minZoom = 0.5;
 controls.maxZoom = 9;
 // However far you move about, the office stays in reach. (Generous: zooming in on
 // something high on a wall aims the camera at the floor well behind that wall.)
-const ROAM = 18, roamV = new THREE.Vector3();
+const PAN_ROAM = 18, roamV = new THREE.Vector3();
 controls.addEventListener('change', () => {
   const t = controls.target;
-  roamV.set(Math.max(-ROAM, Math.min(ROAM, t.x)) - t.x, 0, Math.max(-ROAM, Math.min(ROAM, t.z)) - t.z);
+  roamV.set(Math.max(-PAN_ROAM, Math.min(PAN_ROAM, t.x)) - t.x, 0, Math.max(-PAN_ROAM, Math.min(PAN_ROAM, t.z)) - t.z);
   if (roamV.lengthSq() > 1e-8) { t.add(roamV); camera.position.add(roamV); }
 });
 let userTook = false;
@@ -678,6 +700,7 @@ function fitTo(w, h) {
   renderer.setSize(w, h);
   labels.setSize(w, h);
   if (hallCam) { hallCam.aspect = w / h; hallCam.updateProjectionMatrix(); }
+  roamCam.aspect = w / h; roamCam.updateProjectionMatrix();
   applyQuality(w);
 }
 // Below this width the labels over heads would cover the room.
@@ -1009,6 +1032,7 @@ plant(2.6, -4.7, 0.8);
  *  little post, gas lift, and a five-star base on casters. */
 function officeChair(color, w = 0.7) {
   const g = new THREE.Group();
+  g.userData.chair = true; // (rolls aside: walking about the office, not something to bump into)
   const dark = 0x5b5470;
   at(rbox(w, 0.12, w, 0.06, color), 0, 0.5, 0, 0, g);                         // seat
   at(rbox(w, 0.62, 0.12, 0.06, color), 0, 0.98, w / 2 + 0.02, 0, g);          // backrest
@@ -1077,7 +1101,30 @@ function drawGame(t) {
   g.fillText(String(Math.floor(t * 12) % 100000).padStart(5, '0'), 196, 20);
   gameTex.needsUpdate = true;
 }
-const DESK_SPOT = 0.95;          // where the agent stands, from the desk centre
+const DESK_SPOT = 0.8;           // where the agent stands, from the desk centre (its chair pulled in, in reach of the keyboard)
+const CHAIR_IN = -0.85, CHAIR_OUT = -1.3; // a desk chair's place (desk frame): under someone sitting, pulled out otherwise
+/** A keyboard's keys, drawn once: rows of light keycaps on a soft grey deck. */
+const keysTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = '#cfc8dc'; g.fillRect(0, 0, 512, 160);
+  const rows = [[14, 1], [14, 1], [13, 1.15], [12, 1.3]];
+  rows.forEach(([n, wide], r) => {
+    const w = (512 - 16) / (n + (wide - 1) * 2), y = 8 + r * 30;
+    let x = 8;
+    for (let i = 0; i < n; i++) {
+      const kw = (i === 0 || i === n - 1 ? wide : 1) * w - 4;
+      g.fillStyle = '#fbf9ff'; g.beginPath(); g.roundRect(x, y, kw, 25, 4); g.fill();
+      x += kw + 4;
+    }
+  });
+  g.fillStyle = '#fbf9ff'; g.beginPath(); g.roundRect(150, 128, 212, 25, 4); g.fill(); // the space bar
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+})();
 const MUG_COLORS = [0xff9ec7, 0x9fd3ff, 0xb8e986, 0xffd36b, 0xc7a8ff, 0xff8f70];
 const DESKS = [
   // Fill order: the two ends first, then the middle, so labels don't overlap.
@@ -1094,7 +1141,17 @@ const DESKS = [
   at(rbox(0.36, 0.025, 0.22, 0.012, 0x40445a), 0, 0.893, 0.18, 0, g);       // the stand's foot
   const logo = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), new THREE.MeshBasicMaterial({ color: 0x6a6f88 })); // a light on the back (lit while typing)
   at(logo, 0, 1.32, 0.221, 0, g);
-  at(rbox(0.7, 0.04, 0.25, 0.02, 0xe9e4f0), 0, 0.9, -0.2, 0, g);       // keyboard
+  // the keyboard near the desk's edge (in easy reach), keys and all; a mouse on a pad to its right
+  const kb = at(new THREE.Group(), 0, 0.88, -0.4, 0, g);
+  at(rbox(0.6, 0.022, 0.2, 0.01, 0xe2dcec), 0, 0.011, 0, 0, kb);
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.57, 0.178), new THREE.MeshStandardMaterial({ map: keysTex, roughness: 0.6 }));
+  keys.rotation.x = -Math.PI / 2;
+  at(keys, 0, 0.0225, 0, 0, kb);
+  const pad = at(rbox(0.24, 0.005, 0.2, 0.002, 0xc9bfe6), -0.5, 0.883, -0.38, 0, g); // (the agent's right is -x)
+  pad.castShadow = false;
+  const mouse = at(new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 14), mat(0xfbf9ff, { roughness: 0.35 })), -0.5, 0.897, -0.38, 0, g);
+  mouse.scale.set(1, 0.55, 1.6);
+  shade(mouse);
   const mug = at(makeMug(0.08, 0.16, MUG_COLORS[i % MUG_COLORS.length], { drink: i % 3 === 1 ? 'coffee' : 'water' }), 0.8, 0.96, -0.2, 0.6 + i * 1.7, g);
   const codeTex = new THREE.CanvasTexture(codeCanvas);
   codeTex.colorSpace = THREE.SRGBColorSpace;
@@ -1102,11 +1159,11 @@ const DESKS = [
   codeTex.repeat.y = 0.55;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.56), new THREE.MeshBasicMaterial({ map: codeTex, color: 0x4a4f66 }));
   at(screen, 0, 1.3, 0.135, Math.PI, g);                                    // faces the agent
-  at(officeChair(0x8f86b8, 0.7), 0, 0, -1.0, Math.PI, g);
+  const chair = at(officeChair(0x8f86b8, 0.7), 0, 0, CHAIR_OUT, Math.PI, g); // pulled out; in to the desk while someone sits (chairs())
   // The desk is built for an agent on its -z side; the front row turns round.
   at(g, x, 0, z, back ? 0 : Math.PI);
   const face = back ? 0 : Math.PI;
-  return { x, row, logo, mug, screen, codeTex, face, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
+  return { x, row, logo, mug, screen, codeTex, face, kb, mouse, chair, group: g, spot: new THREE.Vector3(x, 0, back ? z - DESK_SPOT : z + DESK_SPOT) };
 });
 
 // Bookshelf
@@ -1383,32 +1440,33 @@ let mailFlag;
   at(makeMug(0.08, 0.16, 0xffffff, { drink: 'coffee' }), -5.6, 1.04, 4.3, 2.6); // a fresh one, by the machine
 }
 
-// Your desk
-let deskLamp;
+// Your desk (you sit at it: see "You, at your desk")
+let deskLamp, yourKeys, yourMug, yourChair;
 {
   const g = new THREE.Group();
   at(rbox(2.7, 0.13, 1.3, 0.06, 0xffc2d4), 0, 0.82, 0, 0, g);
   for (const [lx, lz] of [[-1.2, -0.5], [1.2, -0.5], [-1.2, 0.5], [1.2, 0.5]]) at(cyl(0.06, 0.06, 0.8, 0xe8a1b8), lx, 0.4, lz, 0, g);
   // Your laptop: you sit on the +z side (the chair), so the hinge and screen
   // are on the far edge, leaning back, with the display facing the chair.
-  at(rbox(0.8, 0.04, 0.55, 0.03, 0xd9d6e4), -0.3, 0.9, 0.12, 0, g);
-  at(rbox(0.66, 0.012, 0.26, 0.01, 0xb9b5c8), -0.3, 0.925, 0.2, 0, g);          // keyboard
+  // (near the edge: within reach of whoever sits in the chair)
+  at(rbox(0.8, 0.04, 0.55, 0.03, 0xd9d6e4), -0.3, 0.9, 0.32, 0, g);
+  yourKeys = at(rbox(0.66, 0.012, 0.26, 0.01, 0xb9b5c8), -0.3, 0.925, 0.4, 0, g); // keyboard
   const lid = new THREE.Group();
-  lid.position.set(-0.3, 0.92, -0.15);                                      // the hinge
+  lid.position.set(-0.3, 0.92, 0.05);                                       // the hinge
   lid.rotation.x = -0.22;                                                    // leaning back
   at(rbox(0.8, 0.52, 0.03, 0.02, 0xd9d6e4), 0, 0.26, 0, 0, lid);
   const display = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshBasicMaterial({ color: 0x9fc4ff }));
   display.position.set(0, 0.27, 0.017);                                      // on the side facing you
   lid.add(display);
   g.add(lid);
-  at(cyl(0.08, 0.07, 0.16, 0xffffff), 0.55, 0.96, 0.3, 0, g);
+  yourMug = at(makeMug(0.08, 0.16, 0xffffff, { drink: 'coffee' }), 0.3, 0.96, 0.42, 2.4, g); // your coffee
   // lamp that lights up when someone needs you
   at(cyl(0.16, 0.2, 0.06, 0x5b5470), 1.05, 0.91, -0.35, 0, g);
   at(cyl(0.03, 0.03, 0.55, 0x5b5470), 1.05, 1.18, -0.35, 0, g);
   deskLamp = at(ball(0.16, 0xfff3c4, { emissive: 0xffd27a, emissiveIntensity: 0.2 }), 1.05, 1.5, -0.35, 0, g);
   const nameplate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), new THREE.MeshBasicMaterial({ map: textTexture(T.nameplate, '#ffffff', '#b0577a', 256, 86, LANG === 'zh' ? 44 : 38) }));
   at(nameplate, 0.15, 1.05, -0.66, 0, g);
-  at(officeChair(0xa58bff, 0.9), 0, 0, 1.05, 0, g);                 // your chair
+  yourChair = at(officeChair(0xa58bff, 0.9), -0.3, 0, 0.88, 0, g);  // your chair, pulled in at the laptop
   at(g, 3.6, 0, 3.6);
   const lamp = new THREE.PointLight(0xffc56b, 0, 5, 1.6);
   at(lamp, 4.65, 1.9, 3.25);
@@ -1419,7 +1477,26 @@ let deskLamp;
 // The right aisle runs between the desks and the lounge.
 const BACK_AISLE = -2.4, FRONT_AISLE = 2.45, LEFT_AISLE = -5.4, RIGHT_AISLE = 5.25;
 /** Spots reached through waypoints (outer to inner), e.g. the sofa seats. */
-const approachTo = (p) => SPARE_SEATS.find((s) => s.approach && s.spot.distanceTo(p) < 0.05)?.approach;
+const approachTo = (p) => SPARE_SEATS.find((s) => s.approach && s.spot.distanceTo(p) < 0.05)?.approach ?? deskApproach(p);
+/** To sit at a desk: come up beside the (pulled-out) chair, step in between it and the desk. */
+function deskApproach(p) {
+  const d = DESKS.find((q) => q.spot.distanceTo(p) < 0.05);
+  if (!d) return null;
+  const side = d.x > 0.1 ? -1 : 1;                                   // (the side nearer the middle of the room)
+  return [new THREE.Vector3(d.spot.x + side * 0.72, 0, d.spot.z)];
+}
+/** Chairs slide in under whoever sits at the desk, and out again as they get up. */
+function chairs(dt) {
+  for (const d of DESKS) {
+    for (const [side, chair] of [[0, d.chair], [1, d.chairBack]]) {
+      if (!chair) continue;
+      const a = agents.find((x) => x.side === side && deskOf.get(x) === d && x.pos.distanceTo(d.spot) < 0.3);
+      const k = a ? (a.sitK ?? 0) : side === 0 && ROAM.on && ROAM.seat?.desk === d ? me.sitK : 0; // (or you, sitting there)
+      const want = CHAIR_OUT + (CHAIR_IN - CHAIR_OUT) * k * k * (3 - 2 * k);
+      chair.position.z += (want - chair.position.z) * (1 - Math.exp(-dt * 12));
+    }
+  }
+}
 function route(from, to) {
   const out = approachTo(from), into = approachTo(to);
   if (!out && !into) return aisleRoute(from, to);
@@ -1726,8 +1803,9 @@ const wallFade = { back: 1, left: 1 };
 function fadeWalls(dt) {
   if (flip || Math.abs(flipAngle) > 0.002) return;
   const k = 1 - Math.exp(-dt * 8);
+  const cam = ROAM.on ? roamCam : camera; // (walking about inside: the walls are solid)
   for (const side of ['back', 'left']) {
-    const behind = side === 'back' ? camera.position.z < -5.3 : camera.position.x < -7.3;
+    const behind = side === 'back' ? cam.position.z < -5.3 : cam.position.x < -7.3;
     const want = behind ? 0.1 : 1;
     if (Math.abs(wallFade[side] - want) < 0.001) continue;
     wallFade[side] += (want - wallFade[side]) * k;
@@ -2000,6 +2078,7 @@ class Agent {
     legLx += (-1.3 - legLx) * sit;
     legRx += (-1.3 - legRx) * sit;
     bob += SIT_LIFT * sit;
+    if (this.lookYaw != null) { headYaw = this.lookYaw; headPitch = 0.04; } // (you: turning to whoever came to your desk)
     const k = 1 - Math.exp(-dt * 14);
     armL.rotation.x += (armLx - armL.rotation.x) * k;
     armR.rotation.x += (armRx - armR.rotation.x) * k;
@@ -2018,7 +2097,7 @@ class Agent {
     }
     // Red in the face when angry.
     headMat.color.lerp(name === 'steaming' || name === 'strike' ? HOT_FACE : SKIN_C, 1 - Math.exp(-dt * 3));
-    this.ch.sync?.(dt, name, sit); // a model worn over the figure follows its pose (characters.js)
+    this.ch.sync?.(dt, name, sit, deskOf.get(this) ?? this.desk); // a model worn over the figure follows its pose (characters.js; its desk: keyboard, mouse)
   }
 
   async goTo(spot, face) {
@@ -2479,7 +2558,7 @@ class Agent {
     let pushX = 0, pushZ = 0;
     const weight = walking ? 1 : (this.sitK ?? 0) > 0.5 ? 0 : 0.6;
     if (weight) {
-      for (const o of agents.concat(subs)) {
+      for (const o of agents.concat(subs, ROAM.on ? [me] : [])) {
         if (o === this || o.side !== this.side) continue;
         let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z;
         let d = Math.hypot(dx, dz);
@@ -2867,7 +2946,7 @@ let dragging = false, draggedAt = 0;
 controls.addEventListener('start', () => (dragging = true));
 controls.addEventListener('end', () => { dragging = false; draggedAt = performance.now(); });
 function sceneBusy(now) {
-  if (intro < 1 || dive || HALL.on || doorTrip || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
+  if (intro < 1 || dive || HALL.on || ROAM.on || doorTrip || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
   for (const a of agents.concat(subs)) {
     if (a.path.length || a.wait || a.t < a.cheerUntil || a.t < (a.oopsUntil ?? 0)) return true;
     if (a.appearAt !== undefined && a.t - a.appearAt < TELEPORT_POP_SEC) return true;
@@ -3046,7 +3125,6 @@ function renderCard() {
     (diveDeskOf(a)
       ? a.activity === 'game' ? iconBtn('dive', 'peek', T.dive.peekBtn) : iconBtn('dive', 'dive', T.dive.btn)
       : iconBtn('dive', 'dive', noDiveWhy(a), true)) +
-    (MINI ? '' : iconBtn('dive possess', 'possess', T.hall.possess)) +
     `</div>`;
 }
 /** Line icons, each drawn centred on (12, 12) so they sit dead centre in their round buttons
@@ -3075,12 +3153,22 @@ function closeCard() {
 }
 card.addEventListener('click', (e) => {
   if (e.target.closest('.x')) closeCard();
-  else if (e.target.closest('.possess')) { const a = cardAgent; closeCard(); enterHall(a); }
   else if (e.target.closest('.dive')) startDive(cardAgent);
 });
 const onEsc = (e) => { if (e.key === 'Escape') closeCard(); };
 addEventListener('keydown', onEsc);
 
+/** Yourself (at your desk) under the pointer? */
+function meAt(clientX, clientY) {
+  if (!me?.ch.vrm || shownSide !== 0) return false;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const pxPerUnit = (rect.height * camera.zoom) / view();
+  for (const y of [0.7, 1.2]) {
+    pickV.set(me.pos.x, y, me.pos.z).project(camera);
+    if (Math.hypot(rect.left + ((pickV.x + 1) / 2) * rect.width - clientX, rect.top + ((1 - pickV.y) / 2) * rect.height - clientY) < 0.5 * pxPerUnit) return true;
+  }
+  return false;
+}
 /** The coworker under the pointer: the nearest body or head within reach on screen. */
 const pickV = new THREE.Vector3();
 function agentAt(clientX, clientY) {
@@ -3165,6 +3253,7 @@ function renderTip() {
     who = `<div class="who">${here.length ? `<b>${S.here}</b>` + here.slice(0, 4).map(row).join('') + (here.length > 4 ? `<div class="a">+${here.length - 4}</div>` : '') : S.nobody}</div>`;
   }
   const diveBtn = p.key === 'door' && !MINI ? `<button class="dive" data-do="hall">${T.hall.out}</button>`
+    : p.key === 'you' && !MINI ? `<div class="acts">${iconBtn('dive possess-me', 'possess', T.roam.possess)}</div>` // (a quiet little ghost: step into yourself)
     : p.key !== 'desk' || MINI ? ''
     : depth >= MAX_DEPTH ? `<button class="dive" disabled title="${esc(T.dive.maxDepth)}">${T.dive.deskBtn}</button>`
     : `<button class="dive">${gamingAt(p.desk) ? T.dive.peekBtn : T.dive.deskBtn}</button>`;
@@ -3201,6 +3290,7 @@ function updateTip(now) {
 spotTip.addEventListener('click', (e) => {
   if (e.target.closest('.x')) closeTip();
   else if (e.target.closest('[data-do="hall"]')) enterHall();
+  else if (e.target.closest('.possess-me')) { closeTip(); startRoam(); }
   else if (e.target.closest('.dive') && tipPlace?.desk) diveInto(tipPlace.desk, deskOwner(tipPlace.desk)?.name);
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTip(); });
@@ -3212,7 +3302,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX,
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   downAt = null;
-  if (dive || HALL.on || doorTrip) return;
+  if (dive || HALL.on || doorTrip || ROAM.on) return;
   const a = agentAt(e.clientX, e.clientY);
   if (a) { closeTip(); return openCard(a); }
   const hit = placeAt(e.clientX, e.clientY);
@@ -3387,7 +3477,7 @@ function updateHoming(dt, t) {
 const viewKeys = new Set();
 const VIEW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract']);
 addEventListener('keydown', (e) => {
-  if (HALL.on || MINI || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (HALL.on || ROAM.on || MINI || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   if (e.code === 'KeyR' || e.code === 'Digit0' || e.code === 'Numpad0') { if (!e.repeat) homeView(); return; }
   if (VIEW_KEYS.has(e.code)) { viewKeys.add(e.code); e.preventDefault(); }
@@ -3580,6 +3670,12 @@ function showBadge() {
  *  that has it centred just above them. */
 function placeBadge() {
   if (depthBadge.hidden) return;
+  if (document.body.classList.contains('roaming') || HALL.body) { // (being you: up top, out of the way of your feet)
+    depthBadge.classList.remove('stack');
+    Object.assign(depthBadge.style, { left: '50%', right: 'auto', bottom: 'auto', top: '104px', transform: 'translateX(-50%)', width: 'min(560px, calc(100% - 48px))' }); // (below the title and the totals)
+    return;
+  }
+  Object.assign(depthBadge.style, { top: '', transform: '' });
   const docH = innerHeight, docW = innerWidth;
   const bottomLeft = ['log', 'stats'].map((id) => document.getElementById(id).getBoundingClientRect())
     .filter((r) => r.width && r.bottom > docH - 60 && r.left < docW / 2);
@@ -3609,6 +3705,9 @@ depthBadge.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.do === 'all') surfaceAll();
   else if (b.dataset.do === 'hall') leaveHall(false);
+  else if (b.dataset.do === 'roam-out') stopRoam();
+  else if (b.dataset.do === 'roam-view') ROAM.third = !ROAM.third;
+  else if (b.dataset.do === 'hall-view') { HALL.third = !HALL.third; hallBadgeSaid = ''; }
   else surface();
 });
 // Esc closes an open card or bubble first (those listeners run after this one).
@@ -3652,6 +3751,7 @@ function ensureBack() {
     o.material = theirs.get(m);
   });
   paintSides();
+  for (const d of DESKS) d.chairBack = copyOf.get(d.group)?.children[d.group.children.indexOf(d.chair)]; // (its chair slides too)
   backRoom.position.set(0, -SLAB_MID, 0);
   backHolder = new THREE.Group();
   backHolder.position.set(0, SLAB_MID, 0);
@@ -3783,6 +3883,7 @@ function updateFlip(dt) {
 // while the camera is flying somewhere (a flip, a dive, the door) it does nothing.
 renderer.domElement.addEventListener('wheel', (e) => {
   if (HALL.on) { e.preventDefault(); e.stopImmediatePropagation(); return hallWheel(e); }
+  if (ROAM.on) { e.preventDefault(); e.stopImmediatePropagation(); ROAM.push = clampR(ROAM.push - e.deltaY * 0.02, -1, 1); return; } // (walks you, as in the corridor)
   if (flip || dive || doorTrip) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, { capture: true, passive: false });
 
@@ -3876,10 +3977,11 @@ const HALL_SEG = 4;                                      // metres between doors
 const HALL_W = 2.8, HALL_H = 3.0;
 const HALL_SEGS = 26;                                    // built once, moved along as you walk
 // You walk it through your own eyes (or a coworker's), at a person's pace, not the little figures'.
-const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, push: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, as: null };
+const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, push: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, body: false, third: false }; // (body: you went out in your own body)
 const HALL_WALK = 4.2, HALL_RUN = 9.5;                   // top speeds, m/s (a brisk walk, a proper run)
 const HALL_REACH = HALL_W / 2 - 0.32;                    // how near a wall the little body gets
 const HALL_EYE = 1.5;                                    // eye height: a grown-up's, a touch under
+const MIRRORS = [];                                      // real reflections, for the mirror doors nearest you
 let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
 const hallSegs = [];
 let doorTrip = null;                                     // the walk to the office door, or back
@@ -3890,7 +3992,9 @@ const doorAt = (n, side) => {
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
   const h = ((x ^ (x >>> 16)) >>> 0) % 97;
-  return { opens: n === 0 && side > 0 ? 'home' : h % 9 === 0, quip: h % 8, odd: h };
+  const opens = n === 0 && side > 0 ? 'home' : h % 9 === 0;
+  // some of the locked ones are mirrors (the first just across from the first lit door)
+  return { opens, mirror: !opens && (h % 7 === 3 || (n === 1 && side < 0)), quip: h % 8, odd: h };
 };
 function plateText(n, side, far) {
   if (n === 0 && side > 0) return T.hall.home;
@@ -3926,6 +4030,7 @@ function buildHall() {
     leaves: [0x9fd3c7, 0xc9a27e, 0xf3b6c8, 0xa7c4ef, 0xe8cf8a].map((c) => mat(c)),
     glow: new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.85 }),
     dark: new THREE.MeshBasicMaterial({ color: 0x2a2440 }),
+    silver: new THREE.MeshStandardMaterial({ color: 0xd6dbe6, roughness: 0.25, metalness: 0.55 }),
   };
   const G = {
     floor: new THREE.PlaneGeometry(HALL_W, HALL_SEG), wallSide: new THREE.PlaneGeometry(1.48, HALL_H), wainsSide: new THREE.PlaneGeometry(1.48, 1.0),
@@ -3933,9 +4038,15 @@ function buildHall() {
     room: new THREE.PlaneGeometry(1.1, 2.4),
     lamp: new THREE.PlaneGeometry(0.7, 1.4), leaf: new THREE.BoxGeometry(0.06, 2.22, 0.95), jamb: new THREE.BoxGeometry(0.1, 2.25, 0.1),
     head: new THREE.BoxGeometry(0.1, 0.12, 1.2), glow: new THREE.PlaneGeometry(0.9, 0.05), portal: new THREE.PlaneGeometry(0.95, 2.22),
-    plate: new THREE.PlaneGeometry(0.42, 0.16), knob: new THREE.SphereGeometry(0.045, 12, 10),
+    plate: new THREE.PlaneGeometry(0.42, 0.16), knob: new THREE.SphereGeometry(0.045, 12, 10), mirror: new THREE.PlaneGeometry(0.93, 2.2),
   };
   portalRT = new THREE.WebGLRenderTarget(360, 800);
+  for (let i = 0; i < 4; i++) {
+    const m = new Reflector(G.mirror, { textureWidth: 512, textureHeight: 1024, clipBias: 0.003, color: 0xc9ced8 });
+    m.camera.layers.enable(TP_LAYER); // (in a mirror you see all of yourself)
+    m.visible = false;
+    MIRRORS.push(m);
+  }
   portalCam = new THREE.PerspectiveCamera(70, 0.95 / 2.22, 0.1, 100); // standing in the office doorway, looking in
   portalCam.position.set(-7.05, 2.05, DOOR_Z); // a little above head height, so nobody's hair fills the doorway
   portalCam.lookAt(0, 0.5, DOOR_Z - 0.8);
@@ -3972,7 +4083,9 @@ function buildHall() {
       const plate = new THREE.Mesh(G.plate, new THREE.MeshBasicMaterial({ map: plateTex }));
       plate.rotation.y = -side * Math.PI / 2; plate.position.set(-side * 0.06, 2.55, 0); d.add(plate);
       g.add(d);
-      doors.push({ side, d, hinge, leaf, portal, glow, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 });
+      // a plain silvery glass for a mirror door far off (the near ones get a real reflection: MIRRORS)
+      const silver = new THREE.Mesh(G.mirror, M.silver); silver.rotation.y = -side * Math.PI / 2; silver.position.set(0, 1.11, 0); silver.visible = false; d.add(silver);
+      doors.push({ side, d, hinge, leaf, portal, glow, silver, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 });
     }
     g.userData.doors = doors;
     g.userData.n = null;
@@ -3984,6 +4097,7 @@ function buildHall() {
 /** Put the corridor's pieces where they are around you (it repeats for ever). */
 function layHall() {
   const here = Math.round(HALL.s / HALL_SEG);
+  if (here !== HALL.mirrorsAt) { HALL.mirrorsAt = here; HALL.mirrorsDue = true; }
   const far = Math.abs(HALL.s);
   for (let k = 0; k < HALL_SEGS; k++) {
     const n = here - 6 + k;
@@ -4000,6 +4114,8 @@ function layHall() {
       door.hinge.rotation.y = 0;
       door.portal.visible = false;
       door.glow.visible = !!info.opens;
+      door.leaf.visible = !info.mirror;
+      door.silver.visible = !!info.mirror;
       door.leaf.material = g.userData.M.leaves[info.odd % g.userData.M.leaves.length];
       const c = door.plate.getContext('2d');
       c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 210, 80);
@@ -4010,16 +4126,30 @@ function layHall() {
       door.plateTex.needsUpdate = true;
     }
   }
+  if (HALL.mirrorsDue) {
+    HALL.mirrorsDue = false;
+    const mirrorDoors = hallSegs.flatMap((g) => g.userData.doors).filter((d) => d.info?.mirror).sort((a, b) => Math.abs(a.n - here) - Math.abs(b.n - here));
+    for (const d of hallSegs.flatMap((g) => g.userData.doors)) d.silver.visible = !!d.info?.mirror;
+    MIRRORS.forEach((m, i) => {
+      const d = mirrorDoors[i];
+      m.visible = !!d;
+      if (!d) return;
+      d.d.add(m);
+      m.rotation.set(0, -d.side * Math.PI / 2, 0);
+      m.position.set(0, 1.11, 0);
+      d.silver.visible = false;
+    });
+  }
 }
 
 let hallBadgeSaid = '';
 function hallBadge(line) {
   const D = T.hall;
-  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}`;
+  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}|${HALL.body}|${HALL.third}`;
   if (key === hallBadgeSaid && !depthBadge.hidden) return;
   hallBadgeSaid = key;
   depthBadge.hidden = false;
-  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button></div>`;
+  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button>${HALL.body ? `<button class="all" data-do="hall-view">${esc(HALL.third ? T.roam.first : T.roam.third)}</button>` : ''}</div>`;
   placeBadge();
 }
 /** Things you notice the further you go (by metres walked from your door). */
@@ -4033,10 +4163,9 @@ function hallMilestones() {
 }
 
 /** Walk up to the office door; it opens; out you go. */
-function enterHall(as = null) {
-  if (HALL.on || doorTrip || dive || depth || flip || MINI) return;
+function enterHall() {
+  if (HALL.on || doorTrip || dive || depth || flip || MINI || ROAM.on) return;
   if (!hallScene) buildHall();
-  HALL.as = as;
   takeCamera();
   const look = new THREE.Vector3(-7.25, 1.2, DOOR_Z);
   const to = { pos: look.clone().add(new THREE.Vector3(0.4, 0, 0)), look, zoom: Math.max(view() / 2.5, (view() * aspect()) / 1.3) };
@@ -4047,6 +4176,7 @@ function leaveHall(through) {
   flashOnce();
   HALL.on = false;
   depthBadge.hidden = true;
+  if (HALL.body) return backFromHall(through); // (you, in your body: back into the office, by its door)
   doorTrip = { t: 0, out: false, from: overviewPose(1.9), to: overviewPose(), through };
 }
 function updateDoorTrip(dt) {
@@ -4058,16 +4188,7 @@ function updateDoorTrip(dt) {
     if (k >= 1) {
       flashOnce();
       doorTrip = null;
-      // You come out of your own door (on the right), which swings shut behind you.
-      Object.assign(HALL, { on: true, s: 0, x: HALL_W / 2 - 0.15, z: 0, vx: 0, vz: 0, push: 0, yaw: -0.9, pitch: 0,
-        step: 0, said: 0, line: HALL.as ? T.hall.possessed(HALL.as.name) : T.hall.lines[0], hold: HALL.as ? performance.now() + 3500 : 0,
-        turn: 0, rush: 0, ran: false, intro: 0.45, bumpAt: 0, bumped: '' });
-      for (const g of hallSegs) g.userData.n = null;
-      layHall();
-      const home = hallDoor(0, 1);
-      if (home) { home.open = 1; home.want = 1; } // (it shuts once you're out)
-      placeHallCam(0, true);
-      hallBadge();
+      startHallHere();
     }
   } else {
     const k = Math.min(1, doorTrip.t / 1.0);
@@ -4082,12 +4203,38 @@ function updateDoorTrip(dt) {
   return true;
 }
 
+/** Out in the corridor: you come out of your own door (on the right), which swings shut behind you. */
+function startHallHere() {
+  Object.assign(HALL, { on: true, s: 0, x: HALL_W / 2 - 0.15, z: 0, vx: 0, vz: 0, push: 0, yaw: -0.9, pitch: 0,
+    step: 0, said: 0, line: T.hall.lines[0], hold: 0, turn: 0, rush: 0, ran: false, intro: 0.45, bumpAt: 0, bumped: '' });
+  for (const g of hallSegs) g.userData.n = null;
+  layHall();
+  const home = hallDoor(0, 1);
+  if (home) { home.open = 1; home.want = 1; } // (it shuts once you're out)
+  if (HALL.body) placeBody(0);
+  placeHallCam(0, true);
+  hallBadgeSaid = '';
+  hallBadge();
+}
+/** You, out here in your body: where you walk, facing the way you look, stepping as you go. */
+function placeBody(dt) {
+  me.ch.root.position.set(HALL.x, 0, HALL.z);
+  me.ch.root.rotation.y = Math.PI - HALL.yaw;
+  const sp = Math.hypot(HALL.vx, HALL.vz);
+  me.sitK = 0;
+  me.t += dt;
+  if (dt > 0) Agent.prototype.pose.call(me, sp > 0.15 ? (HALL.rush > 0.5 ? 'run' : 'walk') : 'idle', dt);
+}
+
 // Walking: W/A/S/D, the arrows or the wheel (moveMe); looking round: drag.
 const hallKeys = new Set();
 addEventListener('keydown', (e) => {
   if (!HALL.on) return;
   if (e.key === 'Escape') { e.stopImmediatePropagation(); leaveHall(false); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (HALL.body && e.key.toLowerCase() === 'v') { e.preventDefault(); if (!e.repeat) { HALL.third = !HALL.third; hallBadgeSaid = ''; } return; }
   hallKeys.add(e.key.toLowerCase());
+  e.preventDefault(); // (a key the page lets go of makes the Mac app beep)
 }, true);
 addEventListener('keyup', (e) => { hallKeys.delete(e.key.toLowerCase()); if (e.key === 'Shift') hallKeys.delete('shift'); });
 addEventListener('blur', () => hallKeys.clear()); // a key let go in another window must not keep you walking
@@ -4107,7 +4254,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   hallDrag.x = e.clientX; hallDrag.y = e.clientY;
   hallDrag.moved += Math.abs(dx) + Math.abs(dy);
   HALL.yaw += dx * 0.006;
-  HALL.pitch = Math.max(-0.6, Math.min(0.6, HALL.pitch - dy * 0.004));
+  HALL.pitch = Math.max(HALL.body ? -1.52 : -0.6, Math.min(0.6, HALL.pitch - dy * 0.004));
 });
 const hallRay = new THREE.Raycaster();
 renderer.domElement.addEventListener('pointerup', (e) => {
@@ -4125,6 +4272,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     let o = hit.object, mine = false;
     while (o) { if (o === door.d) mine = true; o = o.parent; }
     if (!mine) continue;
+    if (door.info.mirror) { HALL.line = T.hall.mirror; return hallBadge(); } // (a mirror: you, looking back)
     if (!door.info.opens) {
       door.shake = 0.5; // locked: it rattles
       HALL.line = T.hall.locked[door.info.quip];
@@ -4192,6 +4340,7 @@ function bumpInto(door, n, side) {
   HALL.bumped = key;
   HALL.bumpAt = performance.now();
   if (!door) { if (!HALL.saidBump) { HALL.saidBump = true; HALL.line = T.hall.bump; } return; }
+  if (door.info.mirror) { HALL.line = T.hall.mirror; return; }
   if (!door.info.opens) { door.shake = 0.5; HALL.line = T.hall.locked[door.info.quip]; return; }
   door.want = 1;
   HALL.line = door.info.opens === 'home' ? T.hall.homeOpen : T.hall.peek;
@@ -4200,6 +4349,17 @@ function bumpInto(door, n, side) {
  *  three running, each a small dip and rise; no swaying, no tilting. */
 function placeHallCam(dt, snap = false) {
   if (HALL.turn < 1) { HALL.turn = Math.min(1, HALL.turn + dt / 1.2); HALL.yaw = -0.9 * (1 - ease(HALL.turn)); }
+  if (HALL.body) {
+    const fx = Math.sin(HALL.yaw), fz = -Math.cos(HALL.yaw);
+    if (!HALL.third) {
+      bodyEye(eyeAt);
+      hallCam.position.copy(eyeAt).add(eyeTmp.set(fx, 0, fz).multiplyScalar(lean(HALL.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -HALL.pitch), 0));
+      hallCam.rotation.set(HALL.pitch, -HALL.yaw, 0, 'YXZ');
+    } else behindYou(hallCam, me.ch.root.position, fx, fz, HALL.pitch, -HALL_W / 2 + 0.2, HALL_W / 2 - 0.2, -1e9, 1e9);
+    viewFor(hallCam, HALL.third);
+    if (hallCam.fov !== 70) { hallCam.fov = 70; hallCam.updateProjectionMatrix(); }
+    return;
+  }
   const sp = Math.hypot(HALL.vx, HALL.vz), move = Math.min(1, sp / 1.5), r = HALL.rush;
   if (sp > 0.1) HALL.step += dt * Math.PI * (1.9 + 1.0 * r); // half a turn per step
   else HALL.step += (Math.round(HALL.step / Math.PI) * Math.PI - HALL.step) * (1 - Math.exp(-dt * 8)); // settle when you stop
@@ -4215,6 +4375,8 @@ function placeHallCam(dt, snap = false) {
 
 function updateHall(dt, t) {
   moveMe(dt);
+  if (!HALL.on) return; // (gone back in through a door)
+  if (HALL.body) placeBody(dt);
   placeHallCam(dt);
   hallLight.position.set(HALL.x * 0.5, HALL_H - 0.3, HALL.z - 1.2);
   layHall();
@@ -4248,7 +4410,8 @@ function drawPortal() {
 // In the Mac app's mini window a double-click opens the full office.
 renderer.domElement.addEventListener('dblclick', (e) => {
   if (MINI) { if (IN_APP) toApp({ type: 'showOffice' }); return; }
-  if (HALL.on || doorTrip || dive || flip) return;
+  if (HALL.on || doorTrip || dive || flip || ROAM.on) return;
+  if (meAt(e.clientX, e.clientY)) return startRoam(); // yourself: step in
   // A double-click on a coworker at its computer, or on a desk: into the screen.
   const a = agentAt(e.clientX, e.clientY);
   if (a) return startDive(a);
@@ -4280,12 +4443,322 @@ function updateCard(now, t) {
 
 // ── Shared ──────────────────────────────────────────────────────
 const deskOf = new Map();
+
+// ── You, at your desk ───────────────────────────────────────────
+// Someone sits at your desk all along: you. Not a session (not counted, no
+// card, no label), just there: typing on the laptop most of the time, now and
+// then on the phone, a sip of coffee, a think. When a coworker comes to your
+// desk to ask you something, you stop and turn to look at them (the one who's
+// been waiting longest), and go back to what you were doing once it's sorted.
+const ME_SPOT = new THREE.Vector3(3.3, 0, 4.43);           // in your chair (your desk is at 3.6, 3.6; you face -z)
+const ME_DOING = [['type', 0.55, 25, 45], ['phone', 0.2, 10, 20], ['sip', 0.15, 7, 11], ['think', 0.1, 6, 9]]; // what, how often, for how long (s)
+const me = (() => {
+  const ch = makeCharacter({ shirt: 0xffb3c8, hairColor: 0x3b2f2f });
+  dressUp(ch, { model: ME_MODEL });
+  ch.root.position.copy(ME_SPOT);
+  ch.root.rotation.y = Math.PI;
+  officeRoom.add(ch.root);
+  return { ch, pos: ch.root.position, t: Math.random() * 10, sitK: 1, side: 0, currentName: '', desk: { kb: yourKeys }, act: 'type', until: 20, lookYaw: null, look: 0 };
+})();
+
+// ── Being you ───────────────────────────────────────────────────
+// Double-click yourself (or the little ghost in your desk's bubble) and you're
+// in your own body, right where you were: through your own eyes (look down:
+// your body, your legs, your feet), or from behind (V). Walk the office (the
+// furniture and your coworkers are in the way), sit at a free desk, your own,
+// or the sofa (E), and out of the door into the corridor (E). Esc: back to
+// the overview, and you go back to your desk.
+const FP_LAYER = 9, TP_LAYER = 10;                         // three-vrm's first-person-only / third-person-only layers
+for (const c of [camera, feedCam]) c.layers.enable(TP_LAYER); // (everyone else sees you whole)
+sun.shadow.camera.layers.enable(TP_LAYER);
+const ROAM = { on: false, third: false, yaw: 0, pitch: -0.2, vx: 0, vz: 0, push: 0, seat: null, sitT: 0, obstacles: [], said: '', drag: null };
+const ROAM_R = 0.18, ROAM_WALK = 1.5, ROAM_RUN = 3.6;     // body radius (m: slim enough to step between a desk and its chair), speeds (m/s)
+const ROOM_MIN_X = -7.0, ROOM_MAX_X = 7.45, ROOM_MIN_Z = -4.95, ROOM_MAX_Z = 5.45; // inside the walls, on the floor
+const roamKeys = new Set();
+/** Which version of you a camera sees: whole (others, mirrors, third person) or headless (your own eyes). */
+function viewFor(cam, third) { cam.layers.set(0); cam.layers.enable(third ? TP_LAYER : FP_LAYER); }
+function ensureFirstPerson() {
+  const v = me.ch.vrm?.vrm;
+  if (!v || me.fpReady) return;
+  v.firstPerson?.setup(); // a copy without the head, for your own eyes (so your hair isn't in the way)
+  v.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  me.fpReady = true;
+}
+/** What you can't walk through: the furniture (from the room as built: tables, shelves, plants, the
+ *  sofa…), not the chairs (they roll aside), not what's on the walls or flat on the floor. */
+function roamObstacles() {
+  const out = [], b = new THREE.Box3(), inv = officeRoom.matrixWorld.clone().invert();
+  officeRoom.updateMatrixWorld(true);
+  for (const part of ROOM_PARTS) part.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let q = o; q; q = q.parent) if (q.userData?.chair) return;
+    b.setFromObject(o).applyMatrix4(inv);
+    if (b.max.y < 0.12 || b.min.y > 1.1 || b.max.x - b.min.x > 5 || b.max.z - b.min.z > 5) return;
+    if (b.max.x < ROOM_MIN_X || b.min.x > ROOM_MAX_X || b.max.z < ROOM_MIN_Z || b.min.z > ROOM_MAX_Z) return;
+    out.push({ x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z });
+  });
+  return out;
+}
+const clampR = (v, a, b) => Math.max(a, Math.min(b, v));
+/** The chairs, where they are now (they slide in and out), as boxes on the floor. */
+function chairBoxes() {
+  const out = [], b = new THREE.Box3(), inv = officeRoom.matrixWorld.clone().invert();
+  for (const c of [yourChair, ...DESKS.map((d) => d.chair)]) {
+    b.setFromObject(c).applyMatrix4(inv);
+    out.push({ x0: b.min.x + 0.05, x1: b.max.x - 0.05, z0: b.min.z + 0.05, z1: b.max.z - 0.05, chair: c }); // (the casters stick out a little)
+  }
+  return out;
+}
+const insideBox = (p, o, r) => p.x > o.x0 - r && p.x < o.x1 + r && p.z > o.z0 - r && p.z < o.z1 + r;
+function roamCollide(p) {
+  const boxes = ROAM.obstacles.concat(chairBoxes());
+  // just up from a seat: whatever you were sitting in or on doesn't push you about until you've stepped away
+  if (ROAM.leaving && Math.hypot(p.x - ROAM.leaving.x, p.z - ROAM.leaving.z) > 0.7) ROAM.leaving = null, ROAM.ignore = null;
+  for (let it = 0; it < 3; it++) {
+    p.x = clampR(p.x, ROOM_MIN_X + ROAM_R, ROOM_MAX_X - ROAM_R);
+    p.z = clampR(p.z, ROOM_MIN_Z + ROAM_R, ROOM_MAX_Z - ROAM_R);
+    for (const o of boxes) {
+      if (ROAM.ignore && (ROAM.ignore.has(o) || (o.chair && ROAM.ignore.has(o.chair)))) continue;
+      const dx = p.x - clampR(p.x, o.x0, o.x1), dz = p.z - clampR(p.z, o.z0, o.z1), d2 = dx * dx + dz * dz;
+      if (d2 >= ROAM_R * ROAM_R) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x += (dx / d) * (ROAM_R - d); p.z += (dz / d) * (ROAM_R - d); continue; }
+      const l = p.x - o.x0, r = o.x1 - p.x, n = p.z - o.z0, f = o.z1 - p.z, m = Math.min(l, r, n, f); // (inside it: out the nearest side)
+      if (m === l) p.x = o.x0 - ROAM_R; else if (m === r) p.x = o.x1 + ROAM_R; else if (m === n) p.z = o.z0 - ROAM_R; else p.z = o.z1 + ROAM_R;
+    }
+    for (const a of agents) {
+      if (a.side !== 0) continue;
+      const dx = p.x - a.pos.x, dz = p.z - a.pos.z, d = Math.hypot(dx, dz), min = ROAM_R + 0.24;
+      if (d < min && d > 1e-4) { p.x += (dx / d) * (min - d); p.z += (dz / d) * (min - d); }
+    }
+  }
+}
+/** Somewhere to sit that nobody's sitting on: your chair, a free desk, the sofa. */
+function roamSeats() {
+  const seats = [{ spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } }];
+  for (const d of DESKS) seats.push({ spot: d.spot, face: d.face, kind: 'desk', desk: d });
+  seats.push({ spot: SPARE_SEATS[0].spot, face: SPARE_SEATS[0].face, kind: 'sofa' });
+  return seats.filter((st) => !agents.some((a) => a.side === 0 && a.pos.distanceTo(st.spot) < 0.35));
+}
+const nearDoor = (p) => p.x < -6.3 && Math.abs(p.z - DOOR_Z) < 0.8;
+function nearSeat(p) {
+  let best = null, bd = 1.1;
+  for (const st of roamSeats()) { const d = Math.hypot(p.x - st.spot.x, p.z - st.spot.z); if (d < bd) { bd = d; best = st; } }
+  return best;
+}
+
+function startRoam() {
+  if (ROAM.on || HALL.on || doorTrip || dive || depth || flip || MINI || shownSide !== 0 || !me.ch.vrm) return;
+  ensureFirstPerson();
+  takeCamera();
+  ROAM.obstacles = roamObstacles();
+  // right where you are: in your chair
+  Object.assign(ROAM, { on: true, yaw: me.ch.root.rotation.y, pitch: -0.25, vx: 0, vz: 0, push: 0, sitT: 1, standing: false, said: '', line: T.roam.hello, hold: performance.now() + 6000,
+    seat: { spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } } });
+  me.lookYaw = null;
+  me.sitK = 1;
+  document.body.classList.add('roaming');
+  flashOnce();
+  roamBadge();
+}
+function stopRoam() {
+  if (!ROAM.on) return;
+  flashOnce();
+  ROAM.on = false;
+  roamKeys.clear();
+  depthBadge.hidden = true;
+  document.body.classList.remove('roaming');
+  // back to your desk, back to work
+  me.ch.root.position.copy(ME_SPOT);
+  me.ch.root.rotation.y = Math.PI;
+  me.sitK = 1;
+  me.act = 'type';
+  me.until = me.t + 20;
+  giveCameraBack();
+}
+function roamAct() { // E
+  const p = me.ch.root.position;
+  if (ROAM.seat && !ROAM.standing) { ROAM.standing = true; return; }
+  if (nearDoor(p)) return outOfTheDoor();
+  const st = nearSeat(p);
+  if (st) Object.assign(ROAM, { seat: st, sitT: 0, standing: false, from: p.clone(), fromYaw: ROAM.yaw });
+}
+/** Out of the office door, as you: into the corridor (you come back through a door). */
+function outOfTheDoor() {
+  if (!hallScene) buildHall();
+  ROAM.on = false;
+  roamKeys.clear();
+  HALL.body = true;
+  hallScene.add(me.ch.root);
+  flashOnce();
+  startHallHere();
+}
+/** Back from the corridor (through a door, or Esc): inside the office door, facing in. */
+function backFromHall(through) {
+  HALL.body = false;
+  officeRoom.add(me.ch.root);
+  me.ch.root.position.set(-6.55, 0, DOOR_Z);
+  Object.assign(ROAM, { on: true, yaw: Math.PI / 2, pitch: -0.15, vx: 0, vz: 0, push: 0, seat: null, standing: false, said: '', line: through ? T.hall.backAgain : null, hold: performance.now() + 3000 });
+  me.ch.root.rotation.y = ROAM.yaw;
+  me.sitK = 0;
+  ROAM.obstacles = roamObstacles();
+  roamBadge();
+}
+
+const eyeAt = new THREE.Vector3(), eyeTmp = new THREE.Vector3();
+/** Your eyes, in the room's frame (its parent's: the office or the corridor). */
+function bodyEye(out) {
+  const h = me.ch.vrm.vrm.humanoid;
+  const l = h.getNormalizedBoneNode('leftEye'), r = h.getNormalizedBoneNode('rightEye');
+  if (l && r) out.copy(l.getWorldPosition(out)).add(r.getWorldPosition(eyeTmp)).multiplyScalar(0.5);
+  else h.getNormalizedBoneNode('head').getWorldPosition(out).add(eyeTmp.set(0, 0.07, 0));
+  return me.ch.root.parent.worldToLocal(out);
+}
+/** Looking down, the head bends forward over the chest (so you see your legs and feet, not your collar). */
+const lean = (pitch) => 0.05 + 0.37 * Math.min(1, Math.max(0, -pitch) / 1.5) ** 1.5; // (all the way down: bent over, eyes past the chest)
+/** A camera behind you and a little above, kept inside the given bounds. */
+function behindYou(cam, at, fx, fz, pitch, x0, x1, z0, z1) {
+  const el = clampR(0.32 - pitch * 0.6, -0.05, 0.9), dist = 2.4;
+  cam.position.set(clampR(at.x - fx * dist * Math.cos(el), x0, x1), 1.25 + dist * Math.sin(el), clampR(at.z - fz * dist * Math.cos(el), z0, z1));
+  cam.lookAt(at.x + fx * 0.7, 1.05, at.z + fz * 0.7);
+}
+
+function updateRoam(dt) {
+  const p = me.ch.root.position;
+  const key = (a, b) => (roamKeys.has(a) || roamKeys.has(b) ? 1 : 0);
+  const fwd = clampR(key('w', 'arrowup') - key('s', 'arrowdown') + ROAM.push, -1, 1), str = key('d', 'arrowright') - key('a', 'arrowleft');
+  ROAM.push *= Math.exp(-dt * 5);
+  const wantMove = Math.abs(fwd) + Math.abs(str) > 0.05;
+  let anim = 'idle';
+  if (ROAM.seat) {
+    // sitting down: over to the seat, turn round, down; getting up: up, then free
+    if (wantMove && ROAM.sitT >= 1) ROAM.standing = true;
+    if (ROAM.standing) {
+      me.sitK = Math.max(0, me.sitK - dt / 0.35);
+      if (me.sitK <= 0) {
+        ROAM.leaving = ROAM.seat.spot.clone();
+        ROAM.ignore = new Set(ROAM.obstacles.concat(chairBoxes()).filter((o) => insideBox(p, o, ROAM_R)).map((o) => o.chair ?? o));
+        ROAM.seat = null; ROAM.standing = false;
+      }
+    } else {
+      ROAM.sitT = Math.min(1, ROAM.sitT + dt / 0.7);
+      const k = ease(Math.min(1, ROAM.sitT / 0.7));
+      if (ROAM.from) {
+        p.lerpVectors(ROAM.from, ROAM.seat.spot, k);
+        const d = Math.atan2(Math.sin(ROAM.seat.face - ROAM.fromYaw), Math.cos(ROAM.seat.face - ROAM.fromYaw));
+        ROAM.yaw = ROAM.fromYaw + d * k;
+        if (k < 1) anim = 'walk';
+      }
+      if (ROAM.sitT > 0.55) me.sitK = Math.min(1, me.sitK + dt / 0.35);
+    }
+    ROAM.vx = ROAM.vz = 0;
+  }
+  if (!ROAM.seat) {
+    const run = roamKeys.has('shift'), top = run ? ROAM_RUN : ROAM_WALK;
+    const fx = Math.sin(ROAM.yaw), fz = Math.cos(ROAM.yaw), rx = -Math.cos(ROAM.yaw), rz = Math.sin(ROAM.yaw);
+    let wx = fx * fwd + rx * str, wz = fz * fwd + rz * str;
+    const len = Math.hypot(wx, wz);
+    if (len > 1) { wx /= len; wz /= len; }
+    const acc = 1 - Math.exp(-dt * 8);
+    ROAM.vx += (wx * top - ROAM.vx) * acc;
+    ROAM.vz += (wz * top - ROAM.vz) * acc;
+    const was = p.clone();
+    let mx = ROAM.vx * dt, mz = ROAM.vz * dt;
+    if (ROAM.ignore) { // still in the seat you got up from: you can step out of it, not back through it
+      for (const o of ROAM.obstacles.concat(chairBoxes())) {
+        if (!(ROAM.ignore.has(o) || (o.chair && ROAM.ignore.has(o.chair))) || !insideBox(p, o, ROAM_R)) continue;
+        const ox = p.x - (o.x0 + o.x1) / 2, oz = p.z - (o.z0 + o.z1) / 2, ol = Math.hypot(ox, oz) || 1;
+        const into = -(mx * ox + mz * oz) / ol;
+        if (into > 0) { mx += (ox / ol) * into; mz += (oz / ol) * into; }
+      }
+    }
+    p.x += mx; p.z += mz;
+    roamCollide(p);
+    ROAM.vx = (p.x - was.x) / Math.max(dt, 1e-4); ROAM.vz = (p.z - was.z) / Math.max(dt, 1e-4); // (stopped by what's in the way)
+    const sp = Math.hypot(ROAM.vx, ROAM.vz);
+    anim = sp > 0.15 ? (run && sp > 2 ? 'run' : 'walk') : 'idle';
+  }
+  me.ch.root.rotation.y = ROAM.yaw; // you face where you look
+  me.t += dt;
+  me.currentDesk = ROAM.seat?.desk;
+  me.desk = ROAM.seat?.desk ?? { kb: yourKeys };
+  Agent.prototype.pose.call(me, anim, dt);
+  // the camera: your eyes, or from behind
+  if (!ROAM.third) {
+    bodyEye(eyeAt);
+    roamCam.position.copy(eyeAt).add(eyeTmp.set(Math.sin(ROAM.yaw), 0, Math.cos(ROAM.yaw)).multiplyScalar(lean(ROAM.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -ROAM.pitch), 0));
+    roamCam.rotation.set(ROAM.pitch, ROAM.yaw + Math.PI, 0, 'YXZ');
+  } else behindYou(roamCam, p, Math.sin(ROAM.yaw), Math.cos(ROAM.yaw), ROAM.pitch, ROOM_MIN_X + 0.1, ROOM_MAX_X + 2, ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2);
+  viewFor(roamCam, ROAM.third);
+  yourMug.visible = true;
+  roamBadge();
+}
+
+/** The badge: what you can do here. */
+function roamBadge() {
+  const R = T.roam, p = me.ch.root.position;
+  let line = R.hint;
+  if (ROAM.line && performance.now() < (ROAM.hold ?? 0)) line = ROAM.line;
+  else if (ROAM.seat && !ROAM.standing && ROAM.sitT >= 1) line = R.stand;
+  else if (!ROAM.seat && nearDoor(p)) line = R.door;
+  else if (!ROAM.seat) { const st = nearSeat(p); if (st) line = R.sit[st.kind]; }
+  const key = `${line}|${ROAM.third}|${LANG}`;
+  if (key === ROAM.said && !depthBadge.hidden) return;
+  ROAM.said = key;
+  depthBadge.hidden = false;
+  depthBadge.innerHTML = `<div class="txt"><b>${esc(R.head)}</b><span>${esc(line)}</span></div><div class="btns"><button data-do="roam-out">${esc(R.out)}</button><button class="all" data-do="roam-view">${esc(ROAM.third ? R.first : R.third)}</button></div>`;
+  placeBadge();
+}
+
+// Keys and the mouse while you're you.
+addEventListener('keydown', (e) => {
+  if (!ROAM.on || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape') { e.stopImmediatePropagation(); return stopRoam(); }
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  e.preventDefault(); // every key is yours while you're you (one the page lets go of makes the Mac app beep)
+  if (k === 'e') { if (!e.repeat) roamAct(); return; }
+  if (k === 'v') { if (!e.repeat) ROAM.third = !ROAM.third; return; }
+  roamKeys.add(k);
+}, true);
+addEventListener('keyup', (e) => { roamKeys.delete(e.key.toLowerCase()); if (e.key === 'Shift') roamKeys.delete('shift'); });
+addEventListener('blur', () => roamKeys.clear());
+renderer.domElement.addEventListener('pointerdown', (e) => { if (ROAM.on) ROAM.drag = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!ROAM.on || !ROAM.drag || !e.buttons) return;
+  const dx = e.clientX - ROAM.drag.x, dy = e.clientY - ROAM.drag.y;
+  ROAM.drag.x = e.clientX; ROAM.drag.y = e.clientY;
+  ROAM.yaw -= dx * 0.005;
+  ROAM.pitch = clampR(ROAM.pitch - dy * 0.004, -1.52, 0.7); // (far enough down to see your feet)
+});
+renderer.domElement.addEventListener('pointerup', () => { ROAM.drag = null; });
+
+function updateMe(dt) {
+  if (ROAM.on || HALL.body) return; // (you're in there yourself: see "Being you")
+  me.t += dt;
+  if (me.t > me.until) {
+    let r = Math.random(), next = ME_DOING[0];
+    for (const d of ME_DOING) { if ((r -= d[1]) <= 0) { next = d; break; } }
+    me.act = next[0];
+    me.until = me.t + next[2] + Math.random() * (next[3] - next[2]);
+  }
+  // someone at your desk, waiting on you: look at them
+  const w = agents.filter((a) => a.wait && a.side === 0 && a.pos.distanceTo(ME_SPOT) < 4.5).sort((a, b) => b.wait.sec - a.wait.sec)[0];
+  me.look += ((w ? 1 : 0) - me.look) * (1 - Math.exp(-dt * 3));
+  if (w) {
+    const a = Math.atan2(w.pos.x - ME_SPOT.x, w.pos.z - ME_SPOT.z) - me.ch.root.rotation.y;
+    me.lookTo = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(a), Math.cos(a))));
+  }
+  me.lookYaw = me.look > 0.02 ? (me.lookTo ?? 0) * me.look : null;
+  const anim = w && me.act === 'type' ? 'idle' : me.act; // (hands off the keys while you talk)
+  Agent.prototype.pose.call(me, anim, dt);
+  yourMug.visible = anim !== 'sip'; // (it's in your hand)
+}
 const OVERFLOW = { n: 0 };   // live sessions waiting for a free desk
 const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, hall: () => ({ cam: hallCam }), tip: (key) => { const p = PLACES.find((q) => q.key === key); openTip(p, p.box.getCenter(new THREE.Vector3())); } }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, me: () => me, roam: () => ({ start: startRoam, stop: stopRoam, act: roamAct, update: updateRoam, R: ROAM, keys: roamKeys, cam: roamCam }), hall: () => ({ cam: hallCam }), tip: (key) => { const p = PLACES.find((q) => q.key === key); openTip(p, p.box.getCenter(new THREE.Vector3())); } }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
@@ -4712,7 +5185,7 @@ function frame(now = performance.now()) {
     camera.zoom = 0.55 + 0.45 * (1 - Math.pow(1 - intro, 3));
     camera.updateProjectionMatrix();
   }
-  if (updateDive(dt) || updateDoorTrip(dt) || HALL.on) {
+  if (updateDive(dt) || updateDoorTrip(dt) || HALL.on || ROAM.on) {
     // a flight (into a screen, out of the door) or the corridor has the camera
   } else {
     if (homing) updateHoming(dt, t);
@@ -4723,11 +5196,12 @@ function frame(now = performance.now()) {
         camera.lookAt(target);
       }
       keyMoveView(dt);
-      controls.update(); // (how far you can move about: ROAM, which moves the camera along with its aim)
+      controls.update(); // (how far you can move about: PAN_ROAM, which moves the camera along with its aim)
     }
   }
   const homeShown = userTook && !homing && !HALL.on && !doorTrip && !dive && !MINI;
   if (homeBtn.hidden === homeShown) homeBtn.hidden = !homeShown;
+  chairs(dt);
   fadeWalls(dt);
 
   globe.rotation.y += dt * (agents.some((a) => a.activity === 'point') || subs.some((s) => s.activity === 'point') ? 2.2 : 0.3);
@@ -4765,6 +5239,8 @@ function frame(now = performance.now()) {
 
   for (const a of agents) { FX_ON = a.side === shownSide; a.update(dt); }
   FX_ON = true;
+  updateMe(dt);
+  if (ROAM.on) updateRoam(dt);
   updateFlip(dt);
   updateBoard(dt);
   updateDoor(dt);
@@ -4795,6 +5271,7 @@ function frame(now = performance.now()) {
     return;
   }
   drawFeed();
+  if (ROAM.on) { renderer.render(scene, roamCam); return; } // (through your eyes; the name tags stay hidden)
   renderer.render(scene, camera);
   labels.render(scene, camera);
   layoutTags(dt);

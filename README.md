@@ -95,13 +95,16 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 **Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. See for yourself: drag the view all the way up and keep pulling down (it resists a little, so turning the camera won't flip it by accident), and the whole floor turns over and the other office comes up. The little **⚙** by the buttons at the top has a flip too, and the setting for who works down there: whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. A red dot on the ⚙ means someone on the other side is waiting on you.
 
-**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you step out, through your own eyes, into a corridor that never ends, doors on both sides as far as you can see. Or click a coworker and find the little 👻 in the corner of its card: you go out in their body (their work carries on). W/A/S/D or the arrow keys walk you about at a person's pace (scrolling works too), hold Shift to break into a run, drag to look around. Most doors are locked (walk into one and see what you hear); a few have light under them. Walk into one of those and it swings open onto… well, have a look. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
+**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you step out, through your own eyes, into a corridor that never ends, doors on both sides as far as you can see. W/A/S/D or the arrow keys walk you about at a person's pace (scrolling works too), hold Shift to break into a run, drag to look around. Most doors are locked (walk into one and see what you hear); a few have light under them. Walk into one of those and it swings open onto… well, have a look. Some are mirrors. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
+
+**Be you.** Double-click yourself at the pink desk (or the little 👻 in its bubble) and you're in your own body, right where you were sitting. Look down: your arms, your apron, your skirt. Walk the office (the furniture and your coworkers are in the way; they step aside), sit at a free desk, your own or the sofa (**E**), and out of the door (**E**) into the corridor, where a mirror shows you all of yourself. **V** switches to a view from behind you and back. Esc: back to the overview, and you go back to your desk.
 
 ### What each part tells you
 
 | Part | What you see | What it tells you |
 | --- | --- | --- |
-| **Coworkers** | each session is an anime-style coworker (five looks; a helper it sends out wears its look, smaller), named after its conversation | how many sessions are open, and which task each is |
+| **Coworkers** | each session is an anime-style coworker (six looks; a helper it sends out wears its look, smaller), named after its conversation | how many sessions are open, and which task each is |
+| **You** (the pink desk) | you're in the office too: at your laptop, now and then on your phone, a sip of coffee, a think; when a coworker comes to ask you something, you stop and turn to look at them. Not a session, not counted. Double-click yourself to step in and walk about | whose desk the waiting ones are coming to |
 | **Where they work** | test bench, mailbox, box pile, bookshelf, globe, their own desk (table above) | what kind of work it's doing, without reading a command |
 | **Label over its head** | name, the step it's on, how long this turn has run | how far along it is, and whether it's taking long |
 | **Waiting on you** | it pops up at your desk and waves; sweats, steams, then goes on strike after 3 minutes | someone is stuck on you, more visibly the longer it waits |
@@ -111,7 +114,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | **Card** (click a coworker) | what it's doing, to-do progress, this turn's time, waits on you today, tools used | the details of one session when you want them |
 | **The other side** (pull the view down hard, or the ⚙ menu) | the floor turns over: a backwards office underneath, for the overflow or for Codex | more room, and Claude Code and Codex kept apart if you like |
 | **Into the screen** (double-click a coworker at its computer, or a desk) | the camera dives into its monitor, which shows this very office, screens within screens | just for fun: how deep can you go? |
-| **The corridor** (double-click the door, or possess a coworker from its card) | an endless corridor outside, doors on both sides; walk or run about it, through your own eyes or a coworker's | just for fun: where does it end? |
+| **The corridor** (double-click the door, or walk out of it as yourself) | an endless corridor outside, doors on both sides (lit ones, locked ones, mirrors); walk or run about it | just for fun: where does it end? |
 | **Bubbles** (click a place) | what agents do at the bookshelf, whiteboard, globe, test bench, desks…, and who's there now | what the office is telling you, without reading this README |
 | **Today's totals** | coworkers in, waiting on you, how long they were kept waiting today | how much of your agents' time went to waiting on you |
 | **Office log** | who came in, who sent a helper, who finished | what just happened |
@@ -177,7 +180,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 - Inspired by [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents), which first turned coding agents into office characters.
 - Built with [three.js](https://threejs.org/) and [three-vrm](https://github.com/pixiv/three-vrm) (MIT, pixiv).
-- The coworkers are pixiv's VRoid sample avatars: AvatarSample A, B, K and M (VRoid Studio presets, free for commercial use and redistribution) and Sendagaya Shino (CC0), shrunk for the office. They are not under this project's MIT license; their terms are in [web/models/LICENSE.md](web/models/LICENSE.md).
+- The coworkers are pixiv's VRoid sample avatars: AvatarSample A, B, K and M (VRoid Studio presets, free for commercial use and redistribution) and Sendagaya Shino (CC0), plus teoteome's short purple-haired girl (CC0, [BOOTH](https://booth.pm/ja/items/2505579)); "you" at your desk is teoteome / てお's long-haired maid (CC0, [BOOTH shop](https://teoteome.booth.pm/)). All shrunk for the office. They are not under this project's MIT license; their terms are in [web/models/LICENSE.md](web/models/LICENSE.md).
 
 ---
 
@@ -266,13 +269,16 @@ npx officepals
 
 **把地板翻过来。** 办公室的地板背面还有一间办公室，而且有点“不对劲”：那里的一切都反着来，翻过去自己看吧：把视角拉到最高后继续用力往下拖（有一点阻力，转视角时不会误翻），整块地板就会翻过来，露出另一间。顶部按钮旁边那个小小的 **⚙** 里也能翻面，还能设置谁在背面办公：正面坐满了才去（默认），或者 Codex 在背面、Claude Code 在正面。⚙ 上出现小红点，就是另一面有人在等你。
 
-**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就以第一人称走进一条没有尽头的走廊，两边全是门，一眼望不到头。也可以点开一个同事的卡片，找到右下角那个小小的 👻，借 TA 的身体出门（TA 手上的活不会停）。W/A/S/D 或方向键自由走动，节奏和真人走路一样（滚轮也行），按住 Shift 撒腿跑，拖动鼠标看四周。大多数门是锁着的（撞上去听听里面有什么动静），有几扇门缝下面透着光，走过去撞一下门就开了，里面是……自己看吧。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
+**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就以第一人称走进一条没有尽头的走廊，两边全是门，一眼望不到头。W/A/S/D 或方向键自由走动，节奏和真人走路一样（滚轮也行），按住 Shift 撒腿跑，拖动鼠标看四周。大多数门是锁着的（撞上去听听里面有什么动静），有几扇门缝下面透着光，走过去撞一下门就开了，里面是……自己看吧。还有几扇是镜子。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
+
+**变成你自己。** 双击坐在粉色工位上的你（或者她气泡里那个小小的 👻），你就进到自己的身体里，原来坐在哪就从哪起身。低头能看到自己的手臂、围裙和裙子。在办公室里随便走（桌椅、家具和同事都会挡路，同事会给你让开），走到空工位、自己的工位或沙发边按 **E** 坐下，走到门边按 **E** 推门出去；走廊里的镜子能把你整个人照出来。按 **V** 切到身后视角，再按一次切回来。按 Esc 回到俯视，你会回到自己的工位上继续干活。
 
 ### 每个部分告诉你什么
 
 | 部分 | 你看到的 | 实际告诉你什么 |
 | --- | --- | --- |
-| **同事** | 每个会话是办公室里的一位二次元同事（共 5 种形象；它派出去的小助手穿同款、小一号），头顶写着会话名字 | 现在开着几个会话，各是哪个任务 |
+| **同事** | 每个会话是办公室里的一位二次元同事（共 6 种形象；它派出去的小助手穿同款、小一号），头顶写着会话名字 | 现在开着几个会话，各是哪个任务 |
+| **你**（粉色那张桌子） | 你也在办公室里：平时对着笔记本打字，偶尔看看手机、喝口咖啡、托腮想事情；同事来找你批准时，你会停下来转头看着 TA。你不是会话，不算进在岗人数。双击自己就能进到身体里四处走 | 等你的人是来找谁的 |
 | **走到哪里干活** | 测试台、邮筒、纸箱堆、书架、地球仪、自己的工位（见上表） | 它在干哪一类活，看位置就懂，不用读命令 |
 | **头顶标签** | 名字、当前在做的那一步、这一轮干了多久 | 进度到哪了，是不是跑得太久了 |
 | **等你** | 需要你批准或回答时，它瞬间出现在你的工位旁挥手；越等越着急，3 分钟后举牌罢工 | 有人卡在你这里了，等得越久越显眼 |
@@ -282,7 +288,7 @@ npx officepals
 | **卡片**（点小人） | 在做什么、待办进度、这一轮用时、今天等了你几次、用过哪些工具 | 想细看某一个会话时用 |
 | **另一面**（把视角用力往下拖，或在 ⚙ 菜单里） | 地板翻过来，底下还有一间“反着来”的办公室，放坐不下的人或 Codex | 人多也放得下，Claude Code 和 Codex 还能分开 |
 | **钻进屏幕**（双击坐在电脑前的小人，或双击工位） | 镜头钻进它的显示器，屏幕里是这间办公室，屏幕里还有屏幕 | 纯粹好玩：你能钻多深？ |
-| **走廊**（双击门，或在同事卡片上选附身） | 门外是一条无限长的走廊，两边都是门；以第一人称（自己或附身的同事）想走就走、想跑就跑 | 纯粹好玩：它到底有没有尽头？ |
+| **走廊**（双击门，或变成自己后走出门） | 门外是一条无限长的走廊，两边都是门（透光的、锁着的、镜子）；想走就走、想跑就跑 | 纯粹好玩：它到底有没有尽头？ |
 | **气泡**（点场景里的物件） | 书架、白板、地球仪、测试台、工位等处是干什么的，现在谁在那里 | 不用看说明，也能看懂办公室在告诉你什么 |
 | **今日统计** | 在岗人数、正在等你的人数、今天一共让 Agent 干等了多久 | 你今天让 Agent 白等了多少时间 |
 | **办公室动态** | 一条条滚动的记录：谁来上班、谁派了小助手、谁做完了 | 刚才都发生了什么 |
@@ -326,7 +332,7 @@ Claude Code / Codex ──hooks──▶ 中转脚本（node，后台运行）�
 
 - 灵感来自 [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents)，它最早把编程 Agent 变成了办公室里的角色。
 - 用 [three.js](https://threejs.org/) 和 [three-vrm](https://github.com/pixiv/three-vrm)（MIT，pixiv）做成。
-- 同事们是 pixiv 的 VRoid 官方样板角色：AvatarSample A、B、K、M（VRoid Studio 预设，可免费商用和再分发）和 Sendagaya Shino（CC0），为办公室做了压缩。它们不适用本项目的 MIT 许可，各自的条款见 [web/models/LICENSE.md](web/models/LICENSE.md)。
+- 同事们是 pixiv 的 VRoid 官方样板角色：AvatarSample A、B、K、M（VRoid Studio 预设，可免费商用和再分发）和 Sendagaya Shino（CC0），以及 teoteome 的短紫发女孩（CC0，[BOOTH](https://booth.pm/ja/items/2505579)）；坐在你工位上的“你”是 teoteome / てお 的长发女仆（CC0，[BOOTH 店铺](https://teoteome.booth.pm/)）。都为办公室做了压缩。它们不适用本项目的 MIT 许可，各自的条款见 [web/models/LICENSE.md](web/models/LICENSE.md)。
 
 ## License
 

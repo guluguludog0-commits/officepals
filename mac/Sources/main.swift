@@ -36,6 +36,26 @@ final class MiniPanel: NSPanel {
   }
   static let smallest = NSSize(width: 280, height: 200)
   override var canBecomeKey: Bool { true }
+  override func noResponder(for eventSelector: Selector) {
+    if !pageKey(self, eventSelector) { super.noResponder(for: eventSelector) }
+  }
+}
+
+/// A key the page didn't use (walking with W/A/S/D, say) comes back up to the
+/// window, and a window with no one to take it beeps. The page is the whole
+/// window, so a key it lets go of is simply not needed: no beep.
+func pageKey(_ w: NSWindow, _ sel: Selector) -> Bool {
+  guard sel == #selector(NSResponder.keyDown(with:)) else { return false }
+  var v = w.firstResponder as? NSView
+  while let x = v { if x is WKWebView { return true }; v = x.superview }
+  return false
+}
+
+/// The full office window: a plain window that doesn't beep at keys the page lets go of.
+final class OfficeWindow: NSWindow {
+  override func noResponder(for eventSelector: Selector) {
+    if !pageKey(self, eventSelector) { super.noResponder(for: eventSelector) }
+  }
 }
 
 /// Drag anywhere on it to move the window (a strip along the top); a
@@ -640,7 +660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// The full office window, made if need be, not shown.
   private func prepareOffice() -> NSWindow {
     if office == nil {
-      let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
+      let w = OfficeWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
                        styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                        backing: .buffered, defer: false)
       w.title = "officepals"
