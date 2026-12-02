@@ -122,7 +122,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 ### Made for the corner of your screen
 
-- **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about.
+- **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Lost? **🎯 Recenter** (it shows up once you've moved the view), or R, glides back to the usual view.
 - **⧉ Pop out** — an always-on-top mini window (Chrome / Edge 116+) to keep next to your editor.
 - **🔔 Alerts** — a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a job of a minute or more finishes.
 - **Today's totals** — how long your agents were kept waiting today, kept across restarts.
@@ -292,7 +292,7 @@ npx officepals
 
 ### 适合放在屏幕角落
 
-- **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。
+- **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。挪乱了就点 **🎯 归位**（动过视角后才会出现），或者按 R，镜头会平滑地回到默认位置。
 - **⧉ 悬浮小窗**：置顶的小窗（Chrome / Edge 116+），放在编辑器旁边。
 - **🔔 提醒**：有人开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次；干了一分钟以上的活完成时响"完成"提示音。
 - **今日统计**：今天 Agent 一共干等了你多久，重启也不清零。

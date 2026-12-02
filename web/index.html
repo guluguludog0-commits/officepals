@@ -280,6 +280,7 @@
   <button id="lang-toggle" title="Language / 语言"></button>
   <button id="alert-toggle"></button>
   <button id="time-toggle"></button>
+  <button id="home-view" hidden></button>
   <button id="side-toggle"></button>
   <button id="side-mode"></button>
   <button id="pip-toggle"></button>
@@ -401,6 +402,7 @@ const STRINGS = {
       possess: '👻 附身 TA，出门逛逛', possessed: (n) => `👻 你附身在 ${n} 身上。TA 的工作不会停，放心逛。`,
       bump: '撞墙了。走廊比你想象的窄。',
     },
+    home: { btn: '🎯 归位', hint: '镜头回到默认的位置（R）。方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放' },
     side: {
       front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
       btn: (where, n, w) => `⇅ 翻到${where}${n ? ` · ${n} 人` : ''}${w ? ` · ${w} 位在等你` : ''}`,
@@ -517,6 +519,7 @@ const STRINGS = {
       possess: '👻 Possess them, go for a walk', possessed: (n) => `👻 You are in ${n}'s body. Their work carries on, don't worry.`,
       bump: 'Wall. The corridor is narrower than you thought.',
     },
+    home: { btn: '🎯 Recenter', hint: 'Back to the usual view (R). Arrows or W/A/S/D move, Q/E turn, +/- zoom' },
     side: {
       front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
       btn: (where, n, w) => `⇅ Flip to ${where}${n ? ` · ${n}` : ''}${w ? ` · ${w} waiting` : ''}`,
@@ -3239,6 +3242,81 @@ function giveCameraBack() {
   updateHook();
 }
 
+/** Where the overview camera drifts to at time t (on level 5 inside the screens the floor sways). */
+function driftSph(t, out) {
+  out.theta = Math.PI / 4 + (EGG.sway ? Math.sin(t * 0.9) * 0.5 : Math.sin(t * 0.12) * 0.28);
+  out.phi = 1.13 + (EGG.sway ? Math.sin(t * 0.7) * 0.12 : 0);
+  return out;
+}
+
+// Recenter: 🎯 (shown once you've moved the view) or R glides the camera back
+// to the usual overview, which then drifts gently again.
+const HOME_SEC = 0.8;
+let homing = null;
+const homeS = new THREE.Spherical(40, 1.13, Math.PI / 4), homeTmp = new THREE.Spherical();
+function homeView() {
+  if (MINI || HALL.on || doorTrip || dive || flip || homing) return;
+  homing = { t: 0, look: controls.target.clone(), s: new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), zoom: camera.zoom };
+  controls.enabled = false;
+}
+function updateHoming(dt, t) {
+  homing.t += dt;
+  const k = ease(Math.min(1, homing.t / HOME_SEC)), a = homing.s;
+  driftSph(t, homeS);
+  const dth = Math.atan2(Math.sin(homeS.theta - a.theta), Math.cos(homeS.theta - a.theta)); // the short way round
+  homeTmp.set(a.radius + (homeS.radius - a.radius) * k, a.phi + (homeS.phi - a.phi) * k, a.theta + dth * k);
+  controls.target.lerpVectors(homing.look, target, k);
+  camera.position.setFromSpherical(homeTmp).add(controls.target);
+  camera.lookAt(controls.target);
+  camera.zoom = homing.zoom * Math.pow(1 / homing.zoom, k);
+  camera.updateProjectionMatrix();
+  if (homing.t >= HOME_SEC) {
+    homing = null;
+    userTook = false;
+    sph.copy(homeS);
+    controls.enabled = true;
+    controls.update();
+  }
+}
+
+// The keyboard moves the view too: arrows or W/A/S/D slide over the floor,
+// Q/E turn round the middle of the view, +/- zoom; R recenters.
+const viewKeys = new Set();
+const VIEW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract']);
+addEventListener('keydown', (e) => {
+  if (HALL.on || MINI || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.code === 'KeyR' || e.code === 'Digit0' || e.code === 'Numpad0') { if (!e.repeat) homeView(); return; }
+  if (VIEW_KEYS.has(e.code)) { viewKeys.add(e.code); e.preventDefault(); }
+});
+addEventListener('keyup', (e) => viewKeys.delete(e.code));
+addEventListener('blur', () => viewKeys.clear());
+const keyF = new THREE.Vector3(), keyR = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+function keyMoveView(dt) {
+  if (!viewKeys.size || flip || !controls.enabled) return;
+  const has = (...codes) => (codes.some((c) => viewKeys.has(c)) ? 1 : 0);
+  const fwd = has('ArrowUp', 'KeyW') - has('ArrowDown', 'KeyS');
+  const side = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA');
+  const turn = has('KeyE') - has('KeyQ');
+  const zoom = has('Equal', 'NumpadAdd') - has('Minus', 'NumpadSubtract');
+  if (!fwd && !side && !turn && !zoom) return;
+  userTook = true;
+  keyF.subVectors(controls.target, camera.position).setY(0).normalize(); // "up" on screen, along the floor
+  keyR.set(-keyF.z, 0, keyF.x);
+  const step = (7 * dt) / camera.zoom; // the same speed on screen however close you are
+  keyF.multiplyScalar(fwd * step).addScaledVector(keyR, side * step);
+  camera.position.add(keyF);
+  controls.target.add(keyF);
+  if (turn) {
+    keyF.subVectors(camera.position, controls.target).applyAxisAngle(UP, turn * dt * 1.4);
+    camera.position.copy(controls.target).add(keyF);
+  }
+  if (zoom) {
+    camera.zoom = Math.max(controls.minZoom, Math.min(controls.maxZoom, camera.zoom * Math.exp(zoom * dt * 1.8)));
+    camera.updateProjectionMatrix();
+  }
+}
+
 /** A coworker's computer, while it sits at it (not walking, not waiting on you). */
 const seatedAt = (a) => {
   const desk = a && deskOf.get(a);
@@ -3641,6 +3719,8 @@ addEventListener('pointercancel', letGo);
 // on you there; and the setting for who goes down there.
 const sideBtn = document.getElementById('side-toggle');
 const sideModeBtn = document.getElementById('side-mode');
+const homeBtn = document.getElementById('home-view');
+homeBtn.addEventListener('click', () => homeView());
 function renderSideButton() {
   const other = agents.filter((a) => a.side !== shownSide);
   const waiting = other.filter((a) => a.wait).length + subs.filter((s) => s.side !== shownSide && s.wait).length;
@@ -3650,6 +3730,8 @@ function renderSideButton() {
   sideBtn.classList.toggle('alert', waiting > 0);
   sideModeBtn.textContent = SIDE_MODE === 'codex' ? S.modeCodex : S.modeAuto;
   sideModeBtn.title = S.modeHint;
+  homeBtn.textContent = T.home.btn;
+  homeBtn.title = T.home.hint;
 }
 let sideRendered = '';
 /** Cheap enough to call often: redraws only when something changed. */
@@ -4523,15 +4605,19 @@ function frame(now = performance.now()) {
   if (updateDive(dt) || updateDoorTrip(dt) || HALL.on) {
     // a flight (into a screen, out of the door) or the corridor has the camera
   } else {
-    if (!userTook) {
-      // (level 5 inside the screens: the floor sways)
-      sph.theta = Math.PI / 4 + (EGG.sway ? Math.sin(t * 0.9) * 0.5 : Math.sin(t * 0.12) * 0.28);
-      sph.phi = 1.13 + (EGG.sway ? Math.sin(t * 0.7) * 0.12 : 0);
-      camera.position.setFromSpherical(sph).add(target);
-      camera.lookAt(target);
+    if (homing) updateHoming(dt, t);
+    else {
+      if (!userTook) {
+        driftSph(t, sph);
+        camera.position.setFromSpherical(sph).add(target);
+        camera.lookAt(target);
+      }
+      keyMoveView(dt);
+      controls.update(); // (how far you can move about: ROAM, which moves the camera along with its aim)
     }
-    controls.update(); // (how far you can move about: ROAM, which moves the camera along with its aim)
   }
+  const homeShown = userTook && !homing && !HALL.on && !doorTrip && !dive && !MINI;
+  if (homeBtn.hidden === homeShown) homeBtn.hidden = !homeShown;
   fadeWalls(dt);
 
   globe.rotation.y += dt * (agents.some((a) => a.activity === 'point') || subs.some((s) => s.activity === 'point') ? 2.2 : 0.3);
