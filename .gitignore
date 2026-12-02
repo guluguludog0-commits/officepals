@@ -6,3 +6,6 @@ dist/
 .env.*
 mac/dist/
 mac/.cache/
+
+# local scratch: trying out character models (never packaged)
+web/_try/
