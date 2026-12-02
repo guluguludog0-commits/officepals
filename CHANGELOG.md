@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-12-02
+
+- **Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. Scroll, click "Flip to the back", or drag the view all the way up and keep pulling: the whole floor turns over. Who works down there is a setting: whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. The button shows how many are on the other side, in red when one of them is waiting on you. (Pinch, or ctrl + scroll, zooms.)
+- **Step out of the door.** Double-click the office door and you walk out, through your own eyes, into a corridor that never ends, doors on both sides. W/A/S/D or the arrows walk you about (the wheel too), Shift runs, drag looks around. Most doors are locked; a few have light under them, and walking into one of those swings it open onto… have a look. The further you go, the stranger it gets. Or click a coworker and possess them: you go out in their body. Esc takes you home.
+- **Look anywhere.** Drag all the way round the office (a wall in the way fades so you can see in), move about, zoom right up to a screen.
+- Room for twenty: ten on each side of the floor.
+
 ## 0.6.0 — 2026-12-02
 
 - **Into the screen.** Double-click a coworker sitting at its computer, or any desk: the camera flies up to the monitor, the screen tunes in to… this office, and you go through the glass into the office inside the screen. And then? How deep it goes, and what's down there, is for you to find out. Esc comes back up a level; "Back to reality" all the way. Someone sneaking a game has no room for you: you can only lean in and watch.
