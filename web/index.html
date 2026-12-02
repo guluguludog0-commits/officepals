@@ -404,7 +404,7 @@ const STRINGS = {
     side: {
       front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
       btn: (where, n, w) => `⇅ 翻到${where}${n ? ` · ${n} 人` : ''}${w ? ` · ${w} 位在等你` : ''}`,
-      hint: '这块地板的另一面还有一间办公室：点这里，滚动滚轮，或者把视角拉到最高后继续用力往下拖，都能翻过去',
+      hint: '这块地板的另一面还有一间办公室：点这里，或者把视角拉到最高后继续用力往下拖，都能翻过去',
       modeAuto: '🗂 背面：坐满了才去', modeCodex: '🗂 背面：放 Codex',
       modeHint: '谁去背面那间办公室：正面坐满了才去（自动），或者 Codex 在背面、Claude Code 在正面。点一下切换',
     },
@@ -520,7 +520,7 @@ const STRINGS = {
     side: {
       front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
       btn: (where, n, w) => `⇅ Flip to ${where}${n ? ` · ${n}` : ''}${w ? ` · ${w} waiting` : ''}`,
-      hint: 'There is another office on the other side of this floor: click here, scroll, or drag the view to the top and keep pulling down to flip it over',
+      hint: 'There is another office on the other side of this floor: click here, or drag the view to the top and keep pulling down to flip it over',
       modeAuto: '🗂 Back: overflow', modeCodex: '🗂 Back: Codex',
       modeHint: 'Who works on the back: whoever finds no seat on the front (auto), or Codex on the back and Claude Code on the front. Click to switch',
     },
@@ -610,17 +610,28 @@ camera.updateProjectionMatrix();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(target);
 // Free to look anywhere: all the way round (the wall in the way fades), from
-// nearly straight above to low over the floor, up close, and moved about
-// (right-drag, or shift-drag). Never below the floor: the other side of the
+// nearly straight above to low over the floor, moved about (right-drag, or
+// shift-drag), and the wheel or a pinch zooms right in to wherever the pointer
+// is, to see any corner up close. Never below the floor: the other side of the
 // slab is a surprise.
 controls.enablePan = true;
+controls.zoomToCursor = true;
+controls.zoomSpeed = 1.6; // a few notches of a mouse wheel get you right in
 controls.screenSpacePanning = false; // panning glides over the floor
 controls.minAzimuthAngle = -Infinity;
 controls.maxAzimuthAngle = Infinity;
 controls.minPolarAngle = 0.12;
 controls.maxPolarAngle = 1.32;
 controls.minZoom = 0.5;
-controls.maxZoom = 5;
+controls.maxZoom = 9;
+// However far you move about, the office stays in reach. (Generous: zooming in on
+// something high on a wall aims the camera at the floor well behind that wall.)
+const ROAM = 18, roamV = new THREE.Vector3();
+controls.addEventListener('change', () => {
+  const t = controls.target;
+  roamV.set(Math.max(-ROAM, Math.min(ROAM, t.x)) - t.x, 0, Math.max(-ROAM, Math.min(ROAM, t.z)) - t.z);
+  if (roamV.lengthSq() > 1e-8) { t.add(roamV); camera.position.add(roamV); }
+});
 let userTook = false;
 controls.addEventListener('start', () => (userTook = true));
 
@@ -3587,20 +3598,11 @@ function updateFlip(dt) {
   }
 }
 
-// The wheel: a flip (a pinch, which the browser sends as ctrl + wheel, still zooms).
-let wheelAcc = 0, wheelQuietUntil = 0;
+// The wheel only zooms (towards the pointer; OrbitControls does that). In the corridor it walks you;
+// while the camera is flying somewhere (a flip, a dive, the door) it does nothing.
 renderer.domElement.addEventListener('wheel', (e) => {
   if (HALL.on) { e.preventDefault(); e.stopImmediatePropagation(); return hallWheel(e); }
-  if (e.ctrlKey) return;
-  e.preventDefault();
-  e.stopImmediatePropagation(); // not a zoom
-  if (flip || dive || depth || MINI || doorTrip || performance.now() < wheelQuietUntil) { wheelAcc = 0; return; }
-  wheelAcc += e.deltaY;
-  if (Math.abs(wheelAcc) > 80) {
-    startFlip(Math.sign(wheelAcc));
-    wheelAcc = 0;
-    wheelQuietUntil = performance.now() + FLIP_SEC * 1000 + 450; // a trackpad keeps scrolling for a while
-  }
+  if (flip || dive || doorTrip) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, { capture: true, passive: false });
 
 // A firm drag down: once the camera is as high as it goes, dragging on pulls
@@ -4512,6 +4514,7 @@ function frame(now = performance.now()) {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
+  if (intro < 1 && userTook) intro = 1; // you scrolled or dragged first: the opening zoom gives way
   if (intro < 1) {
     intro = Math.min(1, intro + dt / 2.4);
     camera.zoom = 0.55 + 0.45 * (1 - Math.pow(1 - intro, 3));
@@ -4527,11 +4530,7 @@ function frame(now = performance.now()) {
       camera.position.setFromSpherical(sph).add(target);
       camera.lookAt(target);
     }
-    controls.update();
-    // Panning stays over the office.
-    controls.target.x = Math.max(-6.5, Math.min(6.5, controls.target.x));
-    controls.target.z = Math.max(-5, Math.min(5, controls.target.z));
-    controls.target.y = Math.max(0, Math.min(2.2, controls.target.y));
+    controls.update(); // (how far you can move about: ROAM, which moves the camera along with its aim)
   }
   fadeWalls(dt);
 
