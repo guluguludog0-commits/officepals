@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — 2026-12-02
+
+- **Zoom where you point.** The wheel (or a pinch) only zooms now, towards whatever the pointer is over, close enough to see the books on the shelf. It no longer flips the floor; drag the view up and keep pulling for that.
+- **Move the view about freely, and put it back.** Arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom; R glides back to the usual view.
+- **Less on show, more to find.** The flip, who works round the back and recentering live in a small ⚙ by the buttons at the top (a red dot on it when someone on the other side is waiting on you). A coworker's card has two faint little icons in its corner instead of two big buttons.
+- **Details.** Real mugs with water, coffee or tea in them; a smooth, painted globe; a quiet light on the back of each monitor (it lights up while its owner types) and a foot under each stand; a coffee machine with a water tank and a button. The buttons along the top line up exactly in the Mac app too.
+
 ## 0.7.0 — 2026-12-02
 
 - **Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. Scroll, click "Flip to the back", or drag the view all the way up and keep pulling: the whole floor turns over. Who works down there is a setting: whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. The button shows how many are on the other side, in red when one of them is waiting on you. (Pinch, or ctrl + scroll, zooms.)
