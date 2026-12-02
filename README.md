@@ -91,11 +91,11 @@ Click a coworker for its card: what it's doing, its to-do progress, this turn's 
 
 Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the globe, the test bench, a desk, the door, the clock… A bubble says what agents do there and who is there right now.
 
-**Go into a screen.** Double-click a coworker sitting at its computer, or any desk (or use **🔍 Into its screen** on its card, or the button in a desk's bubble): the camera flies up to the monitor, and just as you get there the screen tunes in to… this office, live. Go through the glass and you land in the office inside the screen. Down there, one of the monitors is showing yet another office. How deep does it go? Every level has its own surprise; we won't spoil them. Esc goes up one level; **⏏ Back to reality** goes all the way. Someone sneaking a game has no room for you: you can only lean in and watch.
+**Go into a screen.** Double-click a coworker sitting at its computer, or any desk (or the little 🔍 in the corner of its card, or the button in a desk's bubble): the camera flies up to the monitor, and just as you get there the screen tunes in to… this office, live. Go through the glass and you land in the office inside the screen. Down there, one of the monitors is showing yet another office. How deep does it go? Every level has its own surprise; we won't spoil them. Esc goes up one level; **⏏ Back to reality** goes all the way. Someone sneaking a game has no room for you: you can only lean in and watch.
 
-**Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. See for yourself. Click **⇅ Flip to the back**, or drag the view all the way up and keep pulling down (it resists a little, so turning the camera won't flip it by accident): the whole floor turns over and the other office comes up. Who works down there is a setting (**🗂 Back**): whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. The button shows how many are on the other side, in red when one of them is waiting on you.
+**Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. See for yourself: drag the view all the way up and keep pulling down (it resists a little, so turning the camera won't flip it by accident), and the whole floor turns over and the other office comes up. The little **⚙** by the buttons at the top has a flip too, and the setting for who works down there: whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. A red dot on the ⚙ means someone on the other side is waiting on you.
 
-**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you step out, through your own eyes, into a corridor that never ends, doors on both sides as far as you can see. Or click a coworker and **👻 Possess them, go for a walk**: you go out in their body (their work carries on). W/A/S/D or the arrow keys walk you about at a person's pace (scrolling works too), hold Shift to break into a run, drag to look around. Most doors are locked (walk into one and see what you hear); a few have light under them. Walk into one of those and it swings open onto… well, have a look. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
+**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you step out, through your own eyes, into a corridor that never ends, doors on both sides as far as you can see. Or click a coworker and find the little 👻 in the corner of its card: you go out in their body (their work carries on). W/A/S/D or the arrow keys walk you about at a person's pace (scrolling works too), hold Shift to break into a run, drag to look around. Most doors are locked (walk into one and see what you hear); a few have light under them. Walk into one of those and it swings open onto… well, have a look. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
 
 ### What each part tells you
 
@@ -109,7 +109,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | **Alerts** | a chime, a notification, the count on the menu bar and Dock icons | you won't miss it even without looking |
 | **Whiteboard** | each one's to-do list as sticky notes: *to do*, *doing*, *done* | what it plans to do, and how far it got |
 | **Card** (click a coworker) | what it's doing, to-do progress, this turn's time, waits on you today, tools used | the details of one session when you want them |
-| **The other side** (the ⇅ button, or pull the view down hard) | the floor turns over: a backwards office underneath, for the overflow or for Codex | more room, and Claude Code and Codex kept apart if you like |
+| **The other side** (pull the view down hard, or the ⚙ menu) | the floor turns over: a backwards office underneath, for the overflow or for Codex | more room, and Claude Code and Codex kept apart if you like |
 | **Into the screen** (double-click a coworker at its computer, or a desk) | the camera dives into its monitor, which shows this very office, screens within screens | just for fun: how deep can you go? |
 | **The corridor** (double-click the door, or possess a coworker from its card) | an endless corridor outside, doors on both sides; walk or run about it, through your own eyes or a coworker's | just for fun: where does it end? |
 | **Bubbles** (click a place) | what agents do at the bookshelf, whiteboard, globe, test bench, desks…, and who's there now | what the office is telling you, without reading this README |
@@ -122,7 +122,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 ### Made for the corner of your screen
 
-- **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Lost? **🎯 Recenter** (it shows up once you've moved the view), or R, glides back to the usual view.
+- **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Lost? R (or **🎯 Recenter** in the ⚙ menu) glides back to the usual view.
 - **⧉ Pop out** — an always-on-top mini window (Chrome / Edge 116+) to keep next to your editor.
 - **🔔 Alerts** — a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a job of a minute or more finishes.
 - **Today's totals** — how long your agents were kept waiting today, kept across restarts.
@@ -261,11 +261,11 @@ npx officepals
 
 不知道某个地方是干什么的？**直接点它**：书架、白板、地球仪、测试台、工位、门、墙上的钟……会冒出一个气泡，告诉你 Agent 在这里做什么、现在谁在这里。
 
-**钻进屏幕。** 双击一个正坐在电脑前的小人，或者双击任意一个工位（也可以用小人卡片上的 **🔍 钻进 TA 的屏幕**，或工位气泡里的按钮）：镜头飞到那台显示器前，快贴上去的时候，屏幕里的画面一下变成了……这间办公室。穿过屏幕，你就落进了屏幕里的那间办公室，而那里又有一台显示器在播另一间办公室。能钻多深？每一层都藏着一个彩蛋，这里就不剧透了。按 Esc 浮出一层，点 **⏏ 一键回到现实** 直接回到最外面。正在偷偷打游戏的人钻不进去，只能凑近看看他在玩什么。
+**钻进屏幕。** 双击一个正坐在电脑前的小人，或者双击任意一个工位（也可以点小人卡片右下角那个小小的 🔍，或工位气泡里的按钮）：镜头飞到那台显示器前，快贴上去的时候，屏幕里的画面一下变成了……这间办公室。穿过屏幕，你就落进了屏幕里的那间办公室，而那里又有一台显示器在播另一间办公室。能钻多深？每一层都藏着一个彩蛋，这里就不剧透了。按 Esc 浮出一层，点 **⏏ 一键回到现实** 直接回到最外面。正在偷偷打游戏的人钻不进去，只能凑近看看他在玩什么。
 
-**把地板翻过来。** 办公室的地板背面还有一间办公室，而且有点“不对劲”：那里的一切都反着来，翻过去自己看吧。点 **⇅ 翻到背面**，或者把视角拉到最高后继续用力往下拖（有一点阻力，转视角时不会误翻），整块地板就会翻过来，露出另一间。谁在背面办公可以设置（**🗂 背面**）：正面坐满了才去（默认），或者 Codex 在背面、Claude Code 在正面。按钮上会显示另一面有几个人，有人在等你时变红。
+**把地板翻过来。** 办公室的地板背面还有一间办公室，而且有点“不对劲”：那里的一切都反着来，翻过去自己看吧：把视角拉到最高后继续用力往下拖（有一点阻力，转视角时不会误翻），整块地板就会翻过来，露出另一间。顶部按钮旁边那个小小的 **⚙** 里也能翻面，还能设置谁在背面办公：正面坐满了才去（默认），或者 Codex 在背面、Claude Code 在正面。⚙ 上出现小红点，就是另一面有人在等你。
 
-**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就以第一人称走进一条没有尽头的走廊，两边全是门，一眼望不到头。也可以点开一个同事的卡片，选 **👻 附身 TA，出门逛逛**，借 TA 的身体出门（TA 手上的活不会停）。W/A/S/D 或方向键自由走动，节奏和真人走路一样（滚轮也行），按住 Shift 撒腿跑，拖动鼠标看四周。大多数门是锁着的（撞上去听听里面有什么动静），有几扇门缝下面透着光，走过去撞一下门就开了，里面是……自己看吧。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
+**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就以第一人称走进一条没有尽头的走廊，两边全是门，一眼望不到头。也可以点开一个同事的卡片，找到右下角那个小小的 👻，借 TA 的身体出门（TA 手上的活不会停）。W/A/S/D 或方向键自由走动，节奏和真人走路一样（滚轮也行），按住 Shift 撒腿跑，拖动鼠标看四周。大多数门是锁着的（撞上去听听里面有什么动静），有几扇门缝下面透着光，走过去撞一下门就开了，里面是……自己看吧。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
 
 ### 每个部分告诉你什么
 
@@ -279,7 +279,7 @@ npx officepals
 | **提醒** | 提示音、系统通知；菜单栏和程序坞图标上显示等你的人数 | 不看小窗也不会错过 |
 | **白板** | 每个人的待办清单贴成便利贴，分"待办 / 进行中 / 已完成" | 它打算做哪几步、做到第几步了 |
 | **卡片**（点小人） | 在做什么、待办进度、这一轮用时、今天等了你几次、用过哪些工具 | 想细看某一个会话时用 |
-| **另一面**（点 ⇅ 按钮，或把视角用力往下拖） | 地板翻过来，底下还有一间“反着来”的办公室，放坐不下的人或 Codex | 人多也放得下，Claude Code 和 Codex 还能分开 |
+| **另一面**（把视角用力往下拖，或在 ⚙ 菜单里） | 地板翻过来，底下还有一间“反着来”的办公室，放坐不下的人或 Codex | 人多也放得下，Claude Code 和 Codex 还能分开 |
 | **钻进屏幕**（双击坐在电脑前的小人，或双击工位） | 镜头钻进它的显示器，屏幕里是这间办公室，屏幕里还有屏幕 | 纯粹好玩：你能钻多深？ |
 | **走廊**（双击门，或在同事卡片上选附身） | 门外是一条无限长的走廊，两边都是门；以第一人称（自己或附身的同事）想走就走、想跑就跑 | 纯粹好玩：它到底有没有尽头？ |
 | **气泡**（点场景里的物件） | 书架、白板、地球仪、测试台、工位等处是干什么的，现在谁在那里 | 不用看说明，也能看懂办公室在告诉你什么 |
@@ -292,7 +292,7 @@ npx officepals
 
 ### 适合放在屏幕角落
 
-- **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。挪乱了就点 **🎯 归位**（动过视角后才会出现），或者按 R，镜头会平滑地回到默认位置。
+- **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。挪乱了就按 R（或者点 ⚙ 菜单里的 **🎯 归位**），镜头会平滑地回到默认位置。
 - **⧉ 悬浮小窗**：置顶的小窗（Chrome / Edge 116+），放在编辑器旁边。
 - **🔔 提醒**：有人开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次；干了一分钟以上的活完成时响"完成"提示音。
 - **今日统计**：今天 Agent 一共干等了你多久，重启也不清零。

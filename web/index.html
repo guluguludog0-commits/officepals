@@ -64,8 +64,25 @@
     pointer-events: auto; cursor: pointer; margin: 10px 0 0 6px; padding: 3px 10px; font-size: 11px; font-weight: 600;
     border-radius: 999px; border: 1px solid rgba(160, 123, 255, 0.35); background: rgba(255, 255, 255, 0.7); color: #a07bff;
   }
+  /* Every chip in the row is the same 23px box, centred on one line, so they line up exactly
+     whatever the font metrics (the Mac app's WebKit and Chrome differ by a pixel or two). */
+  #title > button, #title > .badge, #title #gear, #gear-wrap {
+    display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 23px; line-height: 1; vertical-align: middle;
+  }
+  #gear-wrap { height: auto; margin-top: 10px; }
+  #title #gear { margin-top: 0; }
   #title button:hover, #pip-back:hover { background: #fff; }
   #title button:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* A small gear: the view and the floor's other side live in its menu, out of the way. */
+  #gear-wrap { position: relative; display: inline-block; }
+  #title #gear { position: relative; width: 23px; padding: 0; color: #b3a6dd; opacity: 0.7; }
+  #title #gear svg { display: block; }
+  #title #gear:hover, #title #gear.open { opacity: 1; color: #a07bff; }
+  #title #gear.alert::after { content: ''; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px #fff; }
+  #gear-menu { position: absolute; top: calc(100% + 6px); left: 6px; z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 8px; min-width: 160px; border-radius: 14px; pointer-events: auto; }
+  #gear-menu[hidden] { display: none; }
+  #title #gear-menu button { margin: 0; text-align: left; white-space: nowrap; padding: 5px 10px; font-size: 12px; }
+  #title #gear-menu button[hidden] { display: none; }
   #title #side-toggle.alert { color: var(--red); border-color: rgba(229, 72, 77, 0.4); background: rgba(255, 238, 238, 0.9); }
   #title button.on { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.35); }
   #pip-note { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; pointer-events: auto; }
@@ -120,13 +137,15 @@
   #card .steps { height: 4px; border-radius: 3px; background: #eee7f6; margin-top: 4px; overflow: hidden; }
   #card .steps i { display: block; height: 100%; border-radius: 3px; }
   #card .tools-title { margin-top: 12px; }
-  #card .dive { margin-top: 12px; width: 100%; padding: 7px 10px; border-radius: 12px; border: 1px solid rgba(143, 134, 184, 0.35);
-    background: linear-gradient(135deg, #f3edff, #e7f3ff); color: #5b4f8f; font: 600 12.5px inherit; cursor: pointer; }
-  #card .dive:hover { background: linear-gradient(135deg, #ebe2ff, #dcecff); }
-  #card .dive:disabled { opacity: 0.5; cursor: default; }
-  body.compact #card .dive { display: none; }
-  #card .dive-why { margin-top: 5px; font-size: 11px; text-align: center; }
-  body.compact #card .dive-why { display: none; }
+  /* Two quiet little icons in the corner (into its screen, possess it): there to be found, not announced. */
+  #card .acts { display: flex; justify-content: flex-end; gap: 2px; margin: 6px -4px -4px 0; }
+  #card .dive { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+    width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: #8f86b8;
+    cursor: pointer; opacity: 0.55; transition: opacity 0.15s, color 0.15s, transform 0.15s, background 0.15s; }
+  #card .dive svg { display: block; }
+  #card .dive:hover { opacity: 1; color: #7a5cf0; background: rgba(160, 123, 255, 0.12); transform: scale(1.12); }
+  #card .dive:disabled { opacity: 0.18; cursor: default; transform: none; background: none; }
+  body.compact #card .acts { display: none; }
   #spot-tip .dive { margin-top: 8px; width: 100%; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(143, 134, 184, 0.35);
     background: linear-gradient(135deg, #f3edff, #e7f3ff); color: #5b4f8f; font: 600 12px inherit; cursor: pointer; }
   #spot-tip .dive:hover { background: linear-gradient(135deg, #ebe2ff, #dcecff); }
@@ -280,10 +299,15 @@
   <button id="lang-toggle" title="Language / 语言"></button>
   <button id="alert-toggle"></button>
   <button id="time-toggle"></button>
-  <button id="home-view" hidden></button>
-  <button id="side-toggle"></button>
-  <button id="side-mode"></button>
   <button id="pip-toggle"></button>
+  <span id="gear-wrap">
+    <button id="gear"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.30 9.90 L22.05 10.27 L22.05 13.73 L19.30 14.10 L18.65 15.68 L20.33 17.89 L17.89 20.33 L15.68 18.65 L14.10 19.30 L13.73 22.05 L10.27 22.05 L9.90 19.30 L8.32 18.65 L6.11 20.33 L3.67 17.89 L5.35 15.68 L4.70 14.10 L1.95 13.73 L1.95 10.27 L4.70 9.90 L5.35 8.32 L3.67 6.11 L6.11 3.67 L8.32 5.35 L9.90 4.70 L10.27 1.95 L13.73 1.95 L14.10 4.70 L15.68 5.35 L17.89 3.67 L20.33 6.11 L18.65 8.32Z M15.3 12 A3.3 3.3 0 1 0 8.7 12 A3.3 3.3 0 1 0 15.3 12Z"/></svg></button>
+    <div id="gear-menu" class="panel" hidden>
+      <button id="home-view" hidden></button>
+      <button id="side-toggle"></button>
+      <button id="side-mode"></button>
+    </div>
+  </span>
 </div>
 <div id="stats" class="hud">
   <div class="stat panel"><div class="k" data-t="statRun"></div><div class="v" id="s-run">0</div></div>
@@ -402,6 +426,7 @@ const STRINGS = {
       possess: '👻 附身 TA，出门逛逛', possessed: (n) => `👻 你附身在 ${n} 身上。TA 的工作不会停，放心逛。`,
       bump: '撞墙了。走廊比你想象的窄。',
     },
+    gear: '设置',
     home: { btn: '🎯 归位', hint: '镜头回到默认的位置（R）。方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放' },
     side: {
       front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
@@ -519,6 +544,7 @@ const STRINGS = {
       possess: '👻 Possess them, go for a walk', possessed: (n) => `👻 You are in ${n}'s body. Their work carries on, don't worry.`,
       bump: 'Wall. The corridor is narrower than you thought.',
     },
+    gear: 'Settings',
     home: { btn: '🎯 Recenter', hint: 'Back to the usual view (R). Arrows or W/A/S/D move, Q/E turn, +/- zoom' },
     side: {
       front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
@@ -689,6 +715,40 @@ function rbox(w, h, d, r, color, extra) {
 }
 function cyl(rt, rb, h, color, seg = 24) {
   return shade(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color)));
+}
+/** A real mug: a wall with thickness and a rounded rim, a handle, and something to drink
+ *  inside (water, or coffee). Centred like cyl() (origin half-way up), so it drops in for one. */
+const DRINKS = {
+  water: new THREE.MeshStandardMaterial({ color: 0xb4e3ff, emissive: 0x2a6f9e, emissiveIntensity: 0.25, roughness: 0.05, transparent: true, opacity: 0.92 }),
+  coffee: new THREE.MeshStandardMaterial({ color: 0x3f2416, roughness: 0.18 }), // dark brown, a little glossy
+  tea: new THREE.MeshStandardMaterial({ color: 0xd99a4e, roughness: 0.12, transparent: true, opacity: 0.92 }),
+};
+function makeMug(r, h, color, { drink = 'water', fill = 0.76, handle = true, taper = 0.88 } = {}) {
+  const g = new THREE.Group();
+  const rb = r * taper, t = r * 0.13, y0 = -h / 2, y1 = h / 2;
+  const profile = [
+    [0, y0], [rb - t * 0.7, y0], [rb, y0 + t * 0.7],             // the foot, rounded
+    [r, y1 - t * 0.5], [r - t * 0.5, y1], [r - t, y1 - t * 0.5], // up the outside, over the rim
+    [rb - t, y0 + t * 1.6], [0, y0 + t * 1.3],                   // down the inside to the bottom
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const cupMat = mat(color, { roughness: 0.45, side: THREE.DoubleSide });
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 36), cupMat));
+  if (drink) {
+    const yl = y0 + h * fill, k = (yl - y0) / h;
+    const rl = (rb - t) + ((r - t) - (rb - t)) * k - 0.002;
+    const surface = new THREE.Mesh(new THREE.CircleGeometry(rl, 32), DRINKS[drink]);
+    surface.rotation.x = -Math.PI / 2;
+    surface.position.y = yl;
+    g.add(surface);
+  }
+  if (handle) {
+    const R = h * 0.24;
+    const hd = new THREE.Mesh(new THREE.TorusGeometry(R, t * 0.6, 10, 20, Math.PI), cupMat);
+    hd.rotation.z = -Math.PI / 2; // the arc on the outside, standing up
+    hd.position.set((r + rb) / 2 - t * 0.3, 0, 0);
+    g.add(hd);
+  }
+  return shade(g);
 }
 function ball(r, color, extra) {
   return shade(new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat(color, extra)));
@@ -1028,10 +1088,11 @@ const DESKS = [
   for (const [lx, lz] of [[-1, -0.45], [1, -0.45], [-1, 0.45], [1, 0.45]]) at(cyl(0.05, 0.05, 0.8, 0xd9c8b4), lx, 0.4, lz, 0, g);
   at(rbox(1.1, 0.66, 0.08, 0.04, 0x40445a), 0, 1.3, 0.18, 0, g);
   at(cyl(0.04, 0.04, 0.3, 0x40445a), 0, 1.0, 0.18, 0, g);
-  const logo = new THREE.Mesh(new THREE.CircleGeometry(0.09, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  at(logo, 0, 1.3, 0.225, 0, g);
+  at(rbox(0.36, 0.025, 0.22, 0.012, 0x40445a), 0, 0.893, 0.18, 0, g);       // the stand's foot
+  const logo = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), new THREE.MeshBasicMaterial({ color: 0x6a6f88 })); // a light on the back (lit while typing)
+  at(logo, 0, 1.32, 0.221, 0, g);
   at(rbox(0.7, 0.04, 0.25, 0.02, 0xe9e4f0), 0, 0.9, -0.2, 0, g);       // keyboard
-  const mug = at(cyl(0.08, 0.07, 0.16, MUG_COLORS[i % MUG_COLORS.length]), 0.8, 0.96, -0.2, 0, g);
+  const mug = at(makeMug(0.08, 0.16, MUG_COLORS[i % MUG_COLORS.length], { drink: i % 3 === 1 ? 'coffee' : 'water' }), 0.8, 0.96, -0.2, 0.6 + i * 1.7, g);
   const codeTex = new THREE.CanvasTexture(codeCanvas);
   codeTex.colorSpace = THREE.SRGBColorSpace;
   codeTex.wrapT = THREE.RepeatWrapping;
@@ -1090,16 +1151,31 @@ let globe;
   const g = new THREE.Group();
   at(cyl(0.3, 0.38, 0.12, 0xc9976a), 0, 0.06, 0, 0, g);
   at(cyl(0.05, 0.05, 0.75, 0xc9976a), 0, 0.45, 0, 0, g);
-  const geo = new THREE.IcosahedronGeometry(0.55, 3);
-  const colors = [];
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const n = Math.sin(p.getX(i) * 5.1) + Math.sin(p.getY(i) * 4.3 + 1) + Math.sin(p.getZ(i) * 6.2 + 2);
-    const c = new THREE.Color(n > 0.6 ? 0x8fd18a : 0x7cc0ff);
-    colors.push(c.r, c.g, c.b);
+  // A smooth ball with a painted map: made-up continents (soft-edged, with a
+  // lighter coast), a sea that gets a touch deeper away from land, white caps.
+  const W = 512, H = 256, mc = document.createElement('canvas');
+  mc.width = W; mc.height = H;
+  const mg = mc.getContext('2d'), img = mg.createImageData(W, H);
+  const sea = new THREE.Color(0x8ccaff), deep = new THREE.Color(0x74b8f7), land = new THREE.Color(0x8fd18a), coast = new THREE.Color(0xc8e6a0), ice = new THREE.Color(0xf4f8ff), px = new THREE.Color();
+  for (let y = 0; y < H; y++) {
+    const lat = (0.5 - y / H) * Math.PI;
+    for (let x = 0; x < W; x++) {
+      const lon = (x / W) * Math.PI * 2;
+      const X = Math.cos(lat) * Math.cos(lon), Y = Math.sin(lat), Z = Math.cos(lat) * Math.sin(lon);
+      const n = Math.sin(X * 5.1) + Math.sin(Y * 4.3 + 1) + Math.sin(Z * 6.2 + 2) + 0.25 * Math.sin(X * 13 + Z * 11);
+      if (Math.abs(lat) > 1.32) px.copy(ice);
+      else if (n > 0.72) px.copy(land);
+      else if (n > 0.6) px.copy(coast);
+      else px.copy(sea).lerp(deep, Math.min(1, (0.6 - n) / 1.6));
+      const i = (y * W + x) * 4;
+      img.data[i] = px.r * 255; img.data[i + 1] = px.g * 255; img.data[i + 2] = px.b * 255; img.data[i + 3] = 255;
+    }
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  globe = shade(new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, flatShading: true })));
+  mg.putImageData(img, 0, 0);
+  const mapTex = new THREE.CanvasTexture(mc);
+  mapTex.colorSpace = THREE.SRGBColorSpace;
+  mapTex.anisotropy = 4;
+  globe = shade(new THREE.Mesh(new THREE.SphereGeometry(0.55, 48, 32), mat(0xffffff, { map: mapTex, roughness: 0.55 })));
   at(globe, 0, 1.35, 0, 0, g);
   const ring = shade(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.025, 8, 48), mat(0xc9976a)));
   ring.rotation.x = Math.PI / 2.6;
@@ -1222,7 +1298,7 @@ function updateBoard(dt) {
   at(cyl(0.32, 0.32, 0.05, 0xfffaf3), 6.55, 0.45, 0.9);                      // coffee table
   at(cyl(0.04, 0.04, 0.43, 0xd9c8b4), 6.55, 0.22, 0.9);
   at(cyl(0.18, 0.22, 0.03, 0xd9c8b4), 6.55, 0.015, 0.9);
-  at(cyl(0.07, 0.06, 0.13, 0xff9ec7), 6.45, 0.54, 0.85);                     // a mug
+  at(makeMug(0.07, 0.13, 0xff9ec7, { drink: 'tea' }), 6.45, 0.54, 0.85, 2.2);  // a mug of tea
 }
 
 // Test bench (shell commands that run tests): a signal tower shows the result
@@ -1290,11 +1366,18 @@ let mailFlag;
     at(ball(0.035, 0xc9976a), -6.0 + dx * 0.25, 0.62, 4.73);               // knob
   }
   at(rbox(0.5, 0.6, 0.45, 0.08, 0xff8f70), -6.3, 1.25, 4.3);
-  at(rbox(0.3, 0.06, 0.14, 0.02, 0x5b5470), -6.3, 1.3, 4.55);              // spout
-  at(rbox(0.36, 0.03, 0.2, 0.01, 0x5b5470), -6.3, 0.98, 4.55);             // drip tray
-  at(cyl(0.05, 0.045, 0.09, 0xffffff), -6.3, 1.04, 4.55);                  // a cup filling up
+  at(rbox(0.3, 0.06, 0.14, 0.02, 0x5b5470), -6.3, 1.3, 4.585);             // spout, out over the cup
+  at(rbox(0.36, 0.03, 0.15, 0.01, 0x5b5470), -6.3, 0.97, 4.605);           // drip tray, in front of the machine
+  at(makeMug(0.05, 0.09, 0xffffff, { drink: 'coffee', fill: 0.68, taper: 0.8 }), -6.3, 1.03, 4.605, -Math.PI / 2); // a cup filling up (on the tray, clear of the machine)
   at(new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: 0x6dffb3 })), -6.12, 1.45, 4.53);
-  at(cyl(0.08, 0.07, 0.16, 0xffffff), -5.6, 1.04, 4.3);
+  const button = cyl(0.03, 0.03, 0.02, 0xfff3e6);                           // the brew button
+  button.rotation.x = Math.PI / 2;
+  at(button, -6.22, 1.45, 4.53);
+  // a water tank on its side, see-through, about two-thirds full
+  at(new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.46, 0.34, 3, 0.03), new THREE.MeshStandardMaterial({ color: 0xe8f6ff, roughness: 0.1, transparent: true, opacity: 0.35, depthWrite: false })), -6.62, 1.19, 4.3);
+  at(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.31), DRINKS.water), -6.62, 1.115, 4.3);
+  at(rbox(0.13, 0.03, 0.36, 0.012, 0x5b5470), -6.62, 1.43, 4.3);             // its lid (no wider than the tank: clear of the machine)
+  at(makeMug(0.08, 0.16, 0xffffff, { drink: 'coffee' }), -5.6, 1.04, 4.3, 2.6); // a fresh one, by the machine
 }
 
 // Your desk
@@ -1515,7 +1598,7 @@ function makeCharacter({ shirt, hairColor }, scale = 1) {
   body.add(armL, armR, legL, legR);
   // Coffee: held by the right hand, which is too short to reach the mouth, so
   // the cup floats up to it for a sip (a cartoon cup), placed by pose('sip').
-  const cup = cyl(0.06, 0.05, 0.12, 0xffffff);
+  const cup = makeMug(0.06, 0.12, 0xffffff, { drink: 'coffee', fill: 0.7 });
   cup.visible = false;
   body.add(cup);
   const book = rbox(0.34, 0.26, 0.06, 0.02, 0xff8f70);
@@ -2953,10 +3036,24 @@ function renderCard() {
     (chips.length
       ? `<div class="chips">${chips.map(([name, n]) => `<span class="chip">${esc(name)}<b>×${n}</b></span>`).join('')}</div>`
       : `<div class="none">${T.card.noTools}</div>`) +
+    `<div class="acts">` +
     (diveDeskOf(a)
-      ? `<button class="dive">${a.activity === 'game' ? T.dive.peekBtn : T.dive.btn}</button>`
-      : `<button class="dive" disabled title="${esc(noDiveWhy(a))}">${T.dive.btn}</button><div class="none dive-why">${esc(noDiveWhy(a))}</div>`) +
-    (MINI ? '' : `<button class="dive possess">${esc(T.hall.possess)}</button>`);
+      ? a.activity === 'game' ? iconBtn('dive', 'peek', T.dive.peekBtn) : iconBtn('dive', 'dive', T.dive.btn)
+      : iconBtn('dive', 'dive', noDiveWhy(a), true)) +
+    (MINI ? '' : iconBtn('dive possess', 'possess', T.hall.possess)) +
+    `</div>`;
+}
+/** Line icons, each drawn centred on (12, 12) so they sit dead centre in their round buttons
+ *  (an emoji's glyph sits off the middle of its own box). */
+const ICONS = {
+  dive: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.5 14.5 19 19"/>',                                   // a magnifier
+  peek: '<ellipse cx="8" cy="12" rx="3.6" ry="4.6"/><ellipse cx="16" cy="12" rx="3.6" ry="4.6"/><circle cx="9" cy="13" r="1.3" fill="currentColor" stroke="none"/><circle cx="17" cy="13" r="1.3" fill="currentColor" stroke="none"/>', // two eyes, leaning in
+  possess: '<path d="M6 19.5V10.5a6 6 0 0 1 12 0v9l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="11" r="1" fill="currentColor" stroke="none"/>', // a little ghost
+};
+/** A small round icon button; the words are its tooltip. */
+function iconBtn(cls, icon, tip, disabled = false) {
+  return `<button class="${cls}" title="${esc(tip)}" aria-label="${esc(tip)}"${disabled ? ' disabled' : ''}>` +
+    `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[icon]}</svg></button>`;
 }
 
 function openCard(a) {
@@ -3720,7 +3817,12 @@ addEventListener('pointercancel', letGo);
 const sideBtn = document.getElementById('side-toggle');
 const sideModeBtn = document.getElementById('side-mode');
 const homeBtn = document.getElementById('home-view');
-homeBtn.addEventListener('click', () => homeView());
+const gearBtn = document.getElementById('gear'), gearMenu = document.getElementById('gear-menu');
+function closeGear() { gearMenu.hidden = true; gearBtn.classList.remove('open'); }
+gearBtn.addEventListener('click', () => { gearMenu.hidden = !gearMenu.hidden; gearBtn.classList.toggle('open', !gearMenu.hidden); });
+addEventListener('pointerdown', (e) => { if (!gearMenu.hidden && !e.target.closest('#gear-wrap')) closeGear(); }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGear(); });
+homeBtn.addEventListener('click', () => { closeGear(); homeView(); });
 function renderSideButton() {
   const other = agents.filter((a) => a.side !== shownSide);
   const waiting = other.filter((a) => a.wait).length + subs.filter((s) => s.side !== shownSide && s.wait).length;
@@ -3728,6 +3830,8 @@ function renderSideButton() {
   sideBtn.textContent = S.btn(shownSide === 0 ? S.back : S.front, other.length, waiting);
   sideBtn.title = S.hint;
   sideBtn.classList.toggle('alert', waiting > 0);
+  gearBtn.classList.toggle('alert', waiting > 0); // someone on the other side is waiting on you
+  gearBtn.title = gearBtn.ariaLabel = T.gear;
   sideModeBtn.textContent = SIDE_MODE === 'codex' ? S.modeCodex : S.modeAuto;
   sideModeBtn.title = S.modeHint;
   homeBtn.textContent = T.home.btn;
@@ -3744,7 +3848,7 @@ function refreshSideButton() {
     if (!waits(shownSide) && waits(1 - shownSide)) swapSides();
   }
 }
-sideBtn.addEventListener('click', () => startFlip(1));
+sideBtn.addEventListener('click', () => { closeGear(); startFlip(1); });
 sideModeBtn.addEventListener('click', () => {
   SIDE_MODE = SIDE_MODE === 'codex' ? 'auto' : 'codex';
   localStorage.setItem('officepals-side', SIDE_MODE);
@@ -4175,7 +4279,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, hall: () => ({ cam: hallCam }) }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, hall: () => ({ cam: hallCam }) }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
@@ -4642,7 +4746,7 @@ function frame(now = performance.now()) {
     const here = !!a && a.pos.distanceTo(d.spot) < 0.3;
     const on = here && a.activity === 'type', game = here && a.activity === 'game';
     gaming ||= game;
-    d.logo.material.color.set(on ? a.shirt : 0xffffff);
+    d.logo.material.color.set(on ? a.shirt : 0x6a6f88); // lights up in its colour while it types; quiet otherwise
     d.logo.scale.setScalar(on ? 1 + 0.15 * Math.sin(t * 6) : 1);
     d.screen.material.map = game ? gameTex : d.codeTex;
     d.screen.material.color.set(on || game ? 0xffffff : here ? 0xa8acc0 : 0x4a4f66);
