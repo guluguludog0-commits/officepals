@@ -381,7 +381,7 @@ function hands(vrm, name, t) {
   }
 }
 
-const HAPPY = new Set(['cheer', 'wave', 'chat']);
+const HAPPY = new Set(['cheer', 'chat']); // (not 'wave': the happy face shuts the eyes, and a whole office waving at you like that, staring, was eerie)
 const ANGRY = new Set(['steaming', 'strike']);
 // The figures bob up and down as a whole in most poses (fine for a round
 // little figure, odd for a person): the model stays on its feet, except

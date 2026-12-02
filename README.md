@@ -95,7 +95,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 **Turn the floor over.** The office's floor has a second office on its underside, and it isn't quite right: down there everything runs backwards. See for yourself: drag the view all the way up and keep pulling down (it resists a little, so turning the camera won't flip it by accident), and the whole floor turns over and the other office comes up. The little **⚙** by the buttons at the top has a flip too, and the setting for who works down there: whoever finds no seat on the front (the default), or Codex on the back and Claude Code on the front. A red dot on the ⚙ means someone on the other side is waiting on you.
 
-**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you step out, through your own eyes, into a corridor that never ends, doors on both sides as far as you can see. W/A/S/D or the arrow keys walk you about at a person's pace (scrolling works too), hold Shift to break into a run, drag to look around. Most doors are locked (walk into one and see what you hear); a few have light under them. Walk into one of those and it swings open onto… well, have a look. Some are mirrors. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home.
+**Step out of the door.** Double-click the office door (or use **🚪 Step outside** in its bubble) and you step out as yourself (the maid from the pink desk; V to see yourself from behind), through your own eyes, into a corridor that never ends, doors on both sides as far as you can see. W/A/S/D or the arrow keys walk you about at a person's pace (scrolling works too), hold Shift to break into a run, drag to look around. Most doors are locked (walk into one and see what you hear); a few have light under them. Walk into one of those and it swings open onto… well, have a look. Some are mirrors: walk up to one and there you are, sharp as a real mirror. The further you go, the stranger it gets. Esc, or **⬅ Back to the office**, takes you home, back to your desk.
 
 **Be you.** Double-click yourself at the pink desk (or the little 👻 in its bubble) and you're in your own body, right where you were sitting. Look down: your arms, your apron, your skirt. Walk the office (the furniture and your coworkers are in the way; they step aside), sit at a free desk, your own or the sofa (**E**), and out of the door (**E**) into the corridor, where a mirror shows you all of yourself. **V** switches to a view from behind you and back. Esc: back to the overview, and you go back to your desk.
 
@@ -269,7 +269,7 @@ npx officepals
 
 **把地板翻过来。** 办公室的地板背面还有一间办公室，而且有点“不对劲”：那里的一切都反着来，翻过去自己看吧：把视角拉到最高后继续用力往下拖（有一点阻力，转视角时不会误翻），整块地板就会翻过来，露出另一间。顶部按钮旁边那个小小的 **⚙** 里也能翻面，还能设置谁在背面办公：正面坐满了才去（默认），或者 Codex 在背面、Claude Code 在正面。⚙ 上出现小红点，就是另一面有人在等你。
 
-**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就以第一人称走进一条没有尽头的走廊，两边全是门，一眼望不到头。W/A/S/D 或方向键自由走动，节奏和真人走路一样（滚轮也行），按住 Shift 撒腿跑，拖动鼠标看四周。大多数门是锁着的（撞上去听听里面有什么动静），有几扇门缝下面透着光，走过去撞一下门就开了，里面是……自己看吧。还有几扇是镜子。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来。
+**走出门去。** 双击办公室的门（或用门气泡里的 **🚪 推门出去看看**），你就以自己的身体（粉色工位的女仆；按 V 从背后看自己）、第一人称走进一条没有尽头的走廊，两边全是门，一眼望不到头。W/A/S/D 或方向键自由走动，节奏和真人走路一样（滚轮也行），按住 Shift 撒腿跑，拖动鼠标看四周。大多数门是锁着的（撞上去听听里面有什么动静），有几扇门缝下面透着光，走过去撞一下门就开了，里面是……自己看吧。还有几扇是镜子，走近就能清清楚楚地照见自己。走得越远越不对劲。按 Esc 或点 **⬅ 回办公室** 回来，回到自己的工位。
 
 **变成你自己。** 双击坐在粉色工位上的你（或者她气泡里那个小小的 👻），你就进到自己的身体里，原来坐在哪就从哪起身。低头能看到自己的手臂、围裙和裙子。在办公室里随便走（桌椅、家具和同事都会挡路，同事会给你让开），走到空工位、自己的工位或沙发边按 **E** 坐下，走到门边按 **E** 推门出去；走廊里的镜子能把你整个人照出来。按 **V** 切到身后视角，再按一次切回来。按 Esc 回到俯视，你会回到自己的工位上继续干活。
 

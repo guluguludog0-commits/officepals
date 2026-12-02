@@ -3670,11 +3670,7 @@ function showBadge() {
  *  that has it centred just above them. */
 function placeBadge() {
   if (depthBadge.hidden) return;
-  if (document.body.classList.contains('roaming') || HALL.body) { // (being you: up top, out of the way of your feet)
-    depthBadge.classList.remove('stack');
-    Object.assign(depthBadge.style, { left: '50%', right: 'auto', bottom: 'auto', top: '104px', transform: 'translateX(-50%)', width: 'min(560px, calc(100% - 48px))' }); // (below the title and the totals)
-    return;
-  }
+  const beingYou = document.body.classList.contains('roaming') || HALL.body; // (being you: a small box at the bottom, in the middle)
   Object.assign(depthBadge.style, { top: '', transform: '' });
   const docH = innerHeight, docW = innerWidth;
   const bottomLeft = ['log', 'stats'].map((id) => document.getElementById(id).getBoundingClientRect())
@@ -3685,7 +3681,11 @@ function placeBadge() {
   const st = depthBadge.style;
   const gap = docW - left - rightGap;
   depthBadge.classList.toggle('stack', gap < 440);
-  if (gap >= 200) {
+  if (gap >= 200 && beingYou) {
+    // in the middle of the gap between the panels, level with their bottom edge
+    const w = Math.min(560, gap);
+    Object.assign(st, { left: `${left + (gap - w) / 2}px`, right: 'auto', bottom: '24px', width: `${w}px`, transform: '' });
+  } else if (gap >= 200) {
     // In the gap, level with the panels' bottom edge, never over the room.
     Object.assign(st, { left: `${left}px`, right: `${rightGap}px`, bottom: '24px', width: '', transform: '' });
   } else {
@@ -4042,7 +4042,8 @@ function buildHall() {
   };
   portalRT = new THREE.WebGLRenderTarget(360, 800);
   for (let i = 0; i < 4; i++) {
-    const m = new Reflector(G.mirror, { textureWidth: 512, textureHeight: 1024, clipBias: 0.003, color: 0xc9ced8 });
+    const pr = Math.min(2, devicePixelRatio || 1); // (sharp: about as many pixels as the mirror covers on screen up close)
+    const m = new Reflector(G.mirror, { textureWidth: Math.round(760 * pr), textureHeight: Math.round(1800 * pr), clipBias: 0.003, color: 0xb9bdc4, multisample: 4 });
     m.camera.layers.enable(TP_LAYER); // (in a mirror you see all of yourself)
     m.visible = false;
     MIRRORS.push(m);
@@ -4176,7 +4177,14 @@ function leaveHall(through) {
   flashOnce();
   HALL.on = false;
   depthBadge.hidden = true;
-  if (HALL.body) return backFromHall(through); // (you, in your body: back into the office, by its door)
+  if (HALL.body && !HALL.fromDesk) return backFromHall(through); // (you, in your body: back into the office, by its door)
+  if (HALL.fromDesk) { // (went out from the overview: back to your desk, back to work)
+    HALL.body = HALL.fromDesk = false;
+    officeRoom.add(me.ch.root);
+    me.ch.root.position.copy(ME_SPOT);
+    me.ch.root.rotation.y = Math.PI;
+    Object.assign(me, { sitK: 1, act: 'type', until: me.t + 20, lookYaw: null });
+  }
   doorTrip = { t: 0, out: false, from: overviewPose(1.9), to: overviewPose(), through };
 }
 function updateDoorTrip(dt) {
@@ -4188,6 +4196,8 @@ function updateDoorTrip(dt) {
     if (k >= 1) {
       flashOnce();
       doorTrip = null;
+      // it's you who goes out (not a camera with no one behind it), back at your desk after
+      if (me.ch.vrm) { if (!hallScene) buildHall(); ensureFirstPerson(); HALL.body = true; HALL.fromDesk = true; hallScene.add(me.ch.root); }
       startHallHere();
     }
   } else {
@@ -4212,6 +4222,7 @@ function startHallHere() {
   const home = hallDoor(0, 1);
   if (home) { home.open = 1; home.want = 1; } // (it shuts once you're out)
   if (HALL.body) placeBody(0);
+  steady.y = null;
   placeHallCam(0, true);
   hallBadgeSaid = '';
   hallBadge();
@@ -4352,7 +4363,7 @@ function placeHallCam(dt, snap = false) {
   if (HALL.body) {
     const fx = Math.sin(HALL.yaw), fz = -Math.cos(HALL.yaw);
     if (!HALL.third) {
-      bodyEye(eyeAt);
+      steadyEye(eyeAt, fx, fz, dt, Math.hypot(HALL.vx, HALL.vz), HALL.rush);
       hallCam.position.copy(eyeAt).add(eyeTmp.set(fx, 0, fz).multiplyScalar(lean(HALL.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -HALL.pitch), 0));
       hallCam.rotation.set(HALL.pitch, -HALL.yaw, 0, 'YXZ');
     } else behindYou(hallCam, me.ch.root.position, fx, fz, HALL.pitch, -HALL_W / 2 + 0.2, HALL_W / 2 - 0.2, -1e9, 1e9);
@@ -4556,6 +4567,7 @@ function startRoam() {
     seat: { spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } } });
   me.lookYaw = null;
   me.sitK = 1;
+  steady.y = null;
   document.body.classList.add('roaming');
   flashOnce();
   roamBadge();
@@ -4588,6 +4600,7 @@ function outOfTheDoor() {
   ROAM.on = false;
   roamKeys.clear();
   HALL.body = true;
+  HALL.fromDesk = false;
   hallScene.add(me.ch.root);
   flashOnce();
   startHallHere();
@@ -4600,6 +4613,7 @@ function backFromHall(through) {
   Object.assign(ROAM, { on: true, yaw: Math.PI / 2, pitch: -0.15, vx: 0, vz: 0, push: 0, seat: null, standing: false, said: '', line: through ? T.hall.backAgain : null, hold: performance.now() + 3000 });
   me.ch.root.rotation.y = ROAM.yaw;
   me.sitK = 0;
+  steady.y = null;
   ROAM.obstacles = roamObstacles();
   roamBadge();
 }
@@ -4612,6 +4626,26 @@ function bodyEye(out) {
   if (l && r) out.copy(l.getWorldPosition(out)).add(r.getWorldPosition(eyeTmp)).multiplyScalar(0.5);
   else h.getNormalizedBoneNode('head').getWorldPosition(out).add(eyeTmp.set(0, 0.07, 0));
   return me.ch.root.parent.worldToLocal(out);
+}
+/** The camera's eyes while you're you: over your feet, facing where you face, at
+ *  your eye height. Not stuck to the model's head: its walk sways and bounces, and
+ *  that shook the view. Only a gentle footstep rise and fall, like the corridor's. */
+const steady = { y: null, f: 0, step: 0 };
+function steadyEye(out, fx, fz, dt, speed, rush) {
+  bodyEye(out);
+  const p = me.ch.root.position;
+  const along = (out.x - p.x) * fx + (out.z - p.z) * fz;         // (how far in front of your feet the eyes are)
+  const moving = speed > 0.15;
+  if (steady.y === null || dt === 0) { steady.y = out.y; steady.f = along; }
+  else {
+    const k = 1 - Math.exp(-dt * (moving ? 1 : 6));                // walking: held level; standing still or sitting down: follows
+    steady.y += (out.y - steady.y) * k;
+    steady.f += (along - steady.f) * k;
+  }
+  if (moving) steady.step += dt * Math.PI * (1.9 + 1.0 * rush);
+  else steady.step += (Math.round(steady.step / Math.PI) * Math.PI - steady.step) * (1 - Math.exp(-dt * 8));
+  const bob = (Math.abs(Math.sin(steady.step)) - 0.6) * (0.02 + 0.01 * rush) * Math.min(1, speed / 1.5);
+  return out.set(p.x + fx * steady.f, steady.y + bob, p.z + fz * steady.f);
 }
 /** Looking down, the head bends forward over the chest (so you see your legs and feet, not your collar). */
 const lean = (pitch) => 0.05 + 0.37 * Math.min(1, Math.max(0, -pitch) / 1.5) ** 1.5; // (all the way down: bent over, eyes past the chest)
@@ -4684,7 +4718,7 @@ function updateRoam(dt) {
   Agent.prototype.pose.call(me, anim, dt);
   // the camera: your eyes, or from behind
   if (!ROAM.third) {
-    bodyEye(eyeAt);
+    steadyEye(eyeAt, Math.sin(ROAM.yaw), Math.cos(ROAM.yaw), dt, Math.hypot(ROAM.vx, ROAM.vz), Math.min(1, Math.max(0, (Math.hypot(ROAM.vx, ROAM.vz) - ROAM_WALK * 1.05) / (ROAM_RUN - ROAM_WALK * 1.05))));
     roamCam.position.copy(eyeAt).add(eyeTmp.set(Math.sin(ROAM.yaw), 0, Math.cos(ROAM.yaw)).multiplyScalar(lean(ROAM.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -ROAM.pitch), 0));
     roamCam.rotation.set(ROAM.pitch, ROAM.yaw + Math.PI, 0, 'YXZ');
   } else behindYou(roamCam, p, Math.sin(ROAM.yaw), Math.cos(ROAM.yaw), ROAM.pitch, ROOM_MIN_X + 0.1, ROOM_MAX_X + 2, ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2);
@@ -4733,6 +4767,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('pointerup', () => { ROAM.drag = null; });
 
 function updateMe(dt) {
+  me.ch.root.visible = !EGG.wave || ROAM.on || HALL.body; // (level 9: they've spotted you, the one looking in: your desk down here is empty)
   if (ROAM.on || HALL.body) return; // (you're in there yourself: see "Being you")
   me.t += dt;
   if (me.t > me.until) {
