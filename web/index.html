@@ -306,6 +306,7 @@
 // offline and loads nothing from third parties.
 const THREE = await import('three');
 const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
+const { dressUp } = await import('/characters.js'); // anime-style coworkers over the little figures
 
 // ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
 const LANG = (() => {
@@ -1735,6 +1736,7 @@ class Agent {
   constructor({ name, color, look, home, homeFace = 0, project, sub = false }) {
     Object.assign(this, { name, shirt: color, hair: look?.hairColor, project, home, homeFace, sub, t: Math.random() * 10 });
     this.ch = makeCharacter({ shirt: color, ...look }, sub ? 0.58 : 1);
+    dressUp(this.ch, { shirt: color, sub }); // (characters.js: everyone, helpers too)
     this.pos = home.clone();
     this.ch.root.position.copy(this.pos);
     this.facing = homeFace;
@@ -1917,6 +1919,7 @@ class Agent {
     }
     // Red in the face when angry.
     headMat.color.lerp(name === 'steaming' || name === 'strike' ? HOT_FACE : SKIN_C, 1 - Math.exp(-dt * 3));
+    this.ch.sync?.(dt, name, sit); // a model worn over the figure follows its pose (characters.js)
   }
 
   async goTo(spot, face) {
@@ -2277,6 +2280,7 @@ class Agent {
     clearTimeout(this.walkTimer);
     if (!quiet && this.side === shownSide) puff(this.pos);
     this.ch.root.removeFromParent();
+    this.ch.undress?.();
     this.tag.element.remove();
     if (this.sign) this.sign.removeFromParent();
     for (const list of [agents, subs]) if (list.includes(this)) list.splice(list.indexOf(this), 1);

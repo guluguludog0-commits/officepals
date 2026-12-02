@@ -101,7 +101,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 | Part | What you see | What it tells you |
 | --- | --- | --- |
-| **Coworkers** | each session is a coworker, named after its conversation | how many sessions are open, and which task each is |
+| **Coworkers** | each session is an anime-style coworker (five looks; a helper it sends out wears its look, smaller), named after its conversation | how many sessions are open, and which task each is |
 | **Where they work** | test bench, mailbox, box pile, bookshelf, globe, their own desk (table above) | what kind of work it's doing, without reading a command |
 | **Label over its head** | name, the step it's on, how long this turn has run | how far along it is, and whether it's taking long |
 | **Waiting on you** | it pops up at your desk and waves; sweats, steams, then goes on strike after 3 minutes | someone is stuck on you, more visibly the longer it waits |
@@ -176,7 +176,8 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 ### Credits
 
 - Inspired by [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents), which first turned coding agents into office characters.
-- Built with [three.js](https://threejs.org/).
+- Built with [three.js](https://threejs.org/) and [three-vrm](https://github.com/pixiv/three-vrm) (MIT, pixiv).
+- The coworkers are pixiv's VRoid sample avatars: AvatarSample A, B, K and M (VRoid Studio presets, free for commercial use and redistribution) and Sendagaya Shino (CC0), shrunk for the office. They are not under this project's MIT license; their terms are in [web/models/LICENSE.md](web/models/LICENSE.md).
 
 ---
 
@@ -271,7 +272,7 @@ npx officepals
 
 | 部分 | 你看到的 | 实际告诉你什么 |
 | --- | --- | --- |
-| **小人** | 每个会话是办公室里的一个同事，头顶写着会话名字 | 现在开着几个会话，各是哪个任务 |
+| **同事** | 每个会话是办公室里的一位二次元同事（共 5 种形象；它派出去的小助手穿同款、小一号），头顶写着会话名字 | 现在开着几个会话，各是哪个任务 |
 | **走到哪里干活** | 测试台、邮筒、纸箱堆、书架、地球仪、自己的工位（见上表） | 它在干哪一类活，看位置就懂，不用读命令 |
 | **头顶标签** | 名字、当前在做的那一步、这一轮干了多久 | 进度到哪了，是不是跑得太久了 |
 | **等你** | 需要你批准或回答时，它瞬间出现在你的工位旁挥手；越等越着急，3 分钟后举牌罢工 | 有人卡在你这里了，等得越久越显眼 |
@@ -321,6 +322,12 @@ Claude Code / Codex ──hooks──▶ 中转脚本（node，后台运行）�
 
 各版本的改动见 [CHANGELOG.md](CHANGELOG.md)。
 
+### 致谢
+
+- 灵感来自 [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents)，它最早把编程 Agent 变成了办公室里的角色。
+- 用 [three.js](https://threejs.org/) 和 [three-vrm](https://github.com/pixiv/three-vrm)（MIT，pixiv）做成。
+- 同事们是 pixiv 的 VRoid 官方样板角色：AvatarSample A、B、K、M（VRoid Studio 预设，可免费商用和再分发）和 Sendagaya Shino（CC0），为办公室做了压缩。它们不适用本项目的 MIT 许可，各自的条款见 [web/models/LICENSE.md](web/models/LICENSE.md)。
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the character models in `web/models/` (see [web/models/LICENSE.md](web/models/LICENSE.md)).

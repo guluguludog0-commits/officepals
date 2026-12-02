@@ -10,6 +10,7 @@
     "bin/",
     "src/",
     "web/",
+    "!web/_try/",
     "LICENSE",
     "README.md",
     "CHANGELOG.md"
