@@ -176,7 +176,7 @@ final class ClosureButton: NSButton {
 
 // MARK: - The app
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate,
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate,
   NSWindowDelegate, UNUserNotificationCenterDelegate {
   private var statusItem: NSStatusItem!
   private var server: Process?
@@ -184,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private var mini: MiniPanel?
   private var miniContent: MiniContent?
   private var office: NSWindow?
+  private var wentFull = false // (full screen because you stepped into your assistant: undone when you step out)
   /// The office page. There is one, and it moves between the mini window and
   /// the full office, so both always show the same office (two pages would
   /// each run their own: who is having coffee, who dozes off).
@@ -353,6 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     cfg.mediaTypesRequiringUserActionForPlayback = []
     let web = WKWebView(frame: .zero, configuration: cfg)
     web.navigationDelegate = self
+    web.uiDelegate = self // (lets the page take the mouse to look round: see the pointer lock below)
     web.setValue(false, forKey: "drawsBackground")
     if #available(macOS 13.3, *) { web.isInspectable = true }
     web.load(URLRequest(url: URL(string: OFFICE + query)!))
@@ -770,6 +772,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       switchToMini()
     case "showOffice":
       switchToOffice()
+    case "fullscreen":
+      // stepping into your assistant fills the screen (the mouse looks round and
+      // can't run off the window); back to the overview, back to a window
+      guard let o = office, o.isVisible else { break }
+      let on = msg["on"] as? Bool ?? false, isFull = o.styleMask.contains(.fullScreen)
+      if on && !isFull { wentFull = true; o.toggleFullScreen(nil) }
+      else if !on && isFull && wentFull { wentFull = false; o.toggleFullScreen(nil) }
     default:
       break
     }
@@ -799,6 +808,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   // A (re)loaded page starts in the layout of the window it's in.
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { applyMode() }
+
+  // Looking round as in a game: the page locks the pointer to the view. WebKit asks
+  // its UI delegate first, through methods it hasn't made public (older and newer
+  // WebKit); with no answer the page never gets the mouse. (Esc gives it back.)
+  @objc(_webViewRequestPointerLock:)
+  func webViewRequestPointerLock(_ webView: WKWebView) {
+    let allow = NSSelectorFromString("_didAllowPointerLock")
+    if webView.responds(to: allow) { webView.perform(allow) }
+  }
+  @objc(_webViewDidRequestPointerLock:completionHandler:)
+  func webViewDidRequestPointerLock(_ webView: WKWebView, completionHandler: @escaping (Bool) -> Void) {
+    completionHandler(true)
+  }
 
   // A page that fails to load (the office restarting): try again shortly.
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

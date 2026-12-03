@@ -14,12 +14,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from '/vendor/three/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '/vendor/three-vrm/three-vrm.module.js';
 
-/** pixiv's VRoid sample avatars: A, B, K, M (VRoid Studio presets, free to
- *  use commercially, may be redistributed, no credit needed), Sendagaya
- *  Shino (CC0), and teoteome's short-haired girl (CC0). */
-export const VRM_MODELS = ['AvatarSample_A', 'Sendagaya_Shino', 'AvatarSample_B', 'AvatarSample_K', 'AvatarSample_M', 'Teo_Shortcut'];
-/** You, at your own desk (teoteome's maid, CC0): never handed out to a session. */
-export const ME_MODEL = 'Teo_Maid';
+/** pixiv's VRoid sample avatars A, B, K (VRoid Studio presets, free to use
+ *  commercially, may be redistributed, no credit needed), Sendagaya Shino
+ *  (CC0), and teoteome's short-haired girl and long-haired maid (CC0). */
+export const VRM_MODELS = ['AvatarSample_A', 'Sendagaya_Shino', 'AvatarSample_B', 'AvatarSample_K', 'Teo_Maid', 'Teo_Shortcut'];
+/** Your assistant, at your desk (pixiv's AvatarSample_M, the blue-and-white
+ *  maid): never handed out to a session. */
+export const ME_MODEL = 'AvatarSample_M';
 const BASE = '/models/'; // (shrunk with scripts/compress-vrm.mjs: textures ≤1024 px, no morph normals)
 
 const HEIGHT = 1.62;          // as tall as the little figures, give or take
@@ -255,18 +256,53 @@ function reach(m, dt, ch, side, pivot, L, goal = null, pull = 0, poleHint = null
 // (hair left out): how far the chest and belly come forward, how far back the
 // back goes, how wide the body is, and where the face is. Kept relative to the
 // chest and head bones, so they move with a lean or a nod.
-const RC = new THREE.Raycaster();
 function measure(ch, m) {
   const vrm = m.vrm;
   const meshes = [];
   vrm.scene.traverse((o) => { if (o.isMesh && !/hair|ahoge/i.test(o.name + ' ' + (o.parent?.name ?? '')) && !(o.material?.name && /hair/i.test(o.material.name))) meshes.push(o); });
   ch.root.updateMatrixWorld(true);
-  const w = (x, y, z) => ch.body.localToWorld(V().set(x, y, z));
+
+  // Every vertex where it is now (skinned), in the body's frame, once; then a ray
+  // straight along an axis is a flat point-in-triangle test across the triangles.
+  // (Hundreds of rays through skinned meshes took seconds, and froze the page
+  // whenever someone new came in; this gives the same hits in a blink.)
+  const toBody = new THREE.Matrix4().copy(ch.body.matrixWorld).invert(), mm = new THREE.Matrix4();
+  let count = 0, tris = 0;
+  for (const o of meshes) { const g = o.geometry; count += g.attributes.position.count; tris += g.index ? g.index.count : g.attributes.position.count; }
+  const P = new Float32Array(count * 3), I = new Uint32Array(tris), pv = V();
+  let k = 0, t = 0;
+  for (const o of meshes) {
+    const g = o.geometry, n = g.attributes.position.count, base = k / 3;
+    if (g.index) for (let i = 0; i < g.index.count; i++) I[t++] = base + g.index.getX(i);
+    else for (let i = 0; i < n; i++) I[t++] = base + i;
+    mm.multiplyMatrices(toBody, o.matrixWorld);
+    for (let i = 0; i < n; i++, k += 3) {
+      o.getVertexPosition(i, pv).applyMatrix4(mm);
+      P[k] = pv.x; P[k + 1] = pv.y; P[k + 2] = pv.z;
+    }
+  }
   const hit = (from, dir) => {
-    RC.set(w(...from), V().set(...dir).transformDirection(ch.body.matrixWorld));
-    RC.far = 4;
-    const h = RC.intersectObjects(meshes, false)[0];
-    return h ? ch.body.worldToLocal(h.point.clone()) : null;
+    const ax = dir[0] ? 0 : 2, s = -(dir[0] || dir[2]); // the axis it runs along; s = +1: from the + side (the hit is the biggest value)
+    const ox = ax === 0 ? 2 : 0, u = from[ox], y = from[1];
+    let best = -Infinity;
+    for (let i = 0; i < t; i += 3) {
+      const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+      const ay = P[a + 1], by = P[b + 1], cy = P[c + 1];
+      if ((ay > y && by > y && cy > y) || (ay < y && by < y && cy < y)) continue;
+      const au = P[a + ox], bu = P[b + ox], cu = P[c + ox];
+      if ((au > u && bu > u && cu > u) || (au < u && bu < u && cu < u)) continue;
+      // barycentric weights of (u, y) in the triangle, flat
+      const d = (by - cy) * (au - cu) + (cu - bu) * (ay - cy);
+      if (Math.abs(d) < 1e-12) continue;
+      const wa = ((by - cy) * (u - cu) + (cu - bu) * (y - cy)) / d, wb = ((cy - ay) * (u - cu) + (au - cu) * (y - cy)) / d, wc = 1 - wa - wb;
+      if (wa < 0 || wb < 0 || wc < 0) continue;
+      const v = s * (wa * P[a + ax] + wb * P[b + ax] + wc * P[c + ax]);
+      if (v > best) best = v;
+    }
+    if (best === -Infinity || s * best > 4) return null;
+    const out = V().set(...from);
+    out.setComponent(ax, s * best);
+    return out;
   };
   const sh = bodyPos(bone(vrm, 'leftUpperArm'), ch.body, V()).y, hips = bodyPos(bone(vrm, 'hips'), ch.body, V()).y;
   const chestY = sh - 0.1, bellyY = hips + 0.12;
@@ -404,18 +440,29 @@ function sync(ch, dt, name, sit, desk) {
   m.last.copy(pos);
   const dist = moved.length();
   fw.set(Math.sin(ch.root.rotation.y), 0, Math.cos(ch.root.rotation.y));
-  const dirSign = moved.dot(fw) >= 0 ? 1 : -1;                     // (a moonwalk on the back of the floor)
+  // stepping backwards only when clearly going backwards (a moonwalk on the back of the
+  // floor); a step to the side is walked forwards, not flicked to and fro
+  const fwdPart = moved.dot(fw);
+  if (fwdPart < -0.5 * dist) m.back = true; else if (fwdPart > -0.2 * dist) m.back = false;
+  const dirSign = m.back ? -1 : 1;
   const sp = dt > 0 ? Math.min(6, dist / dt) : 0;
   m.speed += (sp - m.speed) * (1 - Math.exp(-dt * 8));
   const walking = (name === 'walk' || name === 'run') && m.speed > 0.15;
   m.walk += ((walking ? 1 : 0) - m.walk) * (1 - Math.exp(-dt * (walking ? 6 : 4)));
-  m.phase += (dist / (STEP * ch.root.scale.x)) * Math.PI * dirSign;
-  const W = ease(Math.min(1, m.walk)), run = name === 'run' ? 1 : 0;
+  // walk ↔ run blends over a moment (a hard switch, flicking at the edge, looked jerky)
+  m.run = (m.run ?? 0) + ((name === 'run' ? 1 : 0) - (m.run ?? 0)) * (1 - Math.exp(-dt * 4));
+  // a run takes longer strides, not just quicker ones: about two steps a second
+  // walking, three running, as people do
+  // (never quicker than a person steps, however fast the ground goes by: out in the
+  // corridor you cover it far quicker than legs could, and stepping to match was frantic)
+  const stepsNow = dist / (STEP * (1 + 0.6 * m.run) * ch.root.scale.x), stepsMax = (2.2 + 1.0 * m.run) * dt;
+  m.phase += Math.min(stepsNow, stepsMax) * Math.PI * dirSign;
+  const W = ease(Math.min(1, m.walk)), run = ease(m.run);
   const ph = m.phase;
 
   // ── Height: on the chair, no bouncing, a gentle rise and fall walking ──
   const bob = BOUNCY.has(name) ? 0 : ch.body.position.y - SIT_LIFT * sit; // what the figure bobs: cancel it
-  const walkBob = (0.02 + 0.03 * run) * Math.cos(2 * ph) * W;
+  const walkBob = (0.01 + 0.015 * run) * Math.cos(2 * ph) * W;    // (a gentle rise and fall, not a bounce)
   m.holder.position.y = sit * (SEAT_HIPS - SIT_LIFT - m.hipY) - bob + walkBob;
   m.shades.visible = ch.shades.visible;
 
@@ -471,9 +518,12 @@ function sync(ch, dt, name, sit, desk) {
     const r = reach(m, dt, ch, side, pivot, L, side === 'right' ? G.R : G.L, G.pull ?? 0, side === 'right' ? G.poleR : G.poleL);
     if (W > 0.01) {
       // swinging against the legs; a runner's arms bend at the elbow and pump
-      const swing = -(0.3 + 0.3 * run) * Math.sin(ph + off);
+      // (seen through your own eyes: a smaller swing, the forearms kept low, so they
+      // don't keep flashing up into the bottom of the view)
+      const A = ch.calmArms ? 0.45 : 1;
+      const swing = -(0.3 + 0.3 * run) * A * Math.sin(ph + off);
       const out = side === 'right' ? -1 : 1;
-      const wUp = swingDir(swing, out * 0.2, V()), wFore = swingDir(swing + 0.25 + 1.2 * run, out * 0.12, V());
+      const wUp = swingDir(swing, out * 0.2, V()), wFore = swingDir(swing + 0.25 + 1.2 * run * (ch.calmArms ? 0.4 : 1), out * 0.12, V());
       setArm(vrm, side, r.up.lerp(wUp, W).normalize(), r.fore.lerp(wFore, W).normalize());
     } else setArm(vrm, side, r.up, r.fore);
   }

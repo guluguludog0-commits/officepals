@@ -76,6 +76,8 @@
   /* A small gear: the view and the floor's other side live in its menu, out of the way. */
   #gear-wrap { position: relative; display: inline-block; }
   body.roaming #log { display: none; }
+  body.looking, body.looking * { cursor: none !important; } /* (the view has the mouse: no pointer; ⌘ brings it back) */
+  body.looking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.85); box-shadow: 0 0 0 1px rgba(60,40,90,0.35); pointer-events: none; z-index: 50; } /* (the view has the mouse: what you'd click) */
   body.roaming #approvals { opacity: 0.55; }
   #title #gear { position: relative; width: 23px; padding: 0; color: #b3a6dd; opacity: 0.7; }
   #title #gear svg { display: block; }
@@ -337,7 +339,7 @@
 // offline and loads nothing from third parties.
 const THREE = await import('three');
 const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
-const { dressUp, ME_MODEL } = await import('/characters.js'); // anime-style coworkers over the little figures (and you)
+const { dressUp, ME_MODEL, VRM_MODELS } = await import('/characters.js'); // anime-style coworkers over the little figures (and you)
 
 // ── Language: ?lang=en|zh, then the toggle's saved choice, then the browser ──
 const LANG = (() => {
@@ -372,7 +374,7 @@ const STRINGS = {
       mail: ['📮 邮筒', '提交代码（git）', 'Agent 用 git 提交、推送、查看改动时，会来邮筒投信，邮筒的小红旗会竖起来。'],
       boxes: ['📦 纸箱堆', '安装依赖', 'Agent 安装依赖包（npm install、pip install 等）时，会来这里搬箱子。'],
       desk: ['💻 工位', '写代码、想问题', '每个 Agent 有自己的工位：改代码、写文件时坐在这里打字，屏幕亮起来、代码在滚；想下一步时也坐在这里。闲着的时候，它多半就坐在工位上玩手机摸鱼，或者偷偷用电脑打游戏（屏幕上是游戏画面）。'],
-      you: ['🎀 你的工位', '谁在等你', 'Agent 需要你批准或回答问题时，会瞬间出现在这里挥手：20 秒冒汗，1 分钟冒蒸汽，3 分钟罢工。有人等你时台灯会亮。看到这里有人，就回终端处理一下吧。'],
+      you: ['🎀 你的工位', '谁在等你', '你的助理平时坐在这里替你守着（双击她就能附身，在办公室里走走）。Agent 需要你批准或回答问题时，会瞬间出现在这里挥手：20 秒冒汗，1 分钟冒蒸汽，3 分钟罢工。有人等你时台灯会亮。看到这里有人，就回终端处理一下吧。'],
       coffee: ['☕ 咖啡角', '休息区', '一轮工作做完、等你下一个指令时，Agent 会来喝咖啡，有时找同事聊天。在这里的都是闲着的，可以给它派新活了。'],
       sofa: ['🛋 沙发', '窝着玩手机', '空闲的同事偶尔会来窝着玩一会儿手机，一次只坐一个人。工位坐满时，多出来的同事也会坐在这里看资料。'],
       window: ['🪟 窗边', '伸个懒腰', '空闲的同事会来窗边伸懒腰。窗外的天色跟着办公室的时间变化，有白天也有黑夜。'],
@@ -414,7 +416,7 @@ const STRINGS = {
       out: '🚪 推门出去看看', back: '⬅ 回办公室（Esc）', home: '你的办公室',
       head: (m) => `🚪 走廊 · 已走 ${m} 米`,
       lines: [
-        '门外是一条走廊，两头都看不到尽头。W/A/S/D 或方向键走（滚轮也行），按住 Shift 跑，拖动看四周。',
+        '门外是一条走廊，两头都看不到尽头。W/A/S/D 或方向键走（滚轮也行），按住 Shift 跑，移动鼠标看四周（⌘ 或 Esc 放开鼠标）。',
         '这条走廊……好像比整栋楼还长。',
         '每隔几扇门，门缝下面就漏出一点光。',
         '灯开始一闪一闪。',
@@ -430,13 +432,16 @@ const STRINGS = {
       peek: '门开了，里面是……你的办公室？再点一下走进去。', homeOpen: '这是你的办公室。再点一下回去。',
       backAgain: '🌀 ……又回到了办公室。',
       run: '🏃 跑起来！灯一盏一盏地从头顶飞过去。',
-      mirror: '🪞 一面镜子。镜子里的你也在看你。',
+      mirror: '🪞 一面镜子。镜子里的助理也在看着你。对着它按 E，也许能走进去？',
+      mirrorWho: '🪞 一面镜子。镜子里的人……原来这次的你，是这个样子。对着它按 E，也许能走进去？',
+      glassIn: '🪞 你穿过了镜子。这边的一切都是反的……现在撞向任何一面镜子，都能穿过去。',
+      glassOn: '🪞 又穿过一面镜子。',
       bump: '撞墙了。走廊比你想象的窄。',
     },
     roam: {
-      possess: '👻 回到自己身上，在办公室里走走', head: '👻 你在自己身体里',
-      hello: '低头看看？W/A/S/D 走，拖动看四周，Shift 跑，E 坐下 / 开门，V 换第三人称。',
-      hint: 'W/A/S/D 走，拖动看四周，Shift 跑；走到椅子、沙发或门边按 E。',
+      possess: '👻 附身到助理身上，在办公室里走走', head: '👻 你附身在助理身上',
+      hello: '低头看看？移动鼠标看四周，W/A/S/D 走，Shift 跑，E 坐下 / 开门，V 换第三人称；⌘ 或 Esc 放开鼠标，点画面接着看。',
+      hint: 'W/A/S/D 走，移动鼠标看四周，Shift 跑；走到椅子、沙发或门边按 E。⌘ 或 Esc 放开鼠标',
       sit: { desk: 'E 坐到这个工位上', mine: 'E 坐回你的工位', sofa: 'E 坐到沙发上' },
       stand: '坐着呢。E 站起来，或者直接走开。', door: 'E 推门出去',
       out: '⏏ 回到俯视（Esc）', third: '🧍 第三人称（V）', first: '👀 第一人称（V）',
@@ -498,7 +503,7 @@ const STRINGS = {
       mail: ['📮 Mailbox', 'Git', 'Committing, pushing, looking at changes: agents post a letter here, and the little red flag goes up.'],
       boxes: ['📦 Box pile', 'Installing packages', 'Installing dependencies (npm install, pip install, …): agents carry a box from here.'],
       desk: ['💻 Desk', 'Writing code, thinking', 'Every agent has its own desk: it types here while it edits code or writes files (the screen lights up, code scrolls), and thinks here about what to do next. When it has nothing to do, it\'s most likely here too, on its phone or sneaking a game on the computer (you\'ll see the game on its screen).'],
-      you: ['🎀 Your desk', 'Who needs you', 'When an agent needs your approval or an answer, it pops up here and waves: sweats after 20 s, steams after a minute, goes on strike after 3. The lamp lights up while someone waits. Anyone here? Answer them in your terminal.'],
+      you: ['🎀 Your desk', 'Who needs you', 'Your assistant minds it for you (double-click her to step into her and walk the office). When an agent needs your approval or an answer, it pops up here and waves: sweats after 20 s, steams after a minute, goes on strike after 3. The lamp lights up while someone waits. Anyone here? Answer them in your terminal.'],
       coffee: ['☕ Coffee corner', 'Taking a break', 'Done with a turn and waiting for your next prompt, agents have a coffee here, sometimes a chat. Whoever is here is free for a new task.'],
       sofa: ['🛋 Sofa', 'Phone time', 'Now and then an idle coworker curls up here with its phone, one at a time. When all desks are taken, one more coworker works here, reading.'],
       window: ['🪟 Window', 'A stretch', 'Idle coworkers come for a stretch by the window. The sky outside follows the office clock, day and night.'],
@@ -540,7 +545,7 @@ const STRINGS = {
       out: '🚪 Step outside', back: '⬅ Back to the office (Esc)', home: 'Your office',
       head: (m) => `🚪 The corridor · ${m} m walked`,
       lines: [
-        'Outside the door: a corridor, no end in sight either way. W/A/S/D or the arrows to walk (or scroll), hold Shift to run, drag to look round.',
+        'Outside the door: a corridor, no end in sight either way. W/A/S/D or the arrows to walk (or scroll), hold Shift to run, move the mouse to look round (⌘ or Esc frees it).',
         'This corridor is... longer than the building?',
         'Every few doors, light leaks out from under one.',
         'The lights start to flicker.',
@@ -556,13 +561,16 @@ const STRINGS = {
       peek: 'It opens onto... your office? Click again to step in.', homeOpen: 'Your office. Click again to go back in.',
       backAgain: '🌀 ...and you are back in the office.',
       run: '🏃 Run! The lights fly past overhead, one after another.',
-      mirror: '🪞 A mirror. The you in it looks back.',
+      mirror: '🪞 A mirror. Your assistant in it looks back at you. Press E facing it: maybe you can step in?',
+      mirrorWho: '🪞 A mirror. So that\'s who you are this time. Press E facing it: maybe you can step in?',
+      glassIn: '🪞 You stepped through the mirror. Everything here is the wrong way round… now walk into any mirror and you\'re through.',
+      glassOn: '🪞 Through another mirror.',
       bump: 'Wall. The corridor is narrower than you thought.',
     },
     roam: {
-      possess: '👻 Step into yourself, walk the office', head: '👻 You, in your own body',
-      hello: 'Look down? W/A/S/D to walk, drag to look round, Shift to run, E to sit / open the door, V for third person.',
-      hint: 'W/A/S/D to walk, drag to look round, Shift to run; at a chair, the sofa or the door, press E.',
+      possess: '👻 Step into your assistant, walk the office', head: '👻 You, in your assistant',
+      hello: 'Look down? Move the mouse to look round, W/A/S/D to walk, Shift to run, E to sit / open the door, V for third person; ⌘ or Esc frees the mouse, click the view to look again.',
+      hint: 'W/A/S/D to walk, move the mouse to look round, Shift to run; at a chair, the sofa or the door, press E. ⌘ or Esc frees the mouse',
       sit: { desk: 'E to sit at this desk', mine: 'E to sit back at your desk', sofa: 'E to sit on the sofa' },
       stand: 'Sitting. E to get up, or just walk off.', door: 'E to open the door and go out',
       out: '⏏ Back to the overview (Esc)', third: '🧍 Third person (V)', first: '👀 First person (V)',
@@ -3707,7 +3715,6 @@ depthBadge.addEventListener('click', (e) => {
   else if (b.dataset.do === 'hall') leaveHall(false);
   else if (b.dataset.do === 'roam-out') stopRoam();
   else if (b.dataset.do === 'roam-view') ROAM.third = !ROAM.third;
-  else if (b.dataset.do === 'hall-view') { HALL.third = !HALL.third; hallBadgeSaid = ''; }
   else surface();
 });
 // Esc closes an open card or bubble first (those listeners run after this one).
@@ -3977,11 +3984,16 @@ const HALL_SEG = 4;                                      // metres between doors
 const HALL_W = 2.8, HALL_H = 3.0;
 const HALL_SEGS = 26;                                    // built once, moved along as you walk
 // You walk it through your own eyes (or a coworker's), at a person's pace, not the little figures'.
-const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, push: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, body: false, third: false }; // (body: you went out in your own body)
+const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, push: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, body: false, flip: 1, glass: false }; // (body: you went out in your own body; flip -1: the world behind the mirrors; glass: mirrors let you through)
 const HALL_WALK = 4.2, HALL_RUN = 9.5;                   // top speeds, m/s (a brisk walk, a proper run)
 const HALL_REACH = HALL_W / 2 - 0.32;                    // how near a wall the little body gets
 const HALL_EYE = 1.5;                                    // eye height: a grown-up's, a touch under
 const MIRRORS = [];                                      // real reflections, for the mirror doors nearest you
+// (sharp: about as many pixels as a mirror covers on screen up close, no more: each is a
+// picture in memory, given back while you're not out there)
+const MIRROR_RES = (() => { const pr = Math.min(1.5, devicePixelRatio || 1); return [Math.round(760 * pr), Math.round(1800 * pr)]; })();
+let mirrorDrawing = false;
+function mirrorMemory(on) { for (const m of MIRRORS) m.getRenderTarget().setSize(on ? MIRROR_RES[0] : 1, on ? MIRROR_RES[1] : 1); }
 let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
 const hallSegs = [];
 let doorTrip = null;                                     // the walk to the office door, or back
@@ -4030,7 +4042,7 @@ function buildHall() {
     leaves: [0x9fd3c7, 0xc9a27e, 0xf3b6c8, 0xa7c4ef, 0xe8cf8a].map((c) => mat(c)),
     glow: new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.85 }),
     dark: new THREE.MeshBasicMaterial({ color: 0x2a2440 }),
-    silver: new THREE.MeshStandardMaterial({ color: 0xd6dbe6, roughness: 0.25, metalness: 0.55 }),
+    silver: new THREE.MeshStandardMaterial({ color: 0xdfe5ef, roughness: 0.18, metalness: 0.45, emissive: 0x8d97aa, emissiveIntensity: 0.35 }), // (glass: a cool, bright sheen)
   };
   const G = {
     floor: new THREE.PlaneGeometry(HALL_W, HALL_SEG), wallSide: new THREE.PlaneGeometry(1.48, HALL_H), wainsSide: new THREE.PlaneGeometry(1.48, 1.0),
@@ -4041,10 +4053,25 @@ function buildHall() {
     plate: new THREE.PlaneGeometry(0.42, 0.16), knob: new THREE.SphereGeometry(0.045, 12, 10), mirror: new THREE.PlaneGeometry(0.93, 2.2),
   };
   portalRT = new THREE.WebGLRenderTarget(360, 800);
-  for (let i = 0; i < 4; i++) {
-    const pr = Math.min(2, devicePixelRatio || 1); // (sharp: about as many pixels as the mirror covers on screen up close)
-    const m = new Reflector(G.mirror, { textureWidth: Math.round(760 * pr), textureHeight: Math.round(1800 * pr), clipBias: 0.003, color: 0xb9bdc4, multisample: 4 });
+  for (let i = 0; i < 3; i++) {
+    const m = new Reflector(G.mirror, { textureWidth: MIRROR_RES[0], textureHeight: MIRROR_RES[1], clipBias: 0.003, color: 0xb9bdc4, multisample: 2 });
     m.camera.layers.enable(TP_LAYER); // (in a mirror you see all of yourself)
+    // A mirror seen in a mirror: three's mirrors can't nest (the far one drew itself again
+    // from inside the near one's picture, wrongly: a dark doorway, and a whole extra
+    // render). While one draws its picture, the others stand in as plain silvery glass,
+    // so two facing mirrors read as what they are: glass behind you, glass in front,
+    // and the corridor behind the glass the same one the wrong way round.
+    const draw = m.onBeforeRender;
+    m.onBeforeRender = function (...args) {
+      if (mirrorDrawing) return;
+      mirrorDrawing = true;
+      const others = MIRRORS.filter((o) => o !== m && o.visible);
+      for (const o of others) { o.visible = false; if (o.userData.silver) o.userData.silver.visible = true; }
+      try { draw.apply(this, args); } finally {
+        for (const o of others) { o.visible = true; if (o.userData.silver) o.userData.silver.visible = false; }
+        mirrorDrawing = false;
+      }
+    };
     m.visible = false;
     MIRRORS.push(m);
   }
@@ -4086,7 +4113,7 @@ function buildHall() {
       g.add(d);
       // a plain silvery glass for a mirror door far off (the near ones get a real reflection: MIRRORS)
       const silver = new THREE.Mesh(G.mirror, M.silver); silver.rotation.y = -side * Math.PI / 2; silver.position.set(0, 1.11, 0); silver.visible = false; d.add(silver);
-      doors.push({ side, d, hinge, leaf, portal, glow, silver, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 });
+      doors.push({ side, d, hinge, leaf, knob, portal, glow, silver, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 });
     }
     g.userData.doors = doors;
     g.userData.n = null;
@@ -4108,7 +4135,7 @@ function layHall() {
     g.userData.n = n;
     g.userData.farBand = far > 220;
     for (const door of g.userData.doors) {
-      const info = doorAt(n, door.side);
+      const info = doorAt(n, door.side * HALL.flip); // (behind the mirrors: the same corridor, the wrong way round)
       door.n = n;
       door.info = info;
       door.open = door.want = 0;
@@ -4116,6 +4143,7 @@ function layHall() {
       door.portal.visible = false;
       door.glow.visible = !!info.opens;
       door.leaf.visible = !info.mirror;
+      door.knob.visible = !info.mirror; // (a mirror has no handle: with one, it read as a door)
       door.silver.visible = !!info.mirror;
       door.leaf.material = g.userData.M.leaves[info.odd % g.userData.M.leaves.length];
       const c = door.plate.getContext('2d');
@@ -4123,7 +4151,9 @@ function layHall() {
       c.strokeStyle = '#c9b48d'; c.lineWidth = 6; c.strokeRect(3, 3, 204, 74);
       c.fillStyle = '#6b5a3e'; c.font = `700 ${info.opens === 'home' ? 34 : 40}px -apple-system, "PingFang SC", sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(plateText(n, door.side, far), 105, 42);
+      if (HALL.flip < 0) c.setTransform(-1, 0, 0, 1, 210, 0); // (mirror writing)
+      c.fillText(plateText(n, door.side * HALL.flip, far), 105, 42);
+      c.setTransform(1, 0, 0, 1, 0, 0);
       door.plateTex.needsUpdate = true;
     }
   }
@@ -4139,6 +4169,7 @@ function layHall() {
       m.rotation.set(0, -d.side * Math.PI / 2, 0);
       m.position.set(0, 1.11, 0);
       d.silver.visible = false;
+      m.userData.silver = d.silver; // (what it shows as, in another mirror)
     });
   }
 }
@@ -4146,11 +4177,11 @@ function layHall() {
 let hallBadgeSaid = '';
 function hallBadge(line) {
   const D = T.hall;
-  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}|${HALL.body}|${HALL.third}`;
+  const key = `${Math.round(Math.abs(HALL.s))}|${line ?? HALL.line}|${HALL.body}`;
   if (key === hallBadgeSaid && !depthBadge.hidden) return;
   hallBadgeSaid = key;
   depthBadge.hidden = false;
-  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button>${HALL.body ? `<button class="all" data-do="hall-view">${esc(HALL.third ? T.roam.first : T.roam.third)}</button>` : ''}</div>`;
+  depthBadge.innerHTML = `<div class="txt"><b>${esc(D.head(Math.round(Math.abs(HALL.s))))}</b><span>${esc(line ?? HALL.line ?? D.lines[0])}</span></div><div class="btns"><button data-do="hall">${esc(D.back)}</button></div>`;
   placeBadge();
 }
 /** Things you notice the further you go (by metres walked from your door). */
@@ -4168,6 +4199,8 @@ function enterHall() {
   if (HALL.on || doorTrip || dive || depth || flip || MINI || ROAM.on) return;
   if (!hallScene) buildHall();
   takeCamera();
+  body = someone(); // (out through the door from up here: you could be anyone; only a mirror tells you who)
+  renderer.compileAsync(hallScene, hallCam).catch(() => {}); // (the corridor's shaders, while the door opens: no hitch out there)
   const look = new THREE.Vector3(-7.25, 1.2, DOOR_Z);
   const to = { pos: look.clone().add(new THREE.Vector3(0.4, 0, 0)), look, zoom: Math.max(view() / 2.5, (view() * aspect()) / 1.3) };
   doorTrip = { t: 0, out: true, from: nowPose(), to };
@@ -4176,14 +4209,14 @@ function leaveHall(through) {
   if (!HALL.on) return;
   flashOnce();
   HALL.on = false;
+  mirrorMemory(false);
+  freeMouse();
   depthBadge.hidden = true;
-  if (HALL.body && !HALL.fromDesk) return backFromHall(through); // (you, in your body: back into the office, by its door)
-  if (HALL.fromDesk) { // (went out from the overview: back to your desk, back to work)
+  if (HALL.body && !HALL.fromDesk) return backFromHall(through); // (you, in her body: back into the office, by its door)
+  fullScreen(false);
+  if (HALL.fromDesk) { // (went out from the overview, as someone: that someone's gone again)
     HALL.body = HALL.fromDesk = false;
-    officeRoom.add(me.ch.root);
-    me.ch.root.position.copy(ME_SPOT);
-    me.ch.root.rotation.y = Math.PI;
-    Object.assign(me, { sitK: 1, act: 'type', until: me.t + 20, lookYaw: null });
+    beYourselfAgain();
   }
   doorTrip = { t: 0, out: false, from: overviewPose(1.9), to: overviewPose(), through };
 }
@@ -4193,11 +4226,23 @@ function updateDoorTrip(dt) {
   if (doorTrip.out) {
     const k = Math.min(1, doorTrip.t / 1.4);
     poseAt(doorTrip.from, doorTrip.to, ease(k), Math.pow(k, 2));
-    if (k >= 1) {
+    if (body.ch.vrm && !body.compiled) { // (theirs too, once they're dressed: shaders and pictures sent to the GPU now, not on the first frame out there)
+      body.compiled = true;
+      ensureFirstPerson();
+      body.ch.root.traverse((o) => {
+        for (const m of [].concat(o.material ?? [])) {
+          for (const v of Object.values(m)) if (v?.isTexture) renderer.initTexture(v);
+          for (const u of Object.values(m.uniforms ?? {})) if (u?.value?.isTexture) renderer.initTexture(u.value);
+        }
+      });
+      renderer.compileAsync(body.ch.root, hallCam, hallScene).catch(() => {});
+    }
+    if (k >= 1 && (body.ch.vrm || doorTrip.t > 8)) { // (wait for them to be dressed; not forever)
       flashOnce();
       doorTrip = null;
-      // it's you who goes out (not a camera with no one behind it), back at your desk after
-      if (me.ch.vrm) { if (!hallScene) buildHall(); ensureFirstPerson(); HALL.body = true; HALL.fromDesk = true; hallScene.add(me.ch.root); }
+      // it's someone who goes out (not a camera with no one behind it)
+      if (body.ch.vrm) { if (!hallScene) buildHall(); ensureFirstPerson(); HALL.body = true; HALL.fromDesk = true; hallScene.add(body.ch.root); }
+      else beYourselfAgain();
       startHallHere();
     }
   } else {
@@ -4215,6 +4260,9 @@ function updateDoorTrip(dt) {
 
 /** Out in the corridor: you come out of your own door (on the right), which swings shut behind you. */
 function startHallHere() {
+  Object.assign(HALL, { flip: 1, glass: false, glassAt: 0 });
+  mirrorMemory(true);
+  mirrorWorld();
   Object.assign(HALL, { on: true, s: 0, x: HALL_W / 2 - 0.15, z: 0, vx: 0, vz: 0, push: 0, yaw: -0.9, pitch: 0,
     step: 0, said: 0, line: T.hall.lines[0], hold: 0, turn: 0, rush: 0, ran: false, intro: 0.45, bumpAt: 0, bumped: '' });
   for (const g of hallSegs) g.userData.n = null;
@@ -4222,28 +4270,40 @@ function startHallHere() {
   const home = hallDoor(0, 1);
   if (home) { home.open = 1; home.want = 1; } // (it shuts once you're out)
   if (HALL.body) placeBody(0);
+  labels.domElement.style.opacity = '0'; // (the office's name tags: not out here)
   steady.y = null;
+  takeMouse();
   placeHallCam(0, true);
   hallBadgeSaid = '';
   hallBadge();
 }
+/** The body turns to face where you look over a moment (the view follows the mouse at
+ *  once; a body snapping to every twitch of the mouse looked jerky). The short way round. */
+function turnTo(a, b, dt, rate = 12) {
+  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + d * (1 - Math.exp(-dt * rate));
+}
 /** You, out here in your body: where you walk, facing the way you look, stepping as you go. */
 function placeBody(dt) {
-  me.ch.root.position.set(HALL.x, 0, HALL.z);
-  me.ch.root.rotation.y = Math.PI - HALL.yaw;
+  body.ch.root.position.set(HALL.x, 0, HALL.z);
+  // (as in the office: you turn to the way you're going, never walk backwards)
+  const goingH = Math.hypot(HALL.vx, HALL.vz) > 0.3;
+  if (dt === 0) body.ch.root.rotation.y = Math.PI - HALL.yaw;
+  else if (goingH) body.ch.root.rotation.y = turnTo(body.ch.root.rotation.y, Math.atan2(HALL.vx, HALL.vz), dt, 10);
   const sp = Math.hypot(HALL.vx, HALL.vz);
-  me.sitK = 0;
-  me.t += dt;
-  if (dt > 0) Agent.prototype.pose.call(me, sp > 0.15 ? (HALL.rush > 0.5 ? 'run' : 'walk') : 'idle', dt);
+  body.sitK = 0;
+  body.t += dt;
+  body.ch.calmArms = true;
+  if (dt > 0) Agent.prototype.pose.call(body, sp > 0.15 ? (HALL.rush > 0.5 ? 'run' : 'walk') : 'idle', dt);
 }
 
 // Walking: W/A/S/D, the arrows or the wheel (moveMe); looking round: drag.
 const hallKeys = new Set();
 addEventListener('keydown', (e) => {
   if (!HALL.on) return;
-  if (e.key === 'Escape') { e.stopImmediatePropagation(); leaveHall(false); return; }
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); if (!escFreesMouse()) leaveHall(false); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (HALL.body && e.key.toLowerCase() === 'v') { e.preventDefault(); if (!e.repeat) { HALL.third = !HALL.third; hallBadgeSaid = ''; } return; }
+  if (e.key.toLowerCase() === 'e' && !e.repeat) { const side = mirrorAhead(); if (side) throughGlass(side); }
   hallKeys.add(e.key.toLowerCase());
   e.preventDefault(); // (a key the page lets go of makes the Mac app beep)
 }, true);
@@ -4257,10 +4317,59 @@ function hallWheel(e) {
   if (e.shiftKey) hallWheelRun = performance.now();
   HALL.push = Math.max(-1, Math.min(1, HALL.push - d * 0.02));
 }
+// Looking round as in a game: the view follows the mouse, no button to hold (the
+// pointer is locked to the view, a dot in the middle). Esc lets go of the mouse
+// (to click a button); a click on the view takes it again; Esc once more goes back.
+const LOOK = { follow: false, freedAt: 0 };
+const lookingAround = () => HALL.on || ROAM.on;
+/** Being her fills the screen (so the mouse never runs off the window's edge); back
+ *  to the overview, back to a window. In the app the window itself goes full screen. */
+function fullScreen(on) {
+  if (MINI) return;
+  if (IN_APP) return toApp({ type: 'fullscreen', on });
+  try {
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  } catch { /* (no full screen here: never mind) */ }
+}
+function takeMouse() {
+  fullScreen(true);
+  LOOK.follow = true;
+  document.body.classList.add('looking');
+  try { const r = renderer.domElement.requestPointerLock?.(); r?.catch?.(() => {}); } catch { /* (then it follows the mouse over the view) */ }
+}
+function freeMouse() {
+  if (LOOK.follow) LOOK.freedAt = performance.now();
+  LOOK.follow = false;
+  document.body.classList.remove('looking');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+/** Esc while the view has the mouse only lets go of it (true: Esc used). */
+function escFreesMouse() {
+  if (LOOK.follow) { freeMouse(); return true; }
+  return performance.now() - LOOK.freedAt < 400; // (the browser already let go of it on this Esc)
+}
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && LOOK.follow) freeMouse(); });
+addEventListener('keydown', (e) => { if (e.key === 'Meta' && LOOK.follow && lookingAround()) freeMouse(); }, true); // ⌘: the pointer back (click the view to look round again)
+addEventListener('mousemove', (e) => {
+  if (!LOOK.follow || !lookingAround()) return;
+  const dx = e.movementX ?? 0, dy = e.movementY ?? 0;
+  if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return; // (a jump as the pointer is taken)
+  if (HALL.on) {
+    HALL.yaw += dx * 0.0035;
+    HALL.pitch = Math.max(HALL.body ? -1.52 : -0.6, Math.min(0.6, HALL.pitch - dy * 0.0028));
+  } else {
+    ROAM.yaw -= dx * 0.0035;
+    ROAM.pitch = clampR(ROAM.pitch - dy * 0.0028, -1.52, 0.7);
+  }
+});
 let hallDrag = null;
-renderer.domElement.addEventListener('pointerdown', (e) => { if (HALL.on) hallDrag = { x: e.clientX, y: e.clientY, moved: 0 }; });
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (lookingAround() && !LOOK.follow) { takeMouse(); hallDrag = null; ROAM.drag = null; e.stopImmediatePropagation(); return; } // (a click on the view: the mouse looks round again)
+  if (HALL.on) hallDrag = { x: e.clientX, y: e.clientY, moved: 0 };
+});
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!HALL.on || !hallDrag || !e.buttons) return;
+  if (!HALL.on || !hallDrag || !e.buttons || LOOK.follow) return;
   const dx = e.clientX - hallDrag.x, dy = e.clientY - hallDrag.y;
   hallDrag.x = e.clientX; hallDrag.y = e.clientY;
   hallDrag.moved += Math.abs(dx) + Math.abs(dy);
@@ -4275,7 +4384,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (moved > 6) return;
   // A click: a door?
   const rect = renderer.domElement.getBoundingClientRect();
-  rayV.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  if (document.pointerLockElement) rayV.set(0, 0); // (the dot in the middle)
+  else rayV.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
   hallRay.setFromCamera(rayV, hallCam);
   const hit = hallRay.intersectObjects(hallSegs, true)[0];
   if (!hit || hit.distance > 13) return;
@@ -4283,7 +4393,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     let o = hit.object, mine = false;
     while (o) { if (o === door.d) mine = true; o = o.parent; }
     if (!mine) continue;
-    if (door.info.mirror) { HALL.line = T.hall.mirror; return hallBadge(); } // (a mirror: you, looking back)
+    if (door.info.mirror) { HALL.line = body === me ? T.hall.mirror : T.hall.mirrorWho; return hallBadge(); } // (a mirror: you, looking back)
     if (!door.info.opens) {
       door.shake = 0.5; // locked: it rattles
       HALL.line = T.hall.locked[door.info.quip];
@@ -4330,11 +4440,15 @@ function moveMe(dt) {
   }
   if (Math.abs(nx) > HALL_REACH) {
     const door = Math.abs(off) < 0.36 ? hallDoor(n, side) : null;
+    // once the mirrors let you through: walking at one takes you straight through it,
+    // no stopping at the glass first (any step its way will do, head-on or slantwise)
+    const glass = HALL.glass && Math.abs(off) < 0.42 ? hallDoor(n, side) : null; // (the glass is a little wider than a doorway's gap)
+    if (glass?.info?.mirror && HALL.intro <= 0 && (wx * side > 0.05 || HALL.vx * side > 0.1) && throughGlass(side) === 'glass') return;
     if (door && door.open > 0.6) {
       if (Math.abs(nx) > HALL_W / 2 + 0.2 && HALL.intro <= 0) { HALL.x = nx; return leaveHall(door.info.opens !== 'home'); }
     } else {
       nx = side * HALL_REACH;
-      if (Math.sign(wx) === side && Math.abs(wx) > 0.3 && HALL.intro <= 0) bumpInto(door, n, side);
+      if (Math.sign(wx) === side && Math.abs(wx) > 0.3 && HALL.intro <= 0 && bumpInto(door, n, side) === 'glass') return; // (through a mirror: you're over there now)
       HALL.vx = 0;
     }
   } else if (Math.abs(nx) < HALL_REACH - 0.25) HALL.bumped = '';
@@ -4344,6 +4458,46 @@ function moveMe(dt) {
   HALL.rush += (rushTo - HALL.rush) * (1 - Math.exp(-dt * 5));
   if (HALL.rush > 0.5 && !HALL.ran) { HALL.ran = true; HALL.line = T.hall.run; HALL.hold = performance.now() + 2600; }
 }
+/** E, facing a mirror up close: step into it. */
+function mirrorAhead() {
+  const n = Math.round(HALL.s / HALL_SEG), off = HALL.s - n * HALL_SEG, side = Math.sin(HALL.yaw) >= 0 ? 1 : -1;
+  if (Math.abs(off) > 0.5 || Math.abs(Math.sin(HALL.yaw)) < 0.45 || side * HALL.x < HALL_REACH - 0.45) return 0;
+  const door = hallDoor(n, side);
+  return door?.info?.mirror ? side : 0;
+}
+/** Through the glass: into the corridor behind the mirror, the same one the wrong way
+ *  round (left is right, the plates in mirror writing), coming out of its mirror, the
+ *  way you were going. From then on any mirror lets you through, back and forth. */
+function throughGlass(side) {
+  if (performance.now() - (HALL.glassAt || 0) < 250) return null; // (just come out of one: not straight back in)
+  HALL.glassAt = performance.now();
+  const first = !HALL.glass;
+  HALL.glass = true;
+  HALL.flip = -HALL.flip;
+  HALL.x = -side * (HALL_REACH - 0.02);  // (where you'd be in there: the other side of the same glass)
+  HALL.vx = side * Math.max(Math.abs(HALL.vx), HALL_WALK * 0.8); // carried on through the same way: away from the glass you came out of
+  HALL.bumped = '';
+  mirrorWorld();
+  if (HALL.body) placeBody(0);
+  steady.y = null;
+  flashOnce();
+  HALL.line = first ? T.hall.glassIn : T.hall.glassOn;
+  HALL.hold = performance.now() + (first ? 4000 : 1500);
+  hallBadge();
+  return 'glass';
+}
+/** Lay the corridor out again for the side of the glass you're on, and tint it: behind
+ *  the mirrors, the air is a little silvery. */
+function mirrorWorld() {
+  if (!hallScene) return;
+  for (const g of hallSegs) g.userData.n = null;
+  HALL.mirrorsAt = null;
+  const c = HALL.flip < 0 ? 0xe2e8f2 : 0xeee4f8;
+  hallScene.background.setHex(c);
+  hallScene.fog.color.setHex(c);
+  hallHemi.color.setHex(HALL.flip < 0 ? 0xd2e2ff : 0xfff6ea);
+  hallHemi.groundColor.setHex(HALL.flip < 0 ? 0xa9bde6 : 0xcab8ee);
+}
 /** Walking into a wall or a door: a locked door rattles, a lit one swings open. */
 function bumpInto(door, n, side) {
   const key = door ? `${n}|${side}` : 'wall';
@@ -4351,7 +4505,7 @@ function bumpInto(door, n, side) {
   HALL.bumped = key;
   HALL.bumpAt = performance.now();
   if (!door) { if (!HALL.saidBump) { HALL.saidBump = true; HALL.line = T.hall.bump; } return; }
-  if (door.info.mirror) { HALL.line = T.hall.mirror; return; }
+  if (door.info.mirror) { if (HALL.glass) return throughGlass(side); HALL.line = body === me ? T.hall.mirror : T.hall.mirrorWho; return; }
   if (!door.info.opens) { door.shake = 0.5; HALL.line = T.hall.locked[door.info.quip]; return; }
   door.want = 1;
   HALL.line = door.info.opens === 'home' ? T.hall.homeOpen : T.hall.peek;
@@ -4362,12 +4516,11 @@ function placeHallCam(dt, snap = false) {
   if (HALL.turn < 1) { HALL.turn = Math.min(1, HALL.turn + dt / 1.2); HALL.yaw = -0.9 * (1 - ease(HALL.turn)); }
   if (HALL.body) {
     const fx = Math.sin(HALL.yaw), fz = -Math.cos(HALL.yaw);
-    if (!HALL.third) {
-      steadyEye(eyeAt, fx, fz, dt, Math.hypot(HALL.vx, HALL.vz), HALL.rush);
-      hallCam.position.copy(eyeAt).add(eyeTmp.set(fx, 0, fz).multiplyScalar(lean(HALL.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -HALL.pitch), 0));
-      hallCam.rotation.set(HALL.pitch, -HALL.yaw, 0, 'YXZ');
-    } else behindYou(hallCam, me.ch.root.position, fx, fz, HALL.pitch, -HALL_W / 2 + 0.2, HALL_W / 2 - 0.2, -1e9, 1e9);
-    viewFor(hallCam, HALL.third);
+    // out here, only through your own eyes (no view from behind)
+    steadyEye(eyeAt, fx, fz, dt, Math.hypot(HALL.vx, HALL.vz), HALL.rush);
+    hallCam.position.copy(eyeAt).add(eyeTmp.set(fx, 0, fz).multiplyScalar(lean(HALL.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -HALL.pitch), 0));
+    hallCam.rotation.set(HALL.pitch, -HALL.yaw, 0, 'YXZ');
+    viewFor(hallCam, false);
     if (hallCam.fov !== 70) { hallCam.fov = 70; hallCam.updateProjectionMatrix(); }
     return;
   }
@@ -4472,13 +4625,42 @@ const me = (() => {
   return { ch, pos: ch.root.position, t: Math.random() * 10, sitK: 1, side: 0, currentName: '', desk: { kb: yourKeys }, act: 'type', until: 20, lookYaw: null, look: 0 };
 })();
 
+/** Whose eyes you're looking through: your assistant's (you stepped into her), or,
+ *  out through the door from the overview, someone: one of the office's looks that
+ *  nobody in the office is wearing right now, at random. You don't see who; only a
+ *  mirror in the corridor tells you. */
+let body = me;
+function someone() {
+  beYourselfAgain();
+  // never someone who's in the office right now (they're in there, busy: not out here
+  // with you); if everyone's in, whoever the fewest are dressed as
+  const inside = new Map();
+  for (const a of agents.concat(subs)) if (a.ch.vrmName) inside.set(a.ch.vrmName, (inside.get(a.ch.vrmName) ?? 0) + 1);
+  inside.set(ME_MODEL, 99); // (your assistant: at her desk)
+  const fewest = Math.min(...VRM_MODELS.map((n) => inside.get(n) ?? 0));
+  const free = VRM_MODELS.filter((n) => (inside.get(n) ?? 0) === fewest);
+  const ch = makeCharacter({ shirt: 0xcccccc, hairColor: 0x3b2f2f });
+  dressUp(ch, { model: free[Math.floor(Math.random() * free.length)] });
+  return { ch, pos: ch.root.position, t: 0, sitK: 0, side: 0, currentName: '', desk: { kb: yourKeys }, act: 'idle', until: 1e9, lookYaw: null, look: 0, stranger: true };
+}
+/** Done being someone: they're gone. */
+function beYourselfAgain() {
+  if (body === me) return;
+  body.ch.gone = true;
+  body.ch.undress?.();
+  body.ch.root.removeFromParent();
+  body = me;
+}
+
 // ── Being you ───────────────────────────────────────────────────
-// Double-click yourself (or the little ghost in your desk's bubble) and you're
-// in your own body, right where you were: through your own eyes (look down:
-// your body, your legs, your feet), or from behind (V). Walk the office (the
-// furniture and your coworkers are in the way), sit at a free desk, your own,
-// or the sofa (E), and out of the door into the corridor (E). Esc: back to
-// the overview, and you go back to your desk.
+// Your assistant sits at your desk (you yourself are never in the office). Double-
+// click her (or the little ghost in your desk's bubble) and you're in her body,
+// right where she was: through her eyes (look down: her body, her legs, her
+// feet), or from behind (V). The screen goes full (the mouse looks round, and
+// can't run off the window). Walk the office (the furniture and your coworkers
+// are in the way), sit at a free desk, your own, or the sofa (E), and out of the
+// door into the corridor (E). Esc: back to the overview, and she goes back to
+// your desk.
 const FP_LAYER = 9, TP_LAYER = 10;                         // three-vrm's first-person-only / third-person-only layers
 for (const c of [camera, feedCam]) c.layers.enable(TP_LAYER); // (everyone else sees you whole)
 sun.shadow.camera.layers.enable(TP_LAYER);
@@ -4489,11 +4671,11 @@ const roamKeys = new Set();
 /** Which version of you a camera sees: whole (others, mirrors, third person) or headless (your own eyes). */
 function viewFor(cam, third) { cam.layers.set(0); cam.layers.enable(third ? TP_LAYER : FP_LAYER); }
 function ensureFirstPerson() {
-  const v = me.ch.vrm?.vrm;
-  if (!v || me.fpReady) return;
+  const v = body.ch.vrm?.vrm;
+  if (!v || body.fpReady) return;
   v.firstPerson?.setup(); // a copy without the head, for your own eyes (so your hair isn't in the way)
   v.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
-  me.fpReady = true;
+  body.fpReady = true;
 }
 /** What you can't walk through: the furniture (from the room as built: tables, shelves, plants, the
  *  sofa…), not the chairs (they roll aside), not what's on the walls or flat on the floor. */
@@ -4559,6 +4741,7 @@ function nearSeat(p) {
 
 function startRoam() {
   if (ROAM.on || HALL.on || doorTrip || dive || depth || flip || MINI || shownSide !== 0 || !me.ch.vrm) return;
+  beYourselfAgain(); // (in her, always)
   ensureFirstPerson();
   takeCamera();
   ROAM.obstacles = roamObstacles();
@@ -4569,6 +4752,7 @@ function startRoam() {
   me.sitK = 1;
   steady.y = null;
   document.body.classList.add('roaming');
+  takeMouse();
   flashOnce();
   roamBadge();
 }
@@ -4577,6 +4761,8 @@ function stopRoam() {
   flashOnce();
   ROAM.on = false;
   roamKeys.clear();
+  freeMouse();
+  fullScreen(false);
   depthBadge.hidden = true;
   document.body.classList.remove('roaming');
   // back to your desk, back to work
@@ -4597,6 +4783,7 @@ function roamAct() { // E
 /** Out of the office door, as you: into the corridor (you come back through a door). */
 function outOfTheDoor() {
   if (!hallScene) buildHall();
+  body = me; // (out of the door in her: still her)
   ROAM.on = false;
   roamKeys.clear();
   HALL.body = true;
@@ -4614,6 +4801,7 @@ function backFromHall(through) {
   me.ch.root.rotation.y = ROAM.yaw;
   me.sitK = 0;
   steady.y = null;
+  takeMouse();
   ROAM.obstacles = roamObstacles();
   roamBadge();
 }
@@ -4621,11 +4809,11 @@ function backFromHall(through) {
 const eyeAt = new THREE.Vector3(), eyeTmp = new THREE.Vector3();
 /** Your eyes, in the room's frame (its parent's: the office or the corridor). */
 function bodyEye(out) {
-  const h = me.ch.vrm.vrm.humanoid;
+  const h = body.ch.vrm.vrm.humanoid;
   const l = h.getNormalizedBoneNode('leftEye'), r = h.getNormalizedBoneNode('rightEye');
   if (l && r) out.copy(l.getWorldPosition(out)).add(r.getWorldPosition(eyeTmp)).multiplyScalar(0.5);
   else h.getNormalizedBoneNode('head').getWorldPosition(out).add(eyeTmp.set(0, 0.07, 0));
-  return me.ch.root.parent.worldToLocal(out);
+  return body.ch.root.parent.worldToLocal(out);
 }
 /** The camera's eyes while you're you: over your feet, facing where you face, at
  *  your eye height. Not stuck to the model's head: its walk sways and bounces, and
@@ -4633,7 +4821,7 @@ function bodyEye(out) {
 const steady = { y: null, f: 0, step: 0 };
 function steadyEye(out, fx, fz, dt, speed, rush) {
   bodyEye(out);
-  const p = me.ch.root.position;
+  const p = body.ch.root.position;
   const along = (out.x - p.x) * fx + (out.z - p.z) * fz;         // (how far in front of your feet the eyes are)
   const moving = speed > 0.15;
   if (steady.y === null || dt === 0) { steady.y = out.y; steady.f = along; }
@@ -4679,8 +4867,8 @@ function updateRoam(dt) {
       if (ROAM.from) {
         p.lerpVectors(ROAM.from, ROAM.seat.spot, k);
         const d = Math.atan2(Math.sin(ROAM.seat.face - ROAM.fromYaw), Math.cos(ROAM.seat.face - ROAM.fromYaw));
-        ROAM.yaw = ROAM.fromYaw + d * k;
-        if (k < 1) anim = 'walk';
+        if (k < 1) { ROAM.yaw = ROAM.fromYaw + d * k; anim = 'walk'; } // (turning to sit; seated, the mouse looks round)
+        else if (!ROAM.seated) { ROAM.seated = true; ROAM.yaw = ROAM.seat.face; }
       }
       if (ROAM.sitT > 0.55) me.sitK = Math.min(1, me.sitK + dt / 0.35);
     }
@@ -4711,14 +4899,26 @@ function updateRoam(dt) {
     const sp = Math.hypot(ROAM.vx, ROAM.vz);
     anim = sp > 0.15 ? (run && sp > 2 ? 'run' : 'walk') : 'idle';
   }
-  me.ch.root.rotation.y = ROAM.yaw; // you face where you look
+  // you face where you look; seated, the body faces the desk (or the room, on the
+  // sofa) and only the view turns, as far round as a head and shoulders go
+  const seated = ROAM.seat && !ROAM.standing;
+  if (seated) {
+    const off = Math.atan2(Math.sin(ROAM.yaw - ROAM.seat.face), Math.cos(ROAM.yaw - ROAM.seat.face));
+    ROAM.yaw = ROAM.seat.face + clampR(off, -2.2, 2.2);
+  } else ROAM.seated = false;
+  // walking, you turn to the way you're going (S turns you round, A/D to the side:
+  // nobody walks backwards); standing still you stay as you are
+  const goingR = Math.hypot(ROAM.vx, ROAM.vz) > 0.3;
+  me.ch.root.rotation.y = seated ? turnTo(me.ch.root.rotation.y, ROAM.seat.face, dt)
+    : goingR ? turnTo(me.ch.root.rotation.y, Math.atan2(ROAM.vx, ROAM.vz), dt, 10) : me.ch.root.rotation.y;
   me.t += dt;
   me.currentDesk = ROAM.seat?.desk;
   me.desk = ROAM.seat?.desk ?? { kb: yourKeys };
   Agent.prototype.pose.call(me, anim, dt);
   // the camera: your eyes, or from behind
   if (!ROAM.third) {
-    steadyEye(eyeAt, Math.sin(ROAM.yaw), Math.cos(ROAM.yaw), dt, Math.hypot(ROAM.vx, ROAM.vz), Math.min(1, Math.max(0, (Math.hypot(ROAM.vx, ROAM.vz) - ROAM_WALK * 1.05) / (ROAM_RUN - ROAM_WALK * 1.05))));
+    const bodyYaw = me.ch.root.rotation.y; // (the eyes sit over the body, whichever way you look)
+    steadyEye(eyeAt, Math.sin(bodyYaw), Math.cos(bodyYaw), dt, Math.hypot(ROAM.vx, ROAM.vz), Math.min(1, Math.max(0, (Math.hypot(ROAM.vx, ROAM.vz) - ROAM_WALK * 1.05) / (ROAM_RUN - ROAM_WALK * 1.05))));
     roamCam.position.copy(eyeAt).add(eyeTmp.set(Math.sin(ROAM.yaw), 0, Math.cos(ROAM.yaw)).multiplyScalar(lean(ROAM.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -ROAM.pitch), 0));
     roamCam.rotation.set(ROAM.pitch, ROAM.yaw + Math.PI, 0, 'YXZ');
   } else behindYou(roamCam, p, Math.sin(ROAM.yaw), Math.cos(ROAM.yaw), ROAM.pitch, ROOM_MIN_X + 0.1, ROOM_MAX_X + 2, ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2);
@@ -4747,7 +4947,7 @@ function roamBadge() {
 addEventListener('keydown', (e) => {
   if (!ROAM.on || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') { e.stopImmediatePropagation(); return stopRoam(); }
+  if (k === 'escape') { e.stopImmediatePropagation(); return escFreesMouse() ? undefined : stopRoam(); }
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   e.preventDefault(); // every key is yours while you're you (one the page lets go of makes the Mac app beep)
   if (k === 'e') { if (!e.repeat) roamAct(); return; }
@@ -4758,7 +4958,7 @@ addEventListener('keyup', (e) => { roamKeys.delete(e.key.toLowerCase()); if (e.k
 addEventListener('blur', () => roamKeys.clear());
 renderer.domElement.addEventListener('pointerdown', (e) => { if (ROAM.on) ROAM.drag = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!ROAM.on || !ROAM.drag || !e.buttons) return;
+  if (!ROAM.on || !ROAM.drag || !e.buttons || LOOK.follow) return;
   const dx = e.clientX - ROAM.drag.x, dy = e.clientY - ROAM.drag.y;
   ROAM.drag.x = e.clientX; ROAM.drag.y = e.clientY;
   ROAM.yaw -= dx * 0.005;
@@ -4767,8 +4967,9 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('pointerup', () => { ROAM.drag = null; });
 
 function updateMe(dt) {
-  me.ch.root.visible = !EGG.wave || ROAM.on || HALL.body; // (level 9: they've spotted you, the one looking in: your desk down here is empty)
-  if (ROAM.on || HALL.body) return; // (you're in there yourself: see "Being you")
+  me.ch.calmArms = (ROAM.on && !ROAM.third) || (HALL.body && body === me); // (her arms, through her own eyes: calmer)
+  me.ch.root.visible = !EGG.wave || ROAM.on || (HALL.body && body === me); // (level 9: they've spotted you, the one looking in: your desk down here is empty)
+  if (ROAM.on || (HALL.body && body === me)) return; // (you're in there yourself: see "Being you")
   me.t += dt;
   if (me.t > me.until) {
     let r = Math.random(), next = ME_DOING[0];
@@ -4793,7 +4994,7 @@ const subs = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { const end = performance.now() + ms; while (!fn() && performance.now() < end) await sleep(100); };
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
-window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, me: () => me, roam: () => ({ start: startRoam, stop: stopRoam, act: roamAct, update: updateRoam, R: ROAM, keys: roamKeys, cam: roamCam }), hall: () => ({ cam: hallCam }), tip: (key) => { const p = PLACES.find((q) => q.key === key); openTip(p, p.box.getCenter(new THREE.Vector3())); } }; // for debugging in the console
+window.__office = { agents, subs, camera, sph, controls, fpsMeter, renderer, targetFps, sun, testResult, raiseFlag, toolInfo, doorLeaf, PLACES, HALL, scene, me: () => me, roam: () => ({ start: startRoam, stop: stopRoam, act: roamAct, update: updateRoam, R: ROAM, keys: roamKeys, cam: roamCam }), hall: () => ({ cam: hallCam, enter: enterHall, leave: leaveHall, body: () => body }), tip: (key) => { const p = PLACES.find((q) => q.key === key); openTip(p, p.box.getCenter(new THREE.Vector3())); } }; // for debugging in the console
 const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
