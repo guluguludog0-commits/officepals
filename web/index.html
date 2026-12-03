@@ -3982,6 +3982,7 @@ let reseatAll = () => {}; // (set by the live office: it knows the seats)
 // badge's button, takes you straight back.
 const HALL_SEG = 4;                                      // metres between doors
 const HALL_W = 2.8, HALL_H = 3.0;
+const HALL_MIRRORS_FROM = 6;                             // no mirrors within this many doors of yours
 const HALL_SEGS = 26;                                    // built once, moved along as you walk
 // You walk it through your own eyes (or a coworker's), at a person's pace, not the little figures'.
 const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, push: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, body: false, flip: 1, glass: false }; // (body: you went out in your own body; flip -1: the world behind the mirrors; glass: mirrors let you through)
@@ -4005,8 +4006,9 @@ const doorAt = (n, side) => {
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
   const h = ((x ^ (x >>> 16)) >>> 0) % 97;
   const opens = n === 0 && side > 0 ? 'home' : h % 9 === 0;
-  // some of the locked ones are mirrors (the first just across from the first lit door)
-  return { opens, mirror: !opens && (h % 7 === 3 || (n === 1 && side < 0)), quip: h % 8, odd: h };
+  // some of the locked ones are mirrors, none near your own door: you come across the
+  // first only after a while (about 28 m on, 24 m back), not the moment you step out
+  return { opens, mirror: !opens && Math.abs(n) >= HALL_MIRRORS_FROM && h % 7 === 3, quip: h % 8, odd: h };
 };
 function plateText(n, side, far) {
   if (n === 0 && side > 0) return T.hall.home;
