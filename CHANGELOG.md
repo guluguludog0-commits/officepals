@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Your assistant's laptop comes alive.** The flat blue screen is now a little pastel dashboard: the time and date, today's turns and work time, a dot per coworker (hopping while it types). When someone waits on you it turns into the waiting list, names and how long, warming to red; step into her and walk off, and it locks. In her chair it's drawn at three times the detail, so it stays sharp up close.
+- **Finer details.** Her laptop has real keycaps and a trackpad, and her coffee's handle is on her right. Your desk's lamp has a shade and a stem, the nameplate stands on a foot with the name on both faces. The coworkers' mugs sit with their handles out to the side, the boxes have tape down their sides and a shipping label, and the code on the monitors and the signs are drawn twice as sharp.
+- **The bookshelf, the rack, the coffee corner, the whiteboard.** Books with bands and title strips on their spines, one leaning, a bookend in a gap, a succulent on top (and the same shelf every time, no longer shuffled on each load). The server rack has vent slots, labels and handles on each unit, a top vent and feet. The coffee counter has a worktop and a plinth, and bar handles on its doors. The whiteboard has an eraser, a third marker and magnets in its corners.
 
 ## 0.9.0 — 2026-12-03
 
