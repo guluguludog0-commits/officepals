@@ -1454,12 +1454,22 @@ let mailFlag;
 // pastel desktop (the clock, today's numbers, a dot per coworker, bouncing while
 // it types); when someone's waiting on you, their names, warming up to red the
 // longer they wait; while you've stepped into her and walked off, a lock screen.
-const LAPTOP_W = 420, LAPTOP_H = 252;                      // (the display is 0.7 × 0.42)
+// Drawn at 420 × 252 (the display is 0.7 × 0.42); while you're in her, sitting right
+// in front of it, at 3× that so the text stays sharp (a few MB of video memory, given
+// back when you leave her; nothing in the app's download: it's all drawn here).
+const LAPTOP_W = 420, LAPTOP_H = 252, LAPTOP_SHARP = 3;
 const laptopCanvas = document.createElement('canvas');
 laptopCanvas.width = LAPTOP_W; laptopCanvas.height = LAPTOP_H;
 const laptopTex = new THREE.CanvasTexture(laptopCanvas);
 laptopTex.colorSpace = THREE.SRGBColorSpace;
-laptopTex.anisotropy = 4;
+laptopTex.anisotropy = 8;                                   // (seen at a slant from her chair)
+/** The laptop's canvas at 1× or LAPTOP_SHARP× (the texture is made again at the new size). */
+function laptopScale(k) {
+  if (laptopCanvas.width === LAPTOP_W * k) return;
+  laptopCanvas.width = LAPTOP_W * k; laptopCanvas.height = LAPTOP_H * k;
+  laptopTex.dispose();
+  laptopTex.userData.at = 0;                                // (drawn again next frame)
+}
 const LAPTOP_FONT = '-apple-system, "SF Pro Rounded", "PingFang SC", "Helvetica Neue", sans-serif';
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 /** Fit text into maxW px (an ellipsis if it won't). */
@@ -1470,6 +1480,8 @@ function fitText(g, text, maxW) {
 }
 function drawLaptop(t, { team, waiting, away, hour }) {
   const g = laptopCanvas.getContext('2d'), W = LAPTOP_W, H = LAPTOP_H, L = T.laptop;
+  const k = laptopCanvas.width / W;
+  g.setTransform(k, 0, 0, k, 0, 0);                         // (drawn in 420 × 252 units, whatever the size)
   const font = (w, px) => (g.font = `${w} ${px}px ${LAPTOP_FONT}`);
   g.textBaseline = 'middle';
   if (away) {
@@ -5567,6 +5579,7 @@ function frame(now = performance.now()) {
     if (on) d.codeTex.offset.y = (d.codeTex.offset.y + dt * 0.25 * (shownSide === 1 ? -1 : 1) + 1) % 1; // (upwards on the back)
   }
   if (gaming && now - (gameTex.userData.at ?? 0) > 100) { gameTex.userData.at = now; drawGame(t); }
+  laptopScale(ROAM.on ? LAPTOP_SHARP : 1);
   if (now - (laptopTex.userData.at ?? 0) > 120) {
     laptopTex.userData.at = now;
     const seen = agents.filter((a) => a.side === shownSide && !a.exiting);

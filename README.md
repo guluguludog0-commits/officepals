@@ -104,7 +104,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | Part | What you see | What it tells you |
 | --- | --- | --- |
 | **Coworkers** | each session is an anime-style coworker (six looks; a helper it sends out wears its look, smaller), named after its conversation | how many sessions are open, and which task each is |
-| **Your assistant** (the pink desk) | minds your desk for you (you yourself are never in the office): at the laptop, now and then on her phone, a sip of coffee, a think; when a coworker comes to ask you something, she stops and turns to look at them. Not a session, not counted. Double-click her to step into her and walk about. Her laptop is a little dashboard: the time, today's turns and work time, a dot per coworker (hopping while it types); when someone waits on you, their names and how long, warming to red; while you're off walking in her, a lock screen | whose desk the waiting ones are coming to; how the day's going, at a glance |
+| **Your assistant** (the pink desk) | minds your desk for you (you yourself are never in the office): at the laptop, now and then on her phone, a sip of coffee, a think; when a coworker comes to ask you something, she stops and turns to look at them. Not a session, not counted. Double-click her to step into her and walk about. Her laptop is a little dashboard: the time, today's turns and work time, a dot per coworker (hopping while it types); when someone waits on you, their names and how long, warming to red; while you're off walking in her, a lock screen. Sit in her chair and it's drawn sharper, so you can read it | whose desk the waiting ones are coming to; how the day's going, at a glance |
 | **Where they work** | test bench, mailbox, box pile, bookshelf, globe, their own desk (table above) | what kind of work it's doing, without reading a command |
 | **Label over its head** | name, the step it's on, how long this turn has run | how far along it is, and whether it's taking long |
 | **Waiting on you** | it pops up at your desk and waves; sweats, steams, then goes on strike after 3 minutes | someone is stuck on you, more visibly the longer it waits |
@@ -278,7 +278,7 @@ npx officepals
 | 部分 | 你看到的 | 实际告诉你什么 |
 | --- | --- | --- |
 | **同事** | 每个会话是办公室里的一位二次元同事（共 6 种形象；它派出去的小助手穿同款、小一号），头顶写着会话名字 | 现在开着几个会话，各是哪个任务 |
-| **你的助理**（粉色那张桌子） | 替你守着工位（你自己不会出现在办公室里）：平时对着笔记本打字，偶尔看看手机、喝口咖啡、托腮想事情；同事来找你批准时，她会停下来转头看着 TA。她不是会话，不算进在岗人数。双击她就能附身，在办公室里四处走。她的笔记本屏幕是个小看板：时间、今天跑了几轮、干了多久，每位同事一个小圆点（打字时会跳）；有人等你时变成等待名单，写着谁、等了多久，越久越红；你附身带她走开后，屏幕锁屏 | 等你的人是来找谁的；今天进展如何，扫一眼就知道 |
+| **你的助理**（粉色那张桌子） | 替你守着工位（你自己不会出现在办公室里）：平时对着笔记本打字，偶尔看看手机、喝口咖啡、托腮想事情；同事来找你批准时，她会停下来转头看着 TA。她不是会话，不算进在岗人数。双击她就能附身，在办公室里四处走。她的笔记本屏幕是个小看板：时间、今天跑了几轮、干了多久，每位同事一个小圆点（打字时会跳）；有人等你时变成等待名单，写着谁、等了多久，越久越红；你附身带她走开后，屏幕锁屏。附身坐在她椅子上时，屏幕会画得更清晰，字看得清 | 等你的人是来找谁的；今天进展如何，扫一眼就知道 |
 | **走到哪里干活** | 测试台、邮筒、纸箱堆、书架、地球仪、自己的工位（见上表） | 它在干哪一类活，看位置就懂，不用读命令 |
 | **头顶标签** | 名字、当前在做的那一步、这一轮干了多久 | 进度到哪了，是不是跑得太久了 |
 | **等你** | 需要你批准或回答时，它瞬间出现在你的工位旁挥手；越等越着急，3 分钟后举牌罢工 | 有人卡在你这里了，等得越久越显眼 |

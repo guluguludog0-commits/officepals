@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Your assistant's laptop comes alive.** The flat blue screen is now a little pastel dashboard: the time and date, today's turns and work time, a dot per coworker (hopping while it types). When someone waits on you it turns into the waiting list, names and how long, warming to red; step into her and walk off, and it locks.
+- **Your assistant's laptop comes alive.** The flat blue screen is now a little pastel dashboard: the time and date, today's turns and work time, a dot per coworker (hopping while it types). When someone waits on you it turns into the waiting list, names and how long, warming to red; step into her and walk off, and it locks. In her chair it's drawn at three times the detail, so it stays sharp up close.
 
 ## 0.9.0 — 2026-12-03
 
