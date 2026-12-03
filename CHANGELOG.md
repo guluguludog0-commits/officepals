@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Your assistant's laptop comes alive.** The flat blue screen is now a little pastel dashboard: the time and date, today's turns and work time, a dot per coworker (hopping while it types). When someone waits on you it turns into the waiting list, names and how long, warming to red; step into her and walk off, and it locks.
+
 ## 0.9.0 — 2026-12-03
 
 - **Anime-style coworkers.** Everyone in the office, helpers too, now wears one of seven free character models (pixiv's VRoid samples and two CC0 models by teoteome) instead of the little round figures: a real walk, arms that reach the keyboard or the phone, blinks and glances, and they keep their hands and props out of their bodies. A helper dresses like the coworker who sent it, only smaller. The models' own terms are in `web/models/LICENSE.md`.

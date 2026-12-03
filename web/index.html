@@ -357,6 +357,7 @@ const STRINGS = {
     logTitle: '办公室动态', approvalsTitle: '等你处理',
     emptyTitle: '办公室还空着', emptyBody: '在终端里启动 Claude Code，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
     nameplate: '你的工位', strike: '罢工！',
+    laptop: { today: '今日', turns: (n) => `${n} 轮`, worked: '干活', team: '同事', nobody: '还没人来上班', busy: (n) => `${n} 位在忙`, waitHead: (n) => `🔔 ${n} 位同事在等你`, more: (n) => `还有 ${n} 位…`, away: '离开一下 ☕', awaySub: '马上回来', allGood: '一切顺利 ✨' },
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
     askCalm: '❓ 有个问题想问你',
     tools: { Read: '📖 读', Grep: '🔍 搜', Glob: '🔍 找', LS: '📂 看目录', Edit: '⌨️ 改', MultiEdit: '⌨️ 改', Write: '📝 写', NotebookEdit: '⌨️ 改', Bash: '🖥 执行', BashOutput: '🖥 看输出', WebFetch: '🌐 查阅', WebSearch: '🌐 搜索', Task: '🧑‍🤝‍🧑 派活', Agent: '🧑‍🤝‍🧑 派活', TodoWrite: '🗒 列计划' },
@@ -485,6 +486,7 @@ const STRINGS = {
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
     emptyTitle: 'The office is empty', emptyBody: 'Start Claude Code in a terminal and your AI coworkers will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
     nameplate: 'YOUR DESK', strike: 'STRIKE!',
+    laptop: { today: 'Today', turns: (n) => `${n} turn${n === 1 ? '' : 's'}`, worked: 'worked', team: 'Team', nobody: 'Nobody in yet', busy: (n) => `${n} busy`, waitHead: (n) => `🔔 ${n} waiting on you`, more: (n) => `${n} more…`, away: 'Back in a sec ☕', awaySub: 'stepped away', allGood: 'All good ✨' },
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
     askCalm: '❓ Got a question for you',
     tools: { Read: '📖 Reading', Grep: '🔍 Searching', Glob: '🔍 Finding', LS: '📂 Listing', Edit: '⌨️ Editing', MultiEdit: '⌨️ Editing', Write: '📝 Writing', NotebookEdit: '⌨️ Editing', Bash: '🖥 Running', BashOutput: '🖥 Checking', WebFetch: '🌐 Reading', WebSearch: '🌐 Searching', Task: '🧑‍🤝‍🧑 Delegating', Agent: '🧑‍🤝‍🧑 Delegating', TodoWrite: '🗒 Planning' },
@@ -1448,6 +1450,100 @@ let mailFlag;
   at(makeMug(0.08, 0.16, 0xffffff, { drink: 'coffee' }), -5.6, 1.04, 4.3, 2.6); // a fresh one, by the machine
 }
 
+// Your laptop's screen: your assistant's little dashboard. Most of the time a
+// pastel desktop (the clock, today's numbers, a dot per coworker, bouncing while
+// it types); when someone's waiting on you, their names, warming up to red the
+// longer they wait; while you've stepped into her and walked off, a lock screen.
+const LAPTOP_W = 420, LAPTOP_H = 252;                      // (the display is 0.7 × 0.42)
+const laptopCanvas = document.createElement('canvas');
+laptopCanvas.width = LAPTOP_W; laptopCanvas.height = LAPTOP_H;
+const laptopTex = new THREE.CanvasTexture(laptopCanvas);
+laptopTex.colorSpace = THREE.SRGBColorSpace;
+laptopTex.anisotropy = 4;
+const LAPTOP_FONT = '-apple-system, "SF Pro Rounded", "PingFang SC", "Helvetica Neue", sans-serif';
+const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+/** Fit text into maxW px (an ellipsis if it won't). */
+function fitText(g, text, maxW) {
+  if (g.measureText(text).width <= maxW) return text;
+  while (text.length > 1 && g.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+  return text + '…';
+}
+function drawLaptop(t, { team, waiting, away, hour }) {
+  const g = laptopCanvas.getContext('2d'), W = LAPTOP_W, H = LAPTOP_H, L = T.laptop;
+  const font = (w, px) => (g.font = `${w} ${px}px ${LAPTOP_FONT}`);
+  g.textBaseline = 'middle';
+  if (away) {
+    // locked: a dim lavender screen, the time large, a note
+    const bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#3a3158'); bg.addColorStop(1, '#5d4a7e');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.fillStyle = '#ffffff';
+    font(700, 76); g.fillText(hhmm(hour), W / 2, H / 2 - 22);
+    g.fillStyle = 'rgba(255,255,255,0.85)'; font(600, 22); g.fillText(L.away, W / 2, H / 2 + 38);
+    g.fillStyle = 'rgba(255,255,255,0.5)'; font(500, 15); g.fillText(L.awaySub, W / 2, H / 2 + 66);
+    laptopTex.needsUpdate = true;
+    return;
+  }
+  // the desktop: the desk's pinks into lavender, a soft blob or two
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#ffd6e3'); bg.addColorStop(1, '#d9ccff');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath(); g.arc(W * 0.85, H * 0.95, 90, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(W * 0.08, H * 0.1, 50, 0, Math.PI * 2); g.fill();
+  // the menu bar: 🎀 on the left, the time on the right
+  g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(0, 0, W, 24);
+  g.fillStyle = '#5b4a6e'; g.textAlign = 'left'; font(700, 14); g.fillText('🎀 officepals', 8, 12);
+  g.textAlign = 'right'; font(600, 14);                                   // (the time, or the date when the big clock shows it)
+  g.fillText(waiting.length ? hhmm(hour) : new Date().toLocaleDateString(LANG === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric', weekday: 'short' }), W - 10, 12);
+  const card = (x, y, w, h, fill = 'rgba(255,255,255,0.78)') => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); };
+  if (waiting.length) {
+    // someone needs you: the list takes the screen
+    const worst = Math.max(...waiting.map((a) => a.wait.sec));
+    const hot = worst >= 60, pulse = 0.5 + 0.5 * Math.sin(t * (hot ? 8 : 4));
+    card(12, 34, W - 24, H - 46, 'rgba(255,255,255,0.9)');
+    g.fillStyle = hot ? `rgba(255,${Math.round(110 + 40 * pulse)},120,1)` : '#ffcf6b';
+    g.beginPath(); g.roundRect(12, 34, W - 24, 38, [12, 12, 0, 0]); g.fill();
+    g.fillStyle = '#ffffff'; g.textAlign = 'left'; font(800, 19); g.fillText(L.waitHead(waiting.length), 26, 53);
+    const rows = waiting.slice(0, 4);
+    rows.forEach((a, i) => {
+      const y = 96 + i * 36, m = moodOf(a.wait.sec);
+      g.fillStyle = css(a.shirt); g.beginPath(); g.arc(34, y, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#4a3d5c'; g.textAlign = 'left'; font(700, 17); g.fillText(fitText(g, a.name, 190), 52, y);
+      g.textAlign = 'right';
+      g.fillStyle = m === 'strike' ? '#d6336c' : m === 'steaming' ? '#f0603a' : m === 'antsy' ? '#e0a020' : '#8a7fa0';
+      font(700, 16); g.fillText(`${MOOD_TEXT[m].split(' ')[0]} ${fmt(a.wait.sec)}`, W - 26, y);
+    });
+    if (waiting.length > rows.length) { g.fillStyle = '#8a7fa0'; g.textAlign = 'left'; font(600, 14); g.fillText(L.more(waiting.length - rows.length), 52, 96 + rows.length * 36); }
+    laptopTex.needsUpdate = true;
+    return;
+  }
+  // the clock, large
+  g.textAlign = 'left'; g.fillStyle = '#4a3d5c'; font(800, 58); g.fillText(hhmm(hour), 22, 70);
+  g.fillStyle = '#8a7fa0'; font(600, 15); g.fillText(team.some((a) => a.busy) ? L.busy(team.filter((a) => a.busy).length) : team.length ? L.allGood : L.nobody, 26, 110);
+  // today, in a widget
+  card(W - 168, 36, 154, 90);
+  g.fillStyle = '#b0577a'; font(800, 14); g.fillText(L.today, W - 154, 54);
+  // (live: the server's tally; the demo has none, so who's on duty)
+  g.fillStyle = '#4a3d5c'; font(800, 22); g.fillText(statsToday.live ? L.turns(statsToday.turns) : `${team.length}`, W - 154, 82);
+  g.fillStyle = '#8a7fa0'; font(600, 13); g.fillText(statsToday.live ? `${L.worked} ${span(statsToday.workMs / 1000)}` : T.statRun, W - 154, 108);
+  // the team: a dot per coworker, hopping while it types
+  card(12, 136, W - 24, 104);
+  g.fillStyle = '#b0577a'; font(800, 14); g.fillText(L.team, 26, 154);
+  if (!team.length) { g.fillStyle = '#b3adc8'; font(600, 14); g.fillText('· · ·', 26, 196); }
+  const per = Math.min(56, (W - 52) / Math.max(1, Math.min(team.length, 9)));
+  team.slice(0, 9).forEach((a, i) => {
+    const x = 40 + i * per, hop = a.typing ? Math.abs(Math.sin(t * 7 + i)) * 7 : 0, y = 192 - hop;
+    g.fillStyle = css(a.shirt); g.globalAlpha = a.busy ? 1 : 0.45;
+    g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; font(800, 13); g.fillText([...a.name][0] ?? '?', x, y + 1);
+    g.fillStyle = '#6e6285'; font(600, 11); g.fillText(fitText(g, a.name, per - 4), x, 222);
+  });
+  if (team.length > 9) { g.fillStyle = '#8a7fa0'; g.textAlign = 'right'; font(700, 13); g.fillText(`+${team.length - 9}`, W - 24, 154); }
+  laptopTex.needsUpdate = true;
+}
+
 // Your desk (you sit at it: see "You, at your desk")
 let deskLamp, yourKeys, yourMug, yourChair;
 {
@@ -1463,7 +1559,7 @@ let deskLamp, yourKeys, yourMug, yourChair;
   lid.position.set(-0.3, 0.92, 0.05);                                       // the hinge
   lid.rotation.x = -0.22;                                                    // leaning back
   at(rbox(0.8, 0.52, 0.03, 0.02, 0xd9d6e4), 0, 0.26, 0, 0, lid);
-  const display = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshBasicMaterial({ color: 0x9fc4ff }));
+  const display = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshBasicMaterial({ map: laptopTex })); // (drawn by drawLaptop)
   display.position.set(0, 0.27, 0.017);                                      // on the side facing you
   lid.add(display);
   g.add(lid);
@@ -5471,6 +5567,16 @@ function frame(now = performance.now()) {
     if (on) d.codeTex.offset.y = (d.codeTex.offset.y + dt * 0.25 * (shownSide === 1 ? -1 : 1) + 1) % 1; // (upwards on the back)
   }
   if (gaming && now - (gameTex.userData.at ?? 0) > 100) { gameTex.userData.at = now; drawGame(t); }
+  if (now - (laptopTex.userData.at ?? 0) > 120) {
+    laptopTex.userData.at = now;
+    const seen = agents.filter((a) => a.side === shownSide && !a.exiting);
+    drawLaptop(t, {
+      team: seen.map((a) => ({ name: a.name, shirt: a.shirt, busy: !a.idling, typing: a.activity === 'type' && a.pos.distanceTo(deskOf.get(a)?.spot ?? a.pos) < 0.3 })),
+      waiting: [...agents, ...subs].filter((a) => a.wait && a.side === shownSide).sort((a, b) => b.wait.sec - a.wait.sec),
+      away: me.pos.distanceTo(ME_SPOT) > 0.5,
+      hour,
+    });
+  }
   const anyone = agents.some((a) => a.wait && a.side === shownSide);
   deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : 0.2;
   deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : 0;
