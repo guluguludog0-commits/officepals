@@ -85,6 +85,15 @@
   #title #gear.alert::after { content: ''; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px #fff; }
   #gear-menu { position: absolute; top: calc(100% + 6px); left: 6px; z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 8px; min-width: 160px; border-radius: 14px; pointer-events: auto; }
   #gear-menu[hidden] { display: none; }
+  /* Back to the overview: floats over the top of the office once you've moved the view
+     (Esc does the same, when there's nothing else for Esc to close). */
+  #home-view { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: auto; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; color: #6a4fd8;
+    animation: home-in 0.25s ease-out; }
+  #home-view:hover { background: #fff; }
+  #home-view[hidden] { display: none; }
+  #home-view kbd { font: 600 11px var(--mono); color: var(--muted); background: rgba(160, 123, 255, 0.12); border-radius: 7px; padding: 3px 7px; }
+  @keyframes home-in { from { opacity: 0; transform: translate(-50%, -6px); } }
   #title #gear-menu button { margin: 0; text-align: left; white-space: nowrap; padding: 5px 10px; font-size: 12px; }
   #title #gear-menu button[hidden] { display: none; }
   #title #side-toggle.alert { color: var(--red); border-color: rgba(229, 72, 77, 0.4); background: rgba(255, 238, 238, 0.9); }
@@ -203,6 +212,13 @@
   .stat .v small { font-size: 13px; font-weight: 600; color: var(--muted); cursor: help; }
   .stat.alert { background: rgba(255, 236, 236, 0.8); border-color: rgba(229, 72, 77, 0.35); }
   .stat.alert .v { color: var(--red); }
+  /* "Kept waiting" opens this week's numbers (web/week.html) in a panel. */
+  #s-total-tile { cursor: pointer; transition: transform 0.15s; pointer-events: auto; } /* (the HUD lets clicks through; this one takes them) */
+  #s-total-tile:hover { transform: translateY(-1px); }
+  #s-total-tile .more { font-size: 10.5px; color: #7a5af8; margin-top: 3px; white-space: nowrap; }
+  #week { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(60, 45, 90, 0.18); }
+  #week[hidden] { display: none; }
+  #week iframe { width: min(720px, calc(100vw - 40px)); height: min(660px, calc(100vh - 40px)); border: 0; border-radius: 20px; box-shadow: 0 20px 60px rgba(80, 60, 130, 0.25); background: #fbf8ff; }
 
   #log { left: 26px; bottom: 24px; width: 370px; padding: 14px 16px; }
   #log h2, #approvals h2 { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -311,7 +327,6 @@
   <span id="gear-wrap">
     <button id="gear"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.30 9.90 L22.05 10.27 L22.05 13.73 L19.30 14.10 L18.65 15.68 L20.33 17.89 L17.89 20.33 L15.68 18.65 L14.10 19.30 L13.73 22.05 L10.27 22.05 L9.90 19.30 L8.32 18.65 L6.11 20.33 L3.67 17.89 L5.35 15.68 L4.70 14.10 L1.95 13.73 L1.95 10.27 L4.70 9.90 L5.35 8.32 L3.67 6.11 L6.11 3.67 L8.32 5.35 L9.90 4.70 L10.27 1.95 L13.73 1.95 L14.10 4.70 L15.68 5.35 L17.89 3.67 L20.33 6.11 L18.65 8.32Z M15.3 12 A3.3 3.3 0 1 0 8.7 12 A3.3 3.3 0 1 0 15.3 12Z"/></svg></button>
     <div id="gear-menu" class="panel" hidden>
-      <button id="home-view" hidden></button>
       <button id="side-toggle"></button>
       <button id="side-mode"></button>
     </div>
@@ -320,7 +335,7 @@
 <div id="stats" class="hud">
   <div class="stat panel"><div class="k" data-t="statRun"></div><div class="v" id="s-run">0</div></div>
   <div class="stat panel" id="s-wait-tile"><div class="k" data-t="statWait"></div><div class="v" id="s-wait">0</div></div>
-  <div class="stat panel" id="s-total-tile"><div class="k" data-t="statTotal"></div><div class="v" id="s-total">0</div><div class="sub" id="s-total-sub"></div></div>
+  <div class="stat panel" id="s-total-tile"><div class="k" data-t="statTotal"></div><div class="v" id="s-total">0</div><div class="sub" id="s-total-sub"></div><div class="more" data-t="weekMore"></div></div>
 </div>
 <div id="log" class="hud panel"><h2 data-t="logTitle"></h2><ul id="log-list"></ul></div>
 <div id="approvals" class="hud panel"><h2 data-t="approvalsTitle"></h2><div id="req-list"></div></div>
@@ -353,7 +368,7 @@ const STRINGS = {
     brand: 'AI 小办公室',
     subtitle: '每个 Claude Code 会话，都是办公室里的一位同事',
     connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
-    statRun: '在岗', statWait: '等你中', statTotal: '今日干等',
+    statRun: '在岗', statWait: '等你中', statTotal: '今日干等', weekMore: '本周统计 ›',
     logTitle: '办公室动态', approvalsTitle: '等你处理',
     emptyTitle: '办公室还空着', emptyBody: '在终端里启动 Claude Code，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
     nameplate: '你的工位', strike: '罢工！',
@@ -448,7 +463,7 @@ const STRINGS = {
       out: '⏏ 回到俯视（Esc）', third: '🧍 第三人称（V）', first: '👀 第一人称（V）',
     },
     gear: '设置',
-    home: { btn: '🎯 归位', hint: '镜头回到默认的位置（R）。方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放' },
+    home: { btn: '回到全景', hint: '镜头回到能看见整间办公室的位置（Esc 或 R）。方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放' },
     side: {
       front: '正面', back: '背面', welcome: '🙃 欢迎来到背面：这里的一切都反着来',
       btn: (where, n, w) => `⇅ 翻到${where}${n ? ` · ${n} 人` : ''}${w ? ` · ${w} 位在等你` : ''}`,
@@ -460,6 +475,8 @@ const STRINGS = {
     idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 窝在沙发上玩手机', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', phone: '📱 摸鱼玩手机，等你的下一个指令', game: '🎮 偷偷打游戏，等你的下一个指令' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
+    weekTitle: '📊 上周小结', weekBody: (w, n, d) => `Agent 干等了你 ${w}（${n} 次）${d}。点开看是哪几天、哪个钟点`,
+    weekLess: (d) => `，比前一周少 ${d}`, weekMore: (d) => `，比前一周多 ${d}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
     justArrived: '刚到岗', thinking: '💭 思考中', newTask: '📝 接到新任务', idle: '☕ 等你的下一个指令', cheer: '🎉 好嘞，继续干活',
     ask: { question: '有问题想问你', plan: '请你审批计划', permission: '需要你批准' },
@@ -470,8 +487,9 @@ const STRINGS = {
     overflow: (n) => `另有 ${n} 个会话在排队，等空出位置`, planLabel: '审批计划', questionLabel: '回答问题',
     demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
     toggle: 'EN',
-    alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）',
+    alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）', alertsQuiet: '🔕 只补漏提醒',
     alertsHint: 'Agent 等你时提示音提醒；页面不在眼前时再弹系统通知',
+    alertsQuietHint: '默认：Claude 桌面端、Codex 等自己会通知的应用，这里不再重复出声；只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。点一下改成全部提醒，再点一下全部关闭',
     notifyTitle: (n) => `${n} 在等你`, strikeTitle: (n) => `${n} 罢工了 🪧`, strikeBody: '已经等了 3 分钟，快去终端看看吧',
     titleWaiting: (n) => `(${n}) 等你中 · officepals`,
     pip: '⧉ 悬浮小窗', pipClose: '⧉ 收回小窗', pipApp: '⧉ 缩成小窗', pipAppHint: '收起大窗，回到浮在桌面上的小窗', pipUnsupported: '悬浮小窗需要 Chrome 或 Edge 116 以上版本',
@@ -482,7 +500,7 @@ const STRINGS = {
     brand: 'Agent Office',
     subtitle: 'Every Claude Code session is a coworker in your office',
     connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
-    statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting',
+    statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting', weekMore: 'This week ›',
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
     emptyTitle: 'The office is empty', emptyBody: 'Start Claude Code in a terminal and your AI coworkers will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
     nameplate: 'YOUR DESK', strike: 'STRIKE!',
@@ -578,7 +596,7 @@ const STRINGS = {
       out: '⏏ Back to the overview (Esc)', third: '🧍 Third person (V)', first: '👀 First person (V)',
     },
     gear: 'Settings',
-    home: { btn: '🎯 Recenter', hint: 'Back to the usual view (R). Arrows or W/A/S/D move, Q/E turn, +/- zoom' },
+    home: { btn: 'Back to the whole office', hint: 'Back to the view of the whole office (Esc or R). Arrows or W/A/S/D move, Q/E turn, +/- zoom' },
     side: {
       front: 'the front', back: 'the back', welcome: '🙃 Welcome to the back: everything here runs backwards',
       btn: (where, n, w) => `⇅ Flip to ${where}${n ? ` · ${n}` : ''}${w ? ` · ${w} waiting` : ''}`,
@@ -590,6 +608,8 @@ const STRINGS = {
     idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 On its phone on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', phone: '📱 On its phone, waiting for your next prompt', game: '🎮 Sneaking a game, waiting for your next prompt' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
+    weekTitle: '📊 Last week', weekBody: (w, n, d) => `Your agents waited on you ${w} (${n}×)${d}. Open it to see which days and hours`,
+    weekLess: (d) => `, ${d} less than the week before`, weekMore: (d) => `, ${d} more than the week before`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
     justArrived: 'Just arrived', thinking: '💭 Thinking', newTask: '📝 New task', idle: '☕ Waiting for your next prompt', cheer: '🎉 Thanks! Back to work',
     ask: { question: 'has a question for you', plan: 'wants a plan approved', permission: 'needs your approval' },
@@ -600,7 +620,8 @@ const STRINGS = {
     overflow: (n) => `${n} more session${n > 1 ? 's are' : ' is'} queuing for a free seat`, planLabel: 'Approve the plan', questionLabel: 'Answer a question',
     demoHello: '☀️ Good morning! 3 AI coworkers have clocked in', demoQuestion: 'WebGL or Canvas 2D?', demoSearch: 'three.js shadows',
     toggle: '中',
-    alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)',
+    alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)', alertsQuiet: '🔕 Only what others miss',
+    alertsQuietHint: "Default: apps that alert you themselves (Claude's desktop app, Codex) get no second chime from here; only Claude Code in a terminal or an editor does. Click for every alert, again for none",
     alertsHint: 'A chime when an agent waits on you, plus a system notification when this page is out of sight',
     notifyTitle: (n) => `${n} needs you`, strikeTitle: (n) => `${n} went on strike 🪧`, strikeBody: 'Kept waiting for 3 minutes — check your terminal',
     titleWaiting: (n) => `(${n}) waiting · officepals`,
@@ -1637,9 +1658,9 @@ let deskLamp, yourKeys, yourMug, yourChair;
   at(cyl(0.15, 0.18, 0.05, 0x5b5470, 40), 1.05, 0.91, -0.35, 0, g);          // the base
   at(cyl(0.022, 0.022, 0.5, 0x5b5470), 1.05, 1.17, -0.35, 0, g);             // the stem
   at(ball(0.035, 0x5b5470), 1.05, 1.42, -0.35, 0, g);                         // a joint at the top
-  const shadeMat = mat(0xffd6e3, { roughness: 0.6, side: THREE.DoubleSide });
-  at(shade(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, 0.2, 40, 1, true), shadeMat)), 1.05, 1.55, -0.35, 0, g); // its shade, open below
-  at(cyl(0.1, 0.1, 0.012, 0xffc2d4, 40), 1.05, 1.655, -0.35, 0, g);          // (its top)
+  const shadeMat = mat(0x9fd3ff, { roughness: 0.6, side: THREE.DoubleSide });
+  at(shade(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, 0.2, 40, 1, true), shadeMat)), 1.05, 1.55, -0.35, 0, g); // its shade, open below (sky blue: against the pink desk, like her dress)
+  at(cyl(0.1, 0.1, 0.012, 0x7cc8ff, 40), 1.05, 1.655, -0.35, 0, g);          // (its top)
   deskLamp = at(ball(0.09, 0xfff3c4, { emissive: 0xffd27a, emissiveIntensity: 0.2 }), 1.05, 1.5, -0.35, 0, g); // the bulb
   // the nameplate: a little stand on the desk's far edge, the name on both faces
   const plateTex = textTexture(T.nameplate, '#ffffff', '#b0577a', 256, 86, LANG === 'zh' ? 44 : 38);
@@ -2895,10 +2916,64 @@ function renderApprovals(force) {
     ? T.statSub(statsToday.waits + waiting.length, fmt(Math.max(statsToday.longestWaitMs / 1000, ...waiting.map((a) => a.wait.sec))))
     : '';
   document.getElementById('s-total-sub').textContent = sub;
+  document.querySelector('#s-total-tile .more').hidden = !statsToday.live; // (the week page needs the live server)
   document.getElementById('s-total-tile').title = statsToday.live
     ? T.statTip(statsToday.turns, span(statsToday.workMs / 1000)).replace('{w}', span(kept))
     : '';
 }
+// This week: the "kept waiting" tile opens web/week.html over the office (Esc, ×
+// or a click outside closes it). Only with the live server: the demo has no week.
+const weekBox = document.getElementById('week');
+function openWeek(on) {
+  if (!on) { weekBox.hidden = true; weekBox.replaceChildren(); return; }
+  const f = document.createElement('iframe');
+  f.src = `week.html?lang=${LANG}`;
+  weekBox.replaceChildren(f);
+  weekBox.hidden = false;
+  f.addEventListener('load', () => f.contentWindow.focus());
+}
+document.getElementById('s-total-tile').addEventListener('click', () => statsToday.live && openWeek(true));
+window.__openWeek = () => statsToday.live && openWeek(true); // (the Mac app: the weekly report was clicked)
+
+// The weekly report: the one alert that's news nobody else has. Once a week, the first
+// time the office is open on a Monday or later, one notification sums up the week
+// before (Monday to Sunday). Not for a week nobody waited on you; never twice.
+const WEEK_SENT_KEY = 'officepals-week-sent';
+async function weeklyReport() {
+  if (!statsToday.live || alerts.level === 'off' || !ALERTS_OWNER) return;
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)); // this week's Monday
+  const key = `${monday.getFullYear()}-${monday.getMonth() + 1}-${monday.getDate()}`;
+  if (localStorage.getItem(WEEK_SENT_KEY) === key) return;
+  try {
+    // the server's week ends on the day asked for: Sunday, the day before this Monday
+    const r = await fetch(`/stats/week?until=${monday.getTime() - 12 * 3600_000}`, { cache: 'no-store' });
+    const w = await r.json();
+    localStorage.setItem(WEEK_SENT_KEY, key);
+    if (!w.totals?.waits) return;
+    const diff = w.totals.waitMs - w.before.waitMs;
+    const d = !(w.before.waits || w.before.turns) || Math.abs(diff) < 60_000 ? '' : diff < 0 ? T.weekLess(span(-diff / 1000)) : T.weekMore(span(diff / 1000));
+    const body = T.weekBody(span(w.totals.waitMs / 1000), w.totals.waits, d);
+    if (IN_APP) toApp({ type: 'notify', title: T.weekTitle, body, tag: `week-${key}` });
+    else if (canNotify && Notification.permission === 'granted') {
+      const n = new Notification(T.weekTitle, { body, tag: `week-${key}` });
+      n.onclick = () => { window.focus(); openWeek(true); n.close(); };
+    }
+  } catch { /* the server's away: next time */ }
+}
+setInterval(weeklyReport, 30 * 60_000); // (an office left open over the weekend: Monday morning)
+weekBox.addEventListener('click', (e) => e.target === weekBox && openWeek(false));
+addEventListener('message', (e) => e.origin === location.origin && e.data?.type === 'officepals-week-close' && openWeek(false));
+// Esc does the first of these that applies: close the week page, a card, a bubble or the
+// ⚙ menu; leave the corridor or her body; come up out of a screen. Only when there's
+// nothing of the sort does it take the view back to the whole office (escHome, below).
+// So this notes, before any of them runs, whether Esc has something else to do.
+let escFree = false;
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  escFree = weekBox.hidden && !cardAgent && !tipPlace && gearMenu.hidden && !HALL.on && !ROAM.on && !depth && !dive && !MINI;
+}, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !weekBox.hidden) { e.stopImmediatePropagation(); openWeek(false); } }, true);
 reqList.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) agents[Number(b.dataset.i)]?.resolve();
@@ -2935,7 +3010,19 @@ function toApp(msg) {
 }
 
 const canNotify = 'Notification' in window;
-const alerts = { on: (localStorage.getItem(ALERTS_KEY) ?? localStorage.getItem('cozy-agents-alerts')) === '1' };
+// Three levels: 'quiet' (the default: only for sessions no app alerts you about), 'all', 'off'.
+// ('1' / '0' from before map to 'all' / 'quiet': quiet is the new floor nobody chose against.)
+const ALERT_LEVELS = ['quiet', 'all', 'off'];
+const alerts = (() => {
+  const v = localStorage.getItem(ALERTS_KEY) ?? localStorage.getItem('cozy-agents-alerts');
+  const level = ALERT_LEVELS.includes(v) ? v : v === '1' ? 'all' : 'quiet';
+  return { level, get on() { return this.level !== 'off'; } };
+})();
+/** Apps that alert you themselves; the office stays quiet for them unless you asked for every alert. */
+const ALERTS_ITSELF = new Set(['claude-desktop', 'claude-desktop-3p']);
+const alertsItself = (a) => (a?.parent ?? a)?.provider === 'codex' || ALERTS_ITSELF.has((a?.parent ?? a)?.via);
+/** Should this agent's moment make a sound / a notification? */
+const alertFor = (a) => alerts.level === 'all' || (alerts.level === 'quiet' && !alertsItself(a));
 let audioCtx = null;
 
 function unlockAudio() {
@@ -2954,7 +3041,8 @@ const CHIMES = {
   strike: [587.33, 440, 349.23],    // falling: something's wrong
   done: [523.25, 659.25, 783.99],   // rising: all done
 };
-function chime(kind = 'wait') {
+function chime(kind = 'wait', agent = null) {
+  if (agent && !alertFor(agent)) return;
   if (IN_APP) {
     if (alerts.on && ALERTS_OWNER) toApp({ type: 'chime', kind });
     return;
@@ -2976,7 +3064,8 @@ function chime(kind = 'wait') {
   });
 }
 
-function notify(title, body, tag) {
+function notify(title, body, tag, agent = null) {
+  if (agent && !alertFor(agent)) return;
   if (IN_APP) {
     if (alerts.on && ALERTS_OWNER) toApp({ type: 'notify', title, body, tag });
     return;
@@ -2994,46 +3083,45 @@ function notify(title, body, tag) {
 function alertWaiting(agent) {
   const w = agent.wait;
   if (!w || w.since === undefined || Date.now() - w.since > 10_000) return; // live, and just now
-  chime();
-  notify(T.notifyTitle(agent.name), `${T.ask[w.kind] ?? T.ask.permission}${w.detail ? ': ' + w.detail : ''}`, `wait-${agent.name}`);
+  chime('wait', agent);
+  notify(T.notifyTitle(agent.name), `${T.ask[w.kind] ?? T.ask.permission}${w.detail ? ': ' + w.detail : ''}`, `wait-${agent.name}`, agent);
 }
 
 function alertStrike(agent) {
-  chime('strike');
-  notify(T.strikeTitle(agent.name), T.strikeBody, `strike-${agent.name}`);
+  chime('strike', agent);
+  notify(T.strikeTitle(agent.name), T.strikeBody, `strike-${agent.name}`, agent);
 }
 
 /** A turn of at least DONE_ALERT_MIN_SEC just ended. */
 const DONE_ALERT_MIN_SEC = 60;
 function alertDone(agent, ms) {
-  chime('done');
-  notify(T.doneTitle(agent.name), T.doneBody(fmt(ms / 1000)), `done-${agent.session ?? agent.name}`);
+  chime('done', agent);
+  notify(T.doneTitle(agent.name), T.doneBody(fmt(ms / 1000)), `done-${agent.session ?? agent.name}`, agent);
 }
 
 function renderAlertButton() {
   const soundOnly = !IN_APP && alerts.on && (!canNotify || Notification.permission !== 'granted');
-  alertBtn.textContent = alerts.on ? (soundOnly ? T.alertsSoundOnly : T.alertsOn) : T.alertsOff;
-  alertBtn.classList.toggle('on', alerts.on);
-  alertBtn.title = T.alertsHint;
+  alertBtn.textContent = alerts.level === 'quiet' ? T.alertsQuiet : alerts.on ? (soundOnly ? T.alertsSoundOnly : T.alertsOn) : T.alertsOff;
+  alertBtn.classList.toggle('on', alerts.level === 'all');
+  alertBtn.title = alerts.level === 'quiet' ? T.alertsQuietHint : T.alertsHint;
 }
 alertBtn.addEventListener('click', async () => {
   unlockAudio();
+  // quiet -> all -> off -> quiet
+  alerts.level = ALERT_LEVELS[(ALERT_LEVELS.indexOf(alerts.level) + 1) % ALERT_LEVELS.length];
   if (alerts.on) {
-    alerts.on = false;
-  } else {
     if (IN_APP) toApp({ type: 'askNotify' }); // the app asks macOS
     else if (canNotify && Notification.permission === 'default') await Notification.requestPermission();
-    alerts.on = true;
-    chime(); // a sample, so you know what it sounds like
+    if (alerts.level === 'all') chime(); // a sample, so you know what it sounds like
   }
-  localStorage.setItem(ALERTS_KEY, alerts.on ? '1' : '0');
+  localStorage.setItem(ALERTS_KEY, alerts.level);
   renderAlertButton();
 });
 renderAlertButton();
 // The app's other window (or the menu) switched alerts: follow it.
 addEventListener('storage', (e) => {
   if (e.key !== ALERTS_KEY) return;
-  alerts.on = e.newValue === '1';
+  alerts.level = ALERT_LEVELS.includes(e.newValue) ? e.newValue : e.newValue === '1' ? 'all' : 'quiet';
   renderAlertButton();
 });
 
@@ -4111,7 +4199,8 @@ function closeGear() { gearMenu.hidden = true; gearBtn.classList.remove('open');
 gearBtn.addEventListener('click', () => { gearMenu.hidden = !gearMenu.hidden; gearBtn.classList.toggle('open', !gearMenu.hidden); });
 addEventListener('pointerdown', (e) => { if (!gearMenu.hidden && !e.target.closest('#gear-wrap')) closeGear(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGear(); });
-homeBtn.addEventListener('click', () => { closeGear(); homeView(); });
+homeBtn.addEventListener('click', () => homeView());
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && escFree && !homeBtn.hidden) { escFree = false; homeView(); } }); // (registered after the others: last in line)
 function renderSideButton() {
   const other = agents.filter((a) => a.side !== shownSide);
   const waiting = other.filter((a) => a.wait).length + subs.filter((s) => s.side !== shownSide && s.wait).length;
@@ -4123,7 +4212,7 @@ function renderSideButton() {
   gearBtn.title = gearBtn.ariaLabel = T.gear;
   sideModeBtn.textContent = SIDE_MODE === 'codex' ? S.modeCodex : S.modeAuto;
   sideModeBtn.title = S.modeHint;
-  homeBtn.textContent = T.home.btn;
+  homeBtn.innerHTML = `<span>⤺ ${esc(T.home.btn)}</span><kbd>Esc</kbd>`;
   homeBtn.title = T.home.hint;
 }
 let sideRendered = '';
@@ -5340,6 +5429,7 @@ function runLive() {
     a.desk = desk;
     a.setSide(side);
     a.provider = sess.provider ?? 'claude';
+    a.via = sess.via ?? null;
     a.hair = hair;
     a.baseName = base;
     a.session = sess.id;
@@ -5457,6 +5547,7 @@ function runLive() {
       const a = coworker(sess, { enter: !firstSnapshot });
       if (a) sync(a, sess);
     }
+    if (firstSnapshot) setTimeout(weeklyReport, 4000);
     firstSnapshot = false;
     updateEmpty();
     renderApprovals(true);
@@ -5467,6 +5558,7 @@ function runLive() {
     if (ev.event === 'SessionEnd' || !sess) return dismiss(ev.session);
     const a = coworker(sess);
     if (!a) return;
+    if (sess.via) a.via = sess.via; // (where it runs: known from its first event on)
     a.applySession(sess);
     applyTurn(a, sess);
     const now = toClient(ts);
@@ -5612,7 +5704,7 @@ function frame(now = performance.now()) {
       controls.update(); // (how far you can move about: PAN_ROAM, which moves the camera along with its aim)
     }
   }
-  const homeShown = userTook && !homing && !HALL.on && !doorTrip && !dive && !MINI;
+  const homeShown = userTook && !homing && !HALL.on && !ROAM.on && !doorTrip && !dive && !depth && !flip && !MINI;
   if (homeBtn.hidden === homeShown) homeBtn.hidden = !homeShown;
   chairs(dt);
   fadeWalls(dt);
@@ -5729,5 +5821,7 @@ setInterval(() => {
   }
 }, 1000);
 </script>
+<div id="week" hidden></div>
+<button id="home-view" class="panel" hidden></button>
 </body>
 </html>

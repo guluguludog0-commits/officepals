@@ -715,7 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let menu = NSMenu()
     menu.addItem(withTitle: t("Mini window", "小窗"), action: #selector(switchToMini), keyEquivalent: "").target = self
     menu.addItem(withTitle: t("Full office", "大窗（完整办公室）"), action: #selector(switchToOffice), keyEquivalent: "").target = self
-    menu.addItem(withTitle: t("Turn alerts on / off", "开启 / 关闭提醒"), action: #selector(toggleAlerts), keyEquivalent: "").target = self
+    menu.addItem(withTitle: t("Switch alerts (only what others miss → all → off)", "切换提醒（只补漏 → 全部 → 关闭）"), action: #selector(toggleAlerts), keyEquivalent: "").target = self
     return menu
   }
 
@@ -726,7 +726,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     menu.addItem(withTitle: t("Mini window", "小窗"), action: #selector(switchToMini), keyEquivalent: "m")
     menu.addItem(withTitle: t("Full office", "大窗（完整办公室）"), action: #selector(switchToOffice), keyEquivalent: "o")
     menu.addItem(withTitle: t("Hide", "隐藏"), action: #selector(hideAll), keyEquivalent: "h")
-    menu.addItem(withTitle: t("Turn alerts on / off", "开启 / 关闭提醒"), action: #selector(toggleAlerts), keyEquivalent: "")
+    menu.addItem(withTitle: t("Switch alerts (only what others miss → all → off)", "切换提醒（只补漏 → 全部 → 关闭）"), action: #selector(toggleAlerts), keyEquivalent: "")
     menu.addItem(.separator())
     menu.addItem(withTitle: t("Add the hooks", "添加 hooks"), action: #selector(installHooks), keyEquivalent: "")
     menu.addItem(withTitle: t("Remove the hooks…", "卸载 hooks…"), action: #selector(uninstallHooks), keyEquivalent: "")
@@ -802,7 +802,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                               withCompletionHandler done: @escaping () -> Void) {
-    DispatchQueue.main.async { self.switchToOffice() }
+    let tag = response.notification.request.identifier
+    DispatchQueue.main.async {
+      self.switchToOffice()
+      // the weekly report: open on the week's page
+      if tag.hasPrefix("week-") { self.web.evaluateJavaScript("window.__openWeek && window.__openWeek()") }
+    }
     done()
   }
 

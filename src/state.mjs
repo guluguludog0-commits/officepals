@@ -53,6 +53,7 @@ function ensureSession(state, ev, ts) {
   }
   s.lastSeen = ts;
   if (ev.project) s.project = ev.project;
+  if (ev.via) s.via = ev.via;
   return s;
 }
 
@@ -147,7 +148,7 @@ function endWait(s, w, ts) {
   const ms = Math.max(0, ts - w.waiting.since);
   s.waits.count++;
   s.waits.ms += ms;
-  facts?.push({ type: 'wait', ms });
+  facts?.push({ type: 'wait', ms, project: s.project ?? null });
   w.waiting = null;
 }
 
@@ -159,7 +160,7 @@ function wait(w, kind, ev, ts) {
 
 /**
  * Apply a hook event. `out`, when given, collects facts for the daily stats:
- * { type: 'wait', ms } when a wait on you ends, { type: 'turn', ms } when a turn does.
+ * { type: 'wait', ms, project } when a wait on you ends, { type: 'turn', ms } when a turn does.
  */
 export function apply(state, ev, ts, out = null) {
   facts = out;

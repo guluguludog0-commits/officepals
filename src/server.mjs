@@ -2,6 +2,7 @@
 //
 //   POST /hooks    events from the hook relay (token-checked)
 //   GET  /events   Server-Sent Events: a snapshot, then every update
+//   GET  /stats/week  this week's numbers (the week page)
 //   GET  /*        the office web page (web/)
 //
 // Listens on 127.0.0.1 only and refuses requests whose Host isn't loopback,
@@ -14,7 +15,7 @@ import * as path from 'node:path';
 import { codexIndexPath, serverFile, statsFile } from './paths.mjs';
 import { runningSessions, registryDir } from './sessions.mjs';
 import { adopt, apply, createState, prune, setTitle } from './state.mjs';
-import { createStats, dayKey, loadStats, record, saveStats, today } from './stats.mjs';
+import { createStats, dayKey, loadStats, record, saveStats, today, week } from './stats.mjs';
 import { readCodexTitle, readTitle } from './title.mjs';
 
 const MAX_BODY = 16 * 1024;
@@ -224,6 +225,12 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     if (!loopbackHost(req.headers.host, actualPort)) return void res.writeHead(403).end();
     if (req.method === 'POST' && req.url === '/hooks') return receiveHook(req, res);
     if (req.method === 'GET' && req.url === '/events') return streamEvents(req, res);
+    if (req.method === 'GET' && req.url.split('?')[0] === '/stats/week') {
+      // ?until=<ms>: the week ending on that day (the weekly report asks for last week)
+      const until = Number(new URL(req.url, 'http://x').searchParams.get('until'));
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return void res.end(JSON.stringify(week(stats, Number.isFinite(until) && until > 0 ? Math.min(until, Date.now()) : Date.now())));
+    }
     if (req.method === 'GET') return serveStatic(req, res);
     res.writeHead(405).end();
   });

@@ -278,6 +278,10 @@ export function toEvent(raw, provider = 'claude') {
   const event = typeof raw.hook_event_name === 'string' ? raw.hook_event_name : null;
   if (!session || !event) return null;
   const out = { provider, session, event };
+  // Where Claude Code runs (the terminal, an IDE, the desktop app): the office stays
+  // quiet for apps that alert you themselves. Codex says nothing here: assume its app.
+  const via = provider === 'claude' ? process.env.CLAUDE_CODE_ENTRYPOINT : null;
+  if (typeof via === 'string' && /^[a-z0-9-]{1,40}$/.test(via)) out.via = via;
   if (typeof raw.agent_id === 'string') out.agent = raw.agent_id;
   if (typeof raw.agent_type === 'string') out.agentType = clip(raw.agent_type);
   if (typeof raw.tool_name === 'string') out.tool = raw.tool_name;

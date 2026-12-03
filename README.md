@@ -28,9 +28,9 @@ officepals turns that into a glance. A small window in the corner of your screen
 
 ### What it's worth
 
-1. **Agents stop waiting on you unnoticed.** Every minute an agent waits on you is wasted. Whoever is waiting walks to your desk, gets more and more impatient, and you hear about it; "kept waiting today" puts a number on it.
+1. **Agents stop waiting on you unnoticed.** Every minute an agent waits on you is wasted. Whoever is waiting walks to your desk and gets more and more impatient, in plain sight, without another chime: Claude's desktop app and Codex already notify you, so officepals only sounds for sessions nothing else tells you about (Claude Code in a terminal or an editor). "Kept waiting today" puts a number on it; the week page shows which days, hours and projects it piles up on, and every Monday one notification sums up the week before.
 2. **You know what kind of work each one is on** — testing, committing, installing, editing — from where it stands, not from reading logs.
-3. **Made for running several agents at once**, the way AI coding is heading: Claude Code and Codex, side by side.
+3. **Made for running several agents at once**, the way AI coding is heading: Claude Code and Codex, in the terminal and in their apps, side by side in one place. Each app's badge only knows its own sessions; the office shows all of them, and what each one is on.
 4. **Private.** It runs on your computer and sees only labels like "which tool, what kind of work". Your code, your commands and your conversations never leave it.
 5. **Waiting is less dull.** Slacking off on the phone, a sneaky game at the desk, coffee breaks, chats, strikes: a little office you'll want to keep an eye on, and to show people.
 
@@ -65,8 +65,8 @@ Prefer an app to a terminal? **officepals for Mac** (Apple Silicon) brings its o
    - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner; double-click it (or ↗) and it grows into the full office; × hides it;
    - the **full office** has a **Mini window** button next to the traffic lights (⌘1), and closing it shrinks it back into the mini window; the two show the very same office;
    - the **Dock icon** brings the office back when you click it and shows a badge with how many agents are waiting on you;
-   - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, turns alerts on or off, adds or removes the hooks;
-   - alerts come as native notifications.
+   - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, switches the alert level, adds or removes the hooks;
+   - alerts come as native notifications, and by default only for sessions no app tells you about (see Alerts below).
 
 The app and `npx officepals` share the same hooks; if an office is already running, the app uses it. Build it yourself with `mac/build.sh` (needs the Xcode Command Line Tools).
 
@@ -109,7 +109,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | **Label over its head** | name, the step it's on, how long this turn has run | how far along it is, and whether it's taking long |
 | **Waiting on you** | it pops up at your desk and waves; sweats, steams, then goes on strike after 3 minutes | someone is stuck on you, more visibly the longer it waits |
 | **Risk hints** | with an approval: how risky the command looks ("deletes files", "installs packages", "goes online") | whether to approve with an easy mind |
-| **Alerts** | a chime, a notification, the count on the menu bar and Dock icons | you won't miss it even without looking |
+| **Alerts** | the count on the menu bar and Dock icons; a chime and a notification only for sessions no app alerts you about (unless you ask for every alert); a weekly report on Mondays | you won't miss it, and you don't hear it twice |
 | **Whiteboard** | each one's to-do list as sticky notes: *to do*, *doing*, *done* | what it plans to do, and how far it got |
 | **Card** (click a coworker) | what it's doing, to-do progress, this turn's time, waits on you today, tools used | the details of one session when you want them |
 | **The other side** (pull the view down hard, or the ⚙ menu) | the floor turns over: a backwards office underneath, for the overflow or for Codex | more room, and Claude Code and Codex kept apart if you like |
@@ -117,6 +117,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 | **The corridor** (double-click the door, or walk out of it in your assistant) | an endless corridor outside, doors on both sides (lit ones, locked ones, mirrors); walk or run about it, and step through the mirrors (E) into the corridor behind them. Through the door from the overview you're a random character (a mirror shows who); in your assistant you stay her | just for fun: where does it end? |
 | **Bubbles** (click a place) | what agents do at the bookshelf, whiteboard, globe, test bench, desks…, and who's there now | what the office is telling you, without reading this README |
 | **Today's totals** | coworkers in, waiting on you, how long they were kept waiting today | how much of your agents' time went to waiting on you |
+| **This week** (click "Kept waiting") | the week's waiting against the week before, day by day, by the hour it began and by project, and what share of their work time it was | when and where you hold your agents up, so you can change it |
 | **Office log** | who came in, who sent a helper, who finished | what just happened |
 | **Idle life** | mostly on its phone or sneaking a game at its desk; sometimes coffee, a chat, the sofa, a stretch | who's free for a new task |
 | **The door** | a new session walks in; a finished one walks out | when sessions start and end |
@@ -125,10 +126,11 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 ### Made for the corner of your screen
 
-- **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Lost? R (or **🎯 Recenter** in the ⚙ menu) glides back to the usual view.
+- **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Once you've moved the view, a **⤺ Back to the whole office** pill shows at the top: click it, or press **Esc** (or R), and the view glides back. (Esc closes an open card, bubble or menu first.)
 - **⧉ Pop out** — an always-on-top mini window (Chrome / Edge 116+) to keep next to your editor.
-- **🔔 Alerts** — a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a job of a minute or more finishes.
+- **🔔 Alerts** — three levels on one button. **Only what others miss** (the default): Claude's desktop app and Codex notify you themselves, so the office doesn't chime again for them; it chimes and notifies only for Claude Code in a terminal or an editor. **All**: a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a job of a minute or more finishes, for every session. **Off**. Whatever the level (but off), on Mondays one notification sums up the week before; click it for the week page.
 - **Today's totals** — how long your agents were kept waiting today, kept across restarts.
+- **📊 This week** — click "Kept waiting": how long your agents waited on you this week and how that compares with last week, each day, the hours you hold them up most, the projects that wait longest, and the numbers as a table.
 - **Day and night** — on the office's wall clock (a day in 24 minutes) or your own; nights stay light.
 - **English and 中文** — follows your browser; the button by the status badge switches it.
 - **Light on your laptop** — it draws less when nothing moves and nothing at all when hidden; works offline.
@@ -137,12 +139,12 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 Everything stays on your computer. The hook relay sends a server on `127.0.0.1` only what the office shows:
 
-- session ids, folder names, tool names and short labels (a file's name, a host, the description Claude gives a command)
+- session ids, folder names, tool names and short labels (a file's name, a host, the description Claude gives a command), and where Claude Code runs (terminal, editor or desktop app: only so the office knows whether to chime)
 - for shell commands, their **kind** (test, build, install, git, look) — never the command itself
 - for approvals, a **risk** judged inside the relay ("deletes files") — still never the command
 - the question or plan title you're asked about, and each to-do step's title (clipped) and status
 
-The server reads conversation titles locally (Claude Code's session log and list, Codex's session index) and keeps daily totals in `~/.officepals/stats.json` — numbers only. Prompts, code and tool output never leave your agents. The hooks run in the background and never slow them down.
+The server reads conversation titles locally (Claude Code's session log and list, Codex's session index) and keeps daily totals in `~/.officepals/stats.json` — numbers, plus how long each project folder waited on you (for the week page). Prompts, code and tool output never leave your agents. The hooks run in the background and never slow them down.
 
 ### How it works
 
@@ -171,7 +173,7 @@ Add `?demo` for demo coworkers or `?time=21` to preview an hour of the day.
 - [x] Alerts, pop-out, done chimes, risk hints, today's totals
 - [x] Room for twenty (ten on each side of the floor), a door, idle life, day and night
 - [x] Codex (CLI and app)
-- [ ] Daily stats page: how long did your agents wait on you this week?
+- [x] This week's page: how long did your agents wait on you, when, and on which projects?
 - [ ] More agents: Gemini CLI, …
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
@@ -202,9 +204,9 @@ officepals 把这件事变成"扫一眼"：桌面角落一个小窗，谁在忙�
 
 ### 它的价值
 
-1. **不让 Agent 白等你**：Agent 干等你的每一分钟都是浪费。等你的同事会走到你的工位旁，越等越着急，还会提醒你；"今日干等"把浪费了多少时间直接算出来。
+1. **不让 Agent 白等你**：Agent 干等你的每一分钟都是浪费。等你的同事会走到你的工位旁，越等越着急，一直摆在你眼前，但不会再多响一声：Claude 桌面端和 Codex 自己已经会通知你，officepals 只给没人提醒你的会话（终端、编辑器里跑的 Claude Code）出声。"今日干等"把浪费了多少时间直接算出来；本周统计页能看出是哪几天、哪个钟点、哪个项目最容易卡在你这里，每周一还会推一条上周小结。
 2. **随时知道每个会话在干哪一类活**：跑测试、提交代码、装依赖、改代码，看它站在哪就知道，不用读日志。
-3. **为"一个人同时管好几个 Agent"而做**：这是 AI 编程现在的方向；Claude Code 和 Codex 都支持，可以混在一起用。
+3. **为"一个人同时管好几个 Agent"而做**：这是 AI 编程现在的方向；Claude Code 和 Codex、终端里的和应用里的，都汇总在一个地方。每个应用的角标只管自己的会话，办公室能一眼看全所有会话，以及每个都在干什么。
 4. **隐私友好**：全在你的电脑上运行，只用"在用什么工具、哪一类活"这样的标签。你的代码、命令内容和对话都不会离开电脑。
 5. **等 Agent 不再无聊**：玩手机摸鱼、在工位偷偷打游戏、喝咖啡、闲聊、罢工，像养了一个小办公室，让人愿意一直开着，也愿意截图给别人看。
 
@@ -239,8 +241,8 @@ npx officepals
    - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小；双击小窗（或点 ↗）会平滑放大成完整办公室，× 隐藏；
    - **大窗**左上角红黄绿旁边有"缩成小窗"按钮（⌘1），关掉大窗也会平滑缩回小窗；大小窗显示的是同一个办公室；
    - **程序坞图标**：点一下就把办公室叫出来，图标上的角标显示有几个 Agent 在等你；
-   - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、开关提醒、添加或卸载 hooks；
-   - 提醒以系统原生通知的形式弹出。
+   - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、切换提醒档位、添加或卸载 hooks；
+   - 提醒以系统原生通知的形式弹出；默认只给没有其他应用提醒你的会话弹（见下面的"提醒"）。
 
 小程序和 `npx officepals` 用的是同一套 hooks；如果已经有办公室在运行，小程序会直接用它。想自己打包，运行 `mac/build.sh`（需要 Xcode Command Line Tools）。
 
@@ -283,7 +285,7 @@ npx officepals
 | **头顶标签** | 名字、当前在做的那一步、这一轮干了多久 | 进度到哪了，是不是跑得太久了 |
 | **等你** | 需要你批准或回答时，它瞬间出现在你的工位旁挥手；越等越着急，3 分钟后举牌罢工 | 有人卡在你这里了，等得越久越显眼 |
 | **风险提示** | 等你批准时标出这条命令看起来危不危险（"会删除文件""装依赖""联网"） | 帮你判断该不该放心点"允许" |
-| **提醒** | 提示音、系统通知；菜单栏和程序坞图标上显示等你的人数 | 不看小窗也不会错过 |
+| **提醒** | 菜单栏和程序坞图标上显示等你的人数；提示音和系统通知默认只给没有其他应用提醒的会话（可以改成全部提醒）；每周一一条周报 | 不会错过，也不会听到两遍 |
 | **白板** | 每个人的待办清单贴成便利贴，分"待办 / 进行中 / 已完成" | 它打算做哪几步、做到第几步了 |
 | **卡片**（点小人） | 在做什么、待办进度、这一轮用时、今天等了你几次、用过哪些工具 | 想细看某一个会话时用 |
 | **另一面**（把视角用力往下拖，或在 ⚙ 菜单里） | 地板翻过来，底下还有一间“反着来”的办公室，放坐不下的人或 Codex | 人多也放得下，Claude Code 和 Codex 还能分开 |
@@ -291,6 +293,7 @@ npx officepals
 | **走廊**（双击门，或附身助理后走出门） | 门外是一条无限长的走廊，两边都是门（透光的、锁着的、镜子）；想走就走、想跑就跑，还能穿过镜子（按 E）进到镜子后面的走廊。直接双击门出去，你是随机的某个角色（照镜子才知道是谁）；附身助理后出门，就还是助理 | 纯粹好玩：它到底有没有尽头？ |
 | **气泡**（点场景里的物件） | 书架、白板、地球仪、测试台、工位等处是干什么的，现在谁在那里 | 不用看说明，也能看懂办公室在告诉你什么 |
 | **今日统计** | 在岗人数、正在等你的人数、今天一共让 Agent 干等了多久 | 你今天让 Agent 白等了多少时间 |
+| **本周统计**（点"今日干等"） | 这周一共干等了多久、比上周多还是少，每天的柱状图，哪个钟点、哪个项目等得最久，占它们干活时间的比例 | 你什么时候、在哪个项目上最容易拖住 Agent，好对症改 |
 | **办公室动态** | 一条条滚动的记录：谁来上班、谁派了小助手、谁做完了 | 刚才都发生了什么 |
 | **空闲生活** | 闲着时大多在工位上玩手机、偷偷打游戏，偶尔喝咖啡、聊天、坐沙发、伸懒腰 | 谁闲着、可以给它派新活了 |
 | **门** | 开新会话时有人从门口走进来，会话结束时走出去 | 会话的开始和结束 |
@@ -299,10 +302,11 @@ npx officepals
 
 ### 适合放在屏幕角落
 
-- **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。挪乱了就按 R（或者点 ⚙ 菜单里的 **🎯 归位**），镜头会平滑地回到默认位置。
+- **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。只要挪动过视角，画面顶部就会浮出 **⤺ 回到全景** 按钮：点它，或者直接按 **Esc**（R 也行），镜头会平滑地回到能看见整间办公室的位置。（如果开着卡片、气泡或菜单，Esc 会先把它们关掉。）
 - **⧉ 悬浮小窗**：置顶的小窗（Chrome / Edge 116+），放在编辑器旁边。
-- **🔔 提醒**：有人开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次；干了一分钟以上的活完成时响"完成"提示音。
+- **🔔 提醒**：一个按钮，三档切换。**只补漏**（默认）：Claude 桌面端和 Codex 自己会通知你，这里就不再为它们重复出声，只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。**全部**：所有会话都提醒，开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次，干了一分钟以上的活完成时响"完成"提示音。**关闭**。除了关闭以外，每周一会推一条上周小结，点开就是本周统计页。
 - **今日统计**：今天 Agent 一共干等了你多久，重启也不清零。
+- **📊 本周统计**：点"今日干等"打开。这周 Agent 一共干等了你多久、和上周比多了还是少了，每天各等了多久，哪个钟点最容易卡住，哪个项目等得最久，还能展开成数据表。
 - **昼夜变化**：跟着办公室墙上的钟（24 分钟一整天）或你电脑的时间；夜里也不压抑。
 - **中英文界面**：默认跟随浏览器，左上角按钮可以切换。
 - **不费电**：画面不动时降低帧率，看不见时完全不画；断网也能用。
@@ -311,12 +315,12 @@ npx officepals
 
 所有数据只在你的电脑上。hook 中转脚本只把办公室要显示的东西发给本机（`127.0.0.1`）上的服务器：
 
-- 会话 id、文件夹名、工具名和简短标签（文件名、网站域名、Claude 给命令写的说明）
+- 会话 id、文件夹名、工具名和简短标签（文件名、网站域名、Claude 给命令写的说明），以及 Claude Code 在哪里运行（终端、编辑器还是桌面端，只用来判断要不要出声）
 - 终端命令只发**类型**（测试、构建、装依赖、git、查看），从不发命令本身
 - 需要你批准时，附上中转脚本在本地判断出的**风险**（如"会删除文件"），同样不发命令本身
 - 向你提的问题、计划标题，以及每一步待办的标题（截短）和状态
 
-会话标题由服务器在本地读取（Claude Code 的会话记录和会话列表、Codex 的会话索引）。每天的统计只记数字，存在 `~/.officepals/stats.json`。提示词、代码和工具输出从不离开你的 Agent。hooks 在后台运行，不会拖慢它们。
+会话标题由服务器在本地读取（Claude Code 的会话记录和会话列表、Codex 的会话索引）。每天的统计只记数字，外加每个项目文件夹等了你多久（给本周统计页用），存在 `~/.officepals/stats.json`。提示词、代码和工具输出从不离开你的 Agent。hooks 在后台运行，不会拖慢它们。
 
 ### 工作原理
 
