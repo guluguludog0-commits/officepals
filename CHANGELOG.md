@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — 2026-12-03
+
+- **Anime-style coworkers.** Everyone in the office, helpers too, now wears one of seven free character models (pixiv's VRoid samples and two CC0 models by teoteome) instead of the little round figures: a real walk, arms that reach the keyboard or the phone, blinks and glances, and they keep their hands and props out of their bodies. A helper dresses like the coworker who sent it, only smaller. The models' own terms are in `web/models/LICENSE.md`.
+- **Your assistant, and stepping into her.** The pink desk is your assistant's: she minds it for you (you're never in the office yourself), typing, checking her phone, sipping coffee, looking round at whoever's waiting on you. Double-click her and you're in her body: the window goes full screen, the mouse looks round as in a game (no button to hold, no pointer; ⌘ or Esc lets go), W/A/S/D walk, Shift runs, E sits at a desk or the sofa or opens the door, V looks from behind. She turns the way you walk, never backwards.
+- **Out of the door, as someone.** Double-click the office door and you go out as one of the office's characters nobody's wearing right now, through their eyes only. You don't know who until you find a mirror. Go out in your assistant and you stay her.
+- **Through the looking glass.** A little way down the corridor there are mirrors, sharp as real ones. Face one and press E: you step into the corridor behind the glass, the same one the wrong way round, plates in mirror writing. From then on any mirror takes you straight through; where two face each other you can keep going, one corridor after the other.
+- **Smoother and lighter.** Stepping out no longer freezes for a few seconds (a new character is measured in milliseconds now, and everything for the corridor is readied while the door opens). Mirrors use far less video memory and give it back when you come in. Walking and running in the corridor keep a person's pace, the view stays level, and your arms don't flail across it.
+- Mac app: no more beep when you walk with the keys.
+
 ## 0.8.0 — 2026-12-02
 
 - **Zoom where you point.** The wheel (or a pinch) only zooms now, towards whatever the pointer is over, close enough to see the books on the shelf. It no longer flips the floor; drag the view up and keep pulling for that.
