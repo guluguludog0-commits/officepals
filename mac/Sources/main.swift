@@ -333,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// (longest first) and of the finished jobs you haven't seen, from the page.
   private var dockWait: [String] = []
   private var dockDone: [String] = []
+  private var dockSeenTimer: Timer?
 
   private let resources = Bundle.main.resourceURL!
   private var node: String { resources.appendingPathComponent("node").path }
@@ -354,7 +355,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     UNUserNotificationCenter.current().delegate = self
     setUpMainMenu()
     setUpMenuBar()
-    watchApps()
     askAboutHooksOnce()
     startServer()
     waitForOffice { [weak self] in
@@ -384,33 +384,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     dockFaces.set(kind: !dockWait.isEmpty ? "wait" : !dockDone.isEmpty ? "done" : "")
   }
 
-  /// You've been to this app: its finished jobs have been seen.
-  private func seen(app: String) {
-    guard dockDone.contains(app) else { return }
-    dockDone.removeAll { $0 == app }
-    updateDock()
-    let js = "window.__dockSeen && window.__dockSeen(\(jsString(app)))"
-    web.evaluateJavaScript(js)
-  }
-
-  private func jsString(_ s: String) -> String {
-    let data = try? JSONSerialization.data(withJSONObject: [s])
-    return String((String(data: data ?? Data(), encoding: .utf8) ?? "[\"\"]").dropFirst().dropLast())
-  }
-
-  /// Watch which app you go to (macOS says, no permission needed).
-  private func watchApps() {
-    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-      guard let self, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
-      let id = app.bundleIdentifier ?? ""
-      if id == Bundle.main.bundleIdentifier { return } // (here: applicationDidBecomeActive)
-      self.seen(app: id)
+  private func updateDockSeenTimer() {
+    guard dockDone.contains(where: { !$0.isEmpty }) else {
+      dockSeenTimer?.invalidate()
+      dockSeenTimer = nil
+      return
+    }
+    guard dockSeenTimer == nil else { return }
+    // A user can switch chats inside the same app without an app activation.
+    dockSeenTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      self?.checkFrontSession()
     }
   }
 
-  /// Coming to the office counts for jobs whose app isn't known.
-  func applicationDidBecomeActive(_ notification: Notification) {
-    seen(app: "")
+  private func checkFrontSession() {
+    guard let front = NSWorkspace.shared.frontmostApplication,
+          let bundle = front.bundleIdentifier, dockDone.contains(bundle),
+          let window = frontWindow(of: front),
+          !window.title.isEmpty, window.title != front.localizedName else { return }
+    web.callAsyncJavaScript(
+      "window.__dockSeen?.(bundle, title)",
+      arguments: ["bundle": bundle, "title": window.title],
+      in: nil, in: .page, completionHandler: nil
+    )
   }
 
   /// Clicking the Dock icon while it has something to tell you takes you
@@ -973,7 +969,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func isViewingSession(bundle: String, title: String, onlySession: Bool) -> Bool {
     guard !bundle.isEmpty, let front = NSWorkspace.shared.frontmostApplication,
-          front.bundleIdentifier == bundle, !front.isHidden else { return false }
+          front.bundleIdentifier == bundle, let window = frontWindow(of: front) else { return false }
+    if !title.isEmpty && window.title == title { return true }
+    // Some hosts, or macOS without window title access, leave a generic title.
+    // Only infer the current session if there is one known session and one window.
+    return onlySession && window.count == 1 && (window.title.isEmpty || window.title == front.localizedName)
+  }
+
+  private func frontWindow(of front: NSRunningApplication) -> (title: String, count: Int)? {
+    guard !front.isHidden else { return nil }
     let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
       as? [[String: Any]] ?? []
     let visible = windows.filter {
@@ -982,12 +986,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let bounds = $0[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
       return (bounds["Width"] ?? 0) >= 160 && (bounds["Height"] ?? 0) >= 100
     }
-    guard let window = visible.first else { return false }
-    let windowTitle = (window[kCGWindowName as String] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if !title.isEmpty && windowTitle == title { return true }
-    // Some hosts, or macOS without window title access, leave a generic title.
-    // Only infer the current session if there is one known session and one window.
-    return onlySession && visible.count == 1 && (windowTitle.isEmpty || windowTitle == front.localizedName)
+    guard let window = visible.first else { return nil }
+    let title = (window[kCGWindowName as String] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return (title, visible.count)
   }
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
@@ -1020,6 +1021,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       dockWait = (msg["wait"] as? [String]) ?? []
       dockDone = (msg["done"] as? [String]) ?? []
       updateDock()
+      updateDockSeenTimer()
     case "askNotify":
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     case "showMini":

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — 2026-12-05
+
+- **Completion reminders per session.** Visiting an identifiable Codex or Claude Code window clears only that session’s completion reminder. Ambiguous window titles leave reminders pending.
+- **Third-person zoom and corridor doors.** Scroll to bring the camera closer to your assistant. Face a corridor door and press E or left-click to open it. The view into the office changes as you move past the opening.
+- **The back office.** Step into your assistant on either side of the floor. On the back, the door opens onto a small landing with a drop on either side. Steer with W/A/S/D in the air. Discovering the drop unlocks the open edges on both sides, and five consecutive missed landings send you back to your desk.
+- **Inside the screens.** Possess your assistant on the first eight levels and look for the locked-door hint. The second level has a bright window and a dark interior. On the third, people float while the cups and furnishings stay put. The ninth level has a new encounter.
+
 ## 0.10.1 — 2026-12-04
 
 - In All alerts mode, short turns alert while you are away from the session. Turns of at least 30 seconds still chime while you are viewing the session.

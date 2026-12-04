@@ -405,13 +405,14 @@ const STRINGS = {
     },
     dive: {
       btn: '🔍 钻进 TA 的屏幕', noDesk: 'TA 没有自己的电脑，钻不进去', notSeated: 'TA 现在不在电脑前，坐回工位后才能钻进去',
+      unattendedDesk: '台灯还亮着，座位空着。',
       deskBtn: '🔍 钻进这台电脑的屏幕', emptyDesk: '空工位上那台电脑', peekBtn: '👀 凑近看看 TA 在玩什么',
       maxDepth: '已经到最深处了，钻不下去了', up: '⬆ 浮出一层（Esc）', reality: '⏏ 一键回到现实', back: '⬅ 退回去（Esc）',
       peekHead: '🎮 TA 在偷偷打游戏', peekLine: '屏幕被 {name} 的游戏占着，钻不进去，只能凑近看看。',
       depth: (n) => `🌀 第 ${n} 层办公室`,
       lines: [
         '你钻进了 {name} 的屏幕。里面……也是一间办公室？',
-        '🌗 这一层的时间是反的：外面是白天，这里就是黑夜。',
+        '🌗 窗外是白天，办公室里却是深夜。',
         '🎈 这一层的重力坏了，大家都飘起来了。',
         '🌈 这一层在下彩色的雨。',
         '🌀 这一层的地板在晃，看久了有点晕。',
@@ -467,6 +468,10 @@ const STRINGS = {
       zoom: '滚轮拉近 / 拉远',
       sit: { desk: 'E 坐到这个工位上', mine: 'E 坐回你的工位', sofa: 'E 坐到沙发上' },
       stand: '坐着呢。E 站起来，或者直接走开。', door: 'E 推门出去',
+      doorLocked: '门已经锁了。',
+      pushDoor: '推开门', backDoor: 'E 推开门', outside: '白板两侧通往深渊',
+      falling: '正在坠落 · 用 WASD 对准下方的办公室', linedUp: '正在坠落 · 已对准办公室',
+      landed: '落回办公室了。', recalled: '✨ 工位引力已启动，欢迎落座。',
       out: '⏏ 回到俯视（Esc）', third: '🧍 第三人称（V）', first: '👀 第一人称（V）',
     },
     gear: '设置',
@@ -540,13 +545,14 @@ const STRINGS = {
     },
     dive: {
       btn: '🔍 Into its screen', noDesk: 'No computer of its own to go into', notSeated: 'Not at its computer now: back at its desk, you can go in',
+      unattendedDesk: 'The lamp is still on. The chair is empty.',
       deskBtn: '🔍 Into this computer\'s screen', emptyDesk: 'an empty computer', peekBtn: '👀 Lean in: what is it playing?',
       maxDepth: 'This is the very bottom: no further', up: '⬆ Up one level (Esc)', reality: '⏏ Back to reality', back: '⬅ Back (Esc)',
       peekHead: '🎮 Sneaking a game', peekLine: "{name}'s screen is busy with a game: no way in, but you can watch.",
       depth: (n) => `🌀 Office level ${n}`,
       lines: [
         "You went into {name}'s screen. Inside… another office?",
-        '🌗 Time runs backwards on this level: day out there is night in here.',
+        '🌗 It’s daylight outside the window and late at night in the office.',
         '🎈 Gravity is broken on this level: everyone floats.',
         '🌈 It rains colours on this level.',
         '🌀 The floor sways on this level. A bit dizzy?',
@@ -602,6 +608,10 @@ const STRINGS = {
       zoom: 'Scroll to zoom',
       sit: { desk: 'E to sit at this desk', mine: 'E to sit back at your desk', sofa: 'E to sit on the sofa' },
       stand: 'Sitting. E to get up, or just walk off.', door: 'E to open the door and go out',
+      doorLocked: 'The door is locked.',
+      pushDoor: 'Push the door open', backDoor: 'E to push the door open', outside: 'The floor drops away on both sides of the panel',
+      falling: 'Falling · use WASD to line up with the office below', linedUp: 'Falling · lined up with the office',
+      landed: 'Back on the office floor.', recalled: '✨ Desk gravity engaged. Welcome back to your seat.',
       out: '⏏ Back to the overview (Esc)', third: '🧍 Third person (V)', first: '👀 First person (V)',
     },
     gear: 'Settings',
@@ -908,9 +918,12 @@ const OFFICE_HOUR_MS = 60_000;
 let timeMode = (localStorage.getItem('officepals-time') ?? localStorage.getItem('cozy-agents-time')) === 'real' ? 'real' : 'office';
 /** Hours since midnight (fractional) on the clock the office follows. */
 // What the level you're on, inside the screens, does to the office (see EGGS).
-const EGG = { hour: 0, float: false, rain: false, sway: false, wave: false };
+const EGG = { nightInside: false, float: false, rain: false, sway: false, watchViewer: false };
 function localHour() {
-  return (clockHour() + EGG.hour) % 24;
+  return EGG.nightInside ? 0 : clockHour();
+}
+function hoverHeight(time, phase = 0) {
+  return EGG.float ? 0.45 + Math.sin(time * 1.4 + phase) * 0.15 : 0;
 }
 function clockHour() {
   if (TIME_PARAM !== null && Number.isFinite(+TIME_PARAM)) return ((+TIME_PARAM % 24) + 24) % 24;
@@ -1327,7 +1340,8 @@ let globe;
 // when someone comes or goes. Outside, a bit of hallway to walk in from.
 const DOOR_OUT = new THREE.Vector3(-8.35, 0, DOOR_Z);   // in the hallway, out of sight
 const DOOR_IN = new THREE.Vector3(-6.6, 0, DOOR_Z);     // just inside
-let doorLeaf;
+let doorLeaf, backDoorOpen = false;
+const DOOR_LEDGE = { x0: -8.95, x1: -7.65, z0: DOOR_Z - 0.9, z1: DOOR_Z + 0.9 };
 {
   const z0 = DOOR_Z - DOOR_W / 2, z1 = DOOR_Z + DOOR_W / 2;
   // frame on the room side
@@ -1340,12 +1354,13 @@ let doorLeaf;
   at(rbox(0.02, 0.62, 0.5, 0.02, 0x86c1b4), 0.035, 0.65, -(DOOR_W - 0.04) / 2, 0, doorLeaf);
   at(ball(0.045, 0xffd36b), 0.07, 1.05, -(DOOR_W - 0.04) + 0.12, 0, doorLeaf);             // knob
   // hallway: a strip of floor and a far wall, seen through the open door
-  at(rbox(1.3, 0.1, 1.8, 0.04, 0xe2c29a), -8.3, -0.05, DOOR_Z);
+  at(rbox(DOOR_LEDGE.x1 - DOOR_LEDGE.x0, 0.1, 1.8, 0.04, 0xe2c29a), (DOOR_LEDGE.x0 + DOOR_LEDGE.x1) / 2, -0.05, DOOR_Z);
   at(rbox(0.1, 2.6, 1.8, 0.04, 0xe9dff5), -8.95, 1.3, DOOR_Z);
 }
 /** Open the door while anyone is in the doorway or about to pass through. */
 function updateDoor(dt) {
-  const near = doorTrip || HALL.on || agents.concat(subs).some((a) => a.pos.x < -6.0 && Math.abs(a.pos.z - DOOR_Z) < 0.9);
+  const near = !depth && (shownSide === 1 ? backDoorOpen
+    : doorTrip || HALL.on || agents.concat(subs).some((a) => a.pos.x < -6.0 && Math.abs(a.pos.z - DOOR_Z) < 0.9));
   const to = near ? Math.PI * 0.48 : 0; // swings out into the hallway, so it never hides the doorway
   doorLeaf.rotation.y += (to - doorLeaf.rotation.y) * (1 - Math.exp(-dt * (near ? 7 : 4)));
 }
@@ -2155,6 +2170,7 @@ class Agent {
   /** Cross-fade to a named clip (falls back to Special/Idle when a model lacks it). */
   /** Procedural pose for one frame (the original chibi animation). */
   pose(name, dt) {
+    if (EGG.float && name === 'sip') name = 'idle';
     this.currentName = name;
     const { body, headGroup, headMat, armL, armR, legL, legR, book, envelope, parcel, cup, phone } = this.ch;
     const T = this.t;
@@ -2437,6 +2453,7 @@ class Agent {
   /** Live mode: take the session's title as the name (folder beside it) and
    *  its to-do step in progress, when it has one. */
   applySession(sess, live = true) {
+    this.sessionTitle = sess.title ?? null;
     if (sess.title && sess.title !== this.name) {
       this.name = sess.title;
       this.project = this.baseName ?? '';
@@ -2739,19 +2756,26 @@ class Agent {
     let diff = this.faceTarget - this.facing;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.facing += diff * (1 - Math.exp(-dt * 10));
-    // Level 9: everyone turns to look at you.
-    // (On the back of the slab they walk backwards: a moonwalk.)
-    root.rotation.y = EGG.wave && !walking ? Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z) : this.facing + (walking && this.side === 1 ? Math.PI : 0);
+    // On level 9, the ones who have noticed hold their gaze on the camera.
+    if (EGG.watchViewer) this.noticeAt ??= this.t + 0.9;
+    const watching = EGG.watchViewer && !walking && this.t >= this.noticeAt;
+    if (watching) {
+      const gazeYaw = Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z);
+      root.rotation.y = turnTo(root.rotation.y, gazeYaw, dt, 4.8);
+    } else {
+      // Coworkers on the back of the slab moonwalk.
+      root.rotation.y = this.facing + (walking && this.side === 1 ? Math.PI : 0);
+    }
 
     // Pick the clip for what the agent is doing and how it feels.
     const atDesk = !this.sub && this.pos.distanceTo(this.home) < 0.3;
     let anim;
     if (walking) anim = this.sub ? 'run' : 'walk';
+    else if (watching) anim = 'idle';
     else if (mood === 'strike') anim = 'strike';
     else if (mood === 'steaming') anim = 'steaming';
     else if (mood === 'antsy') anim = 'antsy';
     else if (mood === 'calm' && this.activity === 'wait') anim = 'wave';
-    else if (EGG.wave) anim = 'wave'; // level 9: they've spotted you
     else if (this.t < this.cheerUntil) anim = 'cheer';
     else if (this.t < (this.oopsUntil ?? 0)) anim = 'oops';
     else if (this.activity === 'think') anim = 'think';
@@ -2795,7 +2819,7 @@ class Agent {
     this.avoid.x += (Math.max(-1, Math.min(1, pushX)) * AVOID_PUSH * weight - this.avoid.x) * ka;
     this.avoid.z += (Math.max(-1, Math.min(1, pushZ)) * AVOID_PUSH * weight - this.avoid.z) * ka;
     // Level 3 inside the screens: no gravity, everyone bobs in the air.
-    const float = EGG.float && !this.sub ? 0.45 + Math.sin(this.t * 1.4 + (this.shirt % 7)) * 0.15 : 0;
+    const float = hoverHeight(this.t, this.shirt % 7);
     root.position.set(this.pos.x + this.avoid.x, float, this.pos.z + this.avoid.z);
     // Popping in after a teleport.
     this.baseScale ??= root.scale.x;
@@ -3182,14 +3206,15 @@ function portrait(ch) {
     if (look) { look.yaw = gazeWas[0]; look.pitch = gazeWas[1]; }
     // Paint the office straight back over the corner, so it never shows.
     if (HALL.on) renderer.render(hallScene, hallCam);
-    else renderer.render(scene, ROAM.on ? roamCam : camera);
+    else if (ROAM.on) renderRoam();
+    else renderer.render(scene, camera);
   }
 }
 // What the Dock icon shows, and where clicking it takes you. The app gets the
 // Mac apps (bundle ids, '' when unknown) of the sessions waiting on you, longest
 // first, and of the turns that finished and you haven't seen yet. "Seen":
-// you went to the app it runs in (the app tells us: __dockSeen), you opened its
-// card here, you sent it something, or it left.
+// its window was identified in the foreground, you opened its card here,
+// you sent it something, or it left.
 const doneUnseen = new Map(); // session -> its app
 let dockSent = null, faceSent = false;
 function dockHost(agent) {
@@ -3221,10 +3246,6 @@ function dockSeen(a) {
   const s = (a?.parent ?? a)?.session;
   if (s && doneUnseen.delete(s)) dockSync();
 }
-window.__dockSeen = (app) => {
-  for (const [s, x] of doneUnseen) if (x === app) doneUnseen.delete(s);
-  dockSync();
-};
 
 const LONG_TURN_MS = 60_000;
 const ALWAYS_CHIME_MS = 30_000;
@@ -3391,6 +3412,10 @@ const LIGHT_NIGHT = { sun: [0xffe6c8, 2.1], hemi: [0xfff0df, 0xb9aef0, 1.18], fi
 let lastDaylight = null;
 // The back of the slab: a neon night, mixed in by backMix (0 front, 1 back).
 const MOOD = { sun: new THREE.Color(0xb7a2ff), sunI: 2.0, sky: new THREE.Color(0xa797ff), ground: new THREE.Color(0x3a2f78), hemiI: 1.3, fillI: 0.45 };
+const SCREEN_NIGHT = {
+  moon: new THREE.Color(0x91a7fa), sky: new THREE.Color(0x9ba6dc), ground: new THREE.Color(0x504c6c),
+  sunI: 0.36, hemiI: 0.42, fillI: 0.17,
+};
 const baseLight = { sun: new THREE.Color(), sunI: 0, sky: new THREE.Color(), ground: new THREE.Color(), hemiI: 0, fillI: 0 };
 let backMix = 0;
 const lerpN = (a, b, k) => a + (b - a) * k;
@@ -3402,16 +3427,25 @@ function applyMood() {
   hemi.groundColor.copy(baseLight.ground).lerp(MOOD.ground, m);
   hemi.intensity = lerpN(baseLight.hemiI, MOOD.hemiI, m);
   fill.intensity = lerpN(baseLight.fillI, MOOD.fillI, m);
+  if (EGG.nightInside) {
+    sun.color.copy(SCREEN_NIGHT.moon);
+    sun.intensity = SCREEN_NIGHT.sunI;
+    hemi.color.copy(SCREEN_NIGHT.sky);
+    hemi.groundColor.copy(SCREEN_NIGHT.ground);
+    hemi.intensity = SCREEN_NIGHT.hemiI;
+    fill.intensity = SCREEN_NIGHT.fillI;
+  }
   document.body.style.setProperty('--back', m.toFixed(3));
 }
 function applyDaylight() {
-  const look = daylight(localHour());
-  const key = `${look.top}${look.bottom}${look.dark.toFixed(2)}`;
+  // The window uses unlit materials, so the exterior can stay at noon independently.
+  const look = daylight(EGG.nightInside ? 12 : localHour());
+  const d = EGG.nightInside ? 1 : look.dark;
+  const key = `${look.top}${look.bottom}${d.toFixed(2)}`;
   if (key === lastDaylight) return;
   lastDaylight = key;
   drawSky(look);
   drawCity(look.dark);
-  const d = look.dark;
   sun.color.set(LIGHT_DAY.sun[0]).lerp(new THREE.Color(LIGHT_NIGHT.sun[0]), d);
   sun.intensity = LIGHT_DAY.sun[1] + (LIGHT_NIGHT.sun[1] - LIGHT_DAY.sun[1]) * d;
   hemi.color.set(LIGHT_DAY.hemi[0]).lerp(new THREE.Color(LIGHT_NIGHT.hemi[0]), d);
@@ -3583,11 +3617,11 @@ addEventListener('keydown', onEsc);
 
 /** Yourself (at your desk) under the pointer? */
 function meAt(clientX, clientY) {
-  if (!me?.ch.vrm || shownSide !== 0) return false;
+  if (!me?.ch.vrm || !me.ch.root.visible) return false;
   const rect = renderer.domElement.getBoundingClientRect();
   const pxPerUnit = (rect.height * camera.zoom) / view();
   for (const y of [0.7, 1.2]) {
-    pickV.set(me.pos.x, y, me.pos.z).project(camera);
+    pickV.set(me.pos.x, me.pos.y + y, me.pos.z).project(camera);
     if (Math.hypot(rect.left + ((pickV.x + 1) / 2) * rect.width - clientX, rect.top + ((1 - pickV.y) / 2) * rect.height - clientY) < 0.5 * pxPerUnit) return true;
   }
   return false;
@@ -3665,7 +3699,10 @@ function peopleAt(place) {
 }
 function renderTip() {
   const p = tipPlace, S = T.spots;
-  const [title, sub, text] = S[p.key];
+  const [title, sub, description] = S[p.key];
+  const locked = p.key === 'door' && depth > 0;
+  const unattended = p.key === 'you' && EGG.watchViewer;
+  const text = locked ? T.roam.doorLocked : unattended ? T.dive.unattendedDesk : description;
   const here = peopleAt(p);
   const row = (a) => `<div class="a"><span class="dot" style="background:${css(a.shirt)}"></span><span>${esc(a.name)}</span><span class="st">${esc(a.status ?? '')}</span></div>`;
   let who = '';
@@ -3675,8 +3712,8 @@ function renderTip() {
   } else if (p.key !== 'door' && p.key !== 'clock') {
     who = `<div class="who">${here.length ? `<b>${S.here}</b>` + here.slice(0, 4).map(row).join('') + (here.length > 4 ? `<div class="a">+${here.length - 4}</div>` : '') : S.nobody}</div>`;
   }
-  const diveBtn = p.key === 'door' && !MINI ? `<button class="dive" data-do="hall">${T.hall.out}</button>`
-    : p.key === 'you' && !MINI ? `<div class="acts">${iconBtn('dive possess-me', 'possess', T.roam.possess)}</div>` // (a quiet little ghost: step into yourself)
+  const diveBtn = p.key === 'door' && !MINI && !locked ? `<button class="dive" data-do="hall">${shownSide === 1 ? T.roam.pushDoor : T.hall.out}</button>`
+    : p.key === 'you' && !MINI && !unattended ? `<div class="acts">${iconBtn('dive possess-me', 'possess', T.roam.possess)}</div>` // (a quiet little ghost: step into yourself)
     : p.key !== 'desk' || MINI ? ''
     : depth >= MAX_DEPTH ? `<button class="dive" disabled title="${esc(T.dive.maxDepth)}">${T.dive.deskBtn}</button>`
     : `<button class="dive">${gamingAt(p.desk) ? T.dive.peekBtn : T.dive.deskBtn}</button>`;
@@ -3964,7 +4001,7 @@ function startDive(a) {
 }
 /** Into any desk's screen (a coworker's, or an empty one); a game can only be watched. */
 function diveInto(desk, name) {
-  if (dive || MINI || flip || HALL.on || doorTrip) return;
+  if (dive || MINI || flip || HALL.on || doorTrip || ROAM.on) return;
   if (depth >= MAX_DEPTH) return nudgeBadge();
   takeCamera();
   const gamer = gamingAt(desk);
@@ -3982,6 +4019,7 @@ function diveInto(desk, name) {
 }
 /** Out one level, through the screen we came in by. */
 function surface() {
+  if (ROAM.on) return;
   if (dive?.phase === 'peek' || dive?.phase === 'peek-in') return leavePeek(); // even before it got there
   if (dive || depth === 0) return;
   const { desk } = diveStack.pop();
@@ -3989,7 +4027,7 @@ function surface() {
 }
 /** Out of every screen at once, back to the real office. */
 function surfaceAll() {
-  if (dive || depth === 0) return;
+  if (dive || depth === 0 || ROAM.on) return;
   const { desk } = diveStack[0];
   diveStack.length = 0;
   goOut(desk, 0);
@@ -4065,22 +4103,39 @@ function updateDive(dt) {
 // What each level does to the office (from 1 to MAX_DEPTH); the badge says it.
 const EGGS = [
   {},                                          // 1: just another office... or is it?
-  { hour: 12 },                                // 2: day and night swapped
+  { nightInside: true, filter: 'none' },        // 2: daylight through the window, midnight inside
   { float: true },                             // 3: gravity's off
   { rain: true },                              // 4: it rains colours
   { sway: true },                              // 5: the floor sways
   { filter: 'invert(1) hue-rotate(180deg)' },  // 6: a negative
   { pixel: 0.4 },                              // 7: the signal is weak
   { filter: 'grayscale(1) contrast(1.15) sepia(0.2)', scan: 0.55, pixel: 0.6 }, // 8: an old black-and-white TV
-  { wave: true, rain: true },                  // 9: they've spotted you
+  { watchViewer: true, filter: 'none' },        // 9: they've spotted you
 ];
 function applyDepth() {
   const egg = depth ? EGGS[depth - 1] : {};
-  EGG.hour = egg.hour ?? 0;
+  EGG.nightInside = !!egg.nightInside;
+  const floatChanged = EGG.float !== !!egg.float;
   EGG.float = !!egg.float;
+  if (floatChanged) {
+    paintSides();
+    for (const d of DESKS) d.mug.position.y = 0.96;
+  }
   EGG.rain = !!egg.rain;
   EGG.sway = !!egg.sway;
-  EGG.wave = !!egg.wave;
+  if (EGG.watchViewer !== !!egg.watchViewer) {
+    EGG.watchViewer = !!egg.watchViewer;
+    const coworkers = [...agents, ...subs];
+    if (EGG.watchViewer) {
+      // The camera is still by the monitor during the transition.
+      // Order the reactions from the viewpoint it is about to settle into.
+      coworkers.sort((a, b) => a.pos.distanceToSquared(feedCam.position) - b.pos.distanceToSquared(feedCam.position));
+      coworkers.forEach((coworker, i) => { coworker.noticeAt = coworker.t + 0.9 + Math.min(i * 0.23, 3); });
+    } else {
+      for (const coworker of coworkers) coworker.noticeAt = undefined;
+    }
+  }
+  me.ch.root.visible = !EGG.watchViewer;
   renderer.domElement.style.filter = egg.filter ?? (depth ? `hue-rotate(${depth * 12}deg) saturate(${1 + depth * 0.05})` : '');
   scan.style.opacity = String(egg.scan ?? Math.min(0.05 * depth, 0.35));
   pixelScale = egg.pixel ?? 1;
@@ -4225,7 +4280,7 @@ function dressRoom(pick, isBack) {
   for (const f of FLOATERS) {
     const o = pick(f);
     if (!o) continue;
-    o.position.y = f.userData.baseY + (isBack ? 0.4 : 0);
+    o.position.y = f.userData.baseY + (isBack && !EGG.float ? 0.4 : 0);
     o.rotation.z = 0; // (it wobbles while afloat)
   }
 }
@@ -4265,6 +4320,7 @@ function setBackMix() {
 /** The other side up: everyone on it moves into the real room, and back. */
 function swapSides() {
   shownSide = 1 - shownSide;
+  backDoorOpen = false;
   ensureBack();
   for (const a of agents.concat(subs)) a.setSide(a.side);
   paintSides();
@@ -4276,19 +4332,23 @@ function swapSides() {
   renderSideButton();
   if (shownSide === 1 && !welcomed && !MINI) {
     welcomed = true;
-    sideToast.textContent = T.side.welcome;
-    sideToast.classList.remove('go');
-    void sideToast.offsetWidth;
-    sideToast.classList.add('go');
+    showOfficeToast(T.side.welcome);
   }
 }
 let welcomed = false;
 const sideToast = document.createElement('div');
 sideToast.id = 'side-toast';
 sideToast.className = 'panel';
+sideToast.setAttribute('role', 'status');
 app.append(sideToast);
+function showOfficeToast(text) {
+  sideToast.textContent = text;
+  sideToast.classList.remove('go');
+  void sideToast.offsetWidth;
+  sideToast.classList.add('go');
+}
 function startFlip(dir) {
-  if (flip || dive || depth || MINI || HALL.on || doorTrip) return;
+  if (flip || dive || depth || MINI || HALL.on || doorTrip || ROAM.on) return;
   if (Math.abs(flipAngle) < 0.002) aimFlip(); // (a pull under way has aimed already)
   closeCard();
   closeTip();
@@ -4335,7 +4395,7 @@ const PULL_FLIP = 190;
 let pull = 0, pullY = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { pull = 0; pullY = e.clientY; });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (pullY === null || !e.buttons || flip || dive || depth || MINI || HALL.on || doorTrip) return;
+  if (pullY === null || !e.buttons || flip || dive || depth || MINI || HALL.on || doorTrip || ROAM.on) return;
   const dy = e.clientY - pullY;
   pullY = e.clientY;
   const polar = controls.getPolarAngle();
@@ -4392,7 +4452,7 @@ function refreshSideButton() {
   const key = `${shownSide}|${agents.map((a) => a.side + (a.wait ? 'w' : '')).join('')}|${SIDE_MODE}|${LANG}`;
   if (key !== sideRendered) { sideRendered = key; renderSideButton(); }
   // In the small window: show the side someone is waiting on you on.
-  if (MINI && !flip) {
+  if (MINI && !flip && !ROAM.on && !HALL.on && !doorTrip) {
     const waits = (side) => agents.some((a) => a.side === side && a.wait);
     if (!waits(shownSide) && waits(1 - shownSide)) swapSides();
   }
@@ -4707,8 +4767,13 @@ function hallMilestones() {
 }
 
 /** Walk up to the office door; it opens; out you go. */
-function enterHall() {
-  if (HALL.on || doorTrip || dive || depth || flip || MINI || ROAM.on) return;
+function enterHall(point) {
+  if (HALL.on || doorTrip || dive || flip || MINI || ROAM.on) return;
+  if (depth) {
+    const door = PLACES.find((place) => place.key === 'door');
+    return openTip(door, point ?? door.box.getCenter(new THREE.Vector3()));
+  }
+  if (shownSide === 1) { backDoorOpen = true; closeTip(); return; }
   if (!hallScene) buildHall();
   takeCamera();
   body = someone(); // (out through the door from up here: you could be anyone; only a mirror tells you who)
@@ -5146,7 +5211,7 @@ renderer.domElement.addEventListener('dblclick', (e) => {
   if (a) return startDive(a);
   const hit = placeAt(e.clientX, e.clientY);
   if (hit?.place.desk) diveInto(hit.place.desk, deskOwner(hit.place.desk)?.name);
-  else if (hit?.place.key === 'door') enterHall();
+  else if (hit?.place.key === 'door') enterHall(hit.point);
 });
 let hoverAt = 0;
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -5229,9 +5294,41 @@ function beYourselfAgain() {
 const FP_LAYER = 9, TP_LAYER = 10;                         // three-vrm's first-person-only / third-person-only layers
 for (const c of [camera, feedCam]) c.layers.enable(TP_LAYER); // (everyone else sees you whole)
 sun.shadow.camera.layers.enable(TP_LAYER);
-const ROAM = { on: false, third: false, yaw: 0, pitch: -0.2, vx: 0, vz: 0, zoom: 0, zoomTarget: 0, seat: null, sitT: 0, obstacles: [], said: '', drag: null };
+const ROAM = { on: false, third: false, yaw: 0, pitch: -0.2, vx: 0, vz: 0, zoom: 0, zoomTarget: 0, seat: null, sitT: 0, obstacles: [], said: '', drag: null, fallSpeed: null, missedLandings: 0 };
 const ROAM_R = 0.18, ROAM_WALK = 1.5, ROAM_RUN = 3.6;     // body radius (m: slim enough to step between a desk and its chair), speeds (m/s)
 const ROOM_MIN_X = -7.0, ROOM_MAX_X = 7.45, ROOM_MIN_Z = -4.95, ROOM_MAX_Z = 5.45; // inside the walls, on the floor
+// The slab measures 15.4 × 11.4 m. The small landing outside the door joins its left edge.
+const OFFICE_FLOOR = { x0: -7.7, x1: 7.7, z0: -5.7, z1: 5.7 };
+const FALL_UNLOCK_KEY = 'officepals-fall-unlocked';
+let fallUnlocked = localStorage.getItem(FALL_UNLOCK_KEY) === '1';
+const FALL_LOOP = 29, FALL_WRAP_Y = -7, FALL_STEER = 5, FALL_MISS_LIMIT = 5;
+const FALL_STREAK_COUNT = 28;
+let fallStreaks, fallDistance = 0;
+function drawFallStreaks(p, dt) {
+  if (!fallStreaks) {
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FALL_STREAK_COUNT * 6), 3));
+    const material = new THREE.LineBasicMaterial({ color: 0xc9b9ff, transparent: true, depthWrite: false });
+    fallStreaks = new THREE.LineSegments(geom, material);
+    fallStreaks.frustumCulled = false;
+    officeRoom.add(fallStreaks);
+  }
+  // Speed stays readable even when there is no floor in the camera's view.
+  const speed = ROAM.fallSpeed;
+  fallDistance = (fallDistance + speed * dt) % 16;
+  const position = fallStreaks.geometry.attributes.position;
+  for (let i = 0; i < FALL_STREAK_COUNT; i++) {
+    const angle = i * 2.39996, radius = 1.7 + (i % 7) * 0.58;
+    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+    const y = (i * 3.73 + fallDistance) % 16 - 11;
+    position.setXYZ(i * 2, x, y, z);
+    position.setXYZ(i * 2 + 1, x, y + 0.15 + speed * (0.025 + (i % 3) * 0.008), z);
+  }
+  position.needsUpdate = true;
+  fallStreaks.material.opacity = 0.26 * Math.min(1, speed / 12);
+  fallStreaks.position.copy(p);
+  fallStreaks.visible = true;
+}
 const roamKeys = new Set();
 /** Which version of you a camera sees: whole (others, mirrors, third person) or headless (your own eyes). */
 function viewFor(cam, third) { cam.layers.set(0); cam.layers.enable(third ? TP_LAYER : FP_LAYER); }
@@ -5249,10 +5346,11 @@ function roamObstacles() {
   officeRoom.updateMatrixWorld(true);
   for (const part of ROOM_PARTS) part.traverse((o) => {
     if (!o.isMesh) return;
+    if (shownSide === 1 && (!part.visible || part === doorLeaf)) return;
     for (let q = o; q; q = q.parent) if (q.userData?.chair) return;
     b.setFromObject(o).applyMatrix4(inv);
     if (b.max.y < 0.12 || b.min.y > 1.1 || b.max.x - b.min.x > 5 || b.max.z - b.min.z > 5) return;
-    if (b.max.x < ROOM_MIN_X || b.min.x > ROOM_MAX_X || b.max.z < ROOM_MIN_Z || b.min.z > ROOM_MAX_Z) return;
+    if (shownSide === 0 && (b.max.x < ROOM_MIN_X || b.min.x > ROOM_MAX_X || b.max.z < ROOM_MIN_Z || b.min.z > ROOM_MAX_Z)) return;
     out.push({ x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z });
   });
   return out;
@@ -5268,23 +5366,46 @@ function chairBoxes() {
   return out;
 }
 const insideBox = (p, o, r) => p.x > o.x0 - r && p.x < o.x1 + r && p.z > o.z0 - r && p.z < o.z1 + r;
+const doorContact = new THREE.Vector3(), doorUp = new THREE.Vector3(0, 1, 0);
+const DOOR_LEAF_BOX = { x0: -0.03, x1: 0.03, z0: -DOOR_W + 0.04, z1: 0 };
+function pushRoamBox(p, { x0, x1, z0, z1 }) {
+  const dx = p.x - clampR(p.x, x0, x1), dz = p.z - clampR(p.z, z0, z1);
+  const distance = Math.hypot(dx, dz);
+  if (distance >= ROAM_R) return;
+  if (distance > 0.0001) {
+    p.x += dx * (ROAM_R / distance - 1);
+    p.z += dz * (ROAM_R / distance - 1);
+    return;
+  }
+  const left = p.x - x0, right = x1 - p.x, near = p.z - z0, far = z1 - p.z;
+  const edge = Math.min(left, right, near, far);
+  if (edge === left) p.x = x0 - ROAM_R;
+  else if (edge === right) p.x = x1 + ROAM_R;
+  else if (edge === near) p.z = z0 - ROAM_R;
+  else p.z = z1 + ROAM_R;
+}
 function roamCollide(p) {
   const boxes = ROAM.obstacles.concat(chairBoxes());
   // just up from a seat: whatever you were sitting in or on doesn't push you about until you've stepped away
   if (ROAM.leaving && Math.hypot(p.x - ROAM.leaving.x, p.z - ROAM.leaving.z) > 0.7) ROAM.leaving = null, ROAM.ignore = null;
   for (let it = 0; it < 3; it++) {
-    p.x = clampR(p.x, ROOM_MIN_X + ROAM_R, ROOM_MAX_X - ROAM_R);
-    p.z = clampR(p.z, ROOM_MIN_Z + ROAM_R, ROOM_MAX_Z - ROAM_R);
+    if (shownSide === 0) {
+      // The front keeps its left and back walls. Its two open edges unlock.
+      p.x = clampR(p.x, ROOM_MIN_X + ROAM_R, fallUnlocked && !depth ? Infinity : ROOM_MAX_X - ROAM_R);
+      p.z = clampR(p.z, ROOM_MIN_Z + ROAM_R, fallUnlocked && !depth ? Infinity : ROOM_MAX_Z - ROAM_R);
+    }
     for (const o of boxes) {
       if (ROAM.ignore && (ROAM.ignore.has(o) || (o.chair && ROAM.ignore.has(o.chair)))) continue;
-      const dx = p.x - clampR(p.x, o.x0, o.x1), dz = p.z - clampR(p.z, o.z0, o.z1), d2 = dx * dx + dz * dz;
-      if (d2 >= ROAM_R * ROAM_R) continue;
-      if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x += (dx / d) * (ROAM_R - d); p.z += (dz / d) * (ROAM_R - d); continue; }
-      const l = p.x - o.x0, r = o.x1 - p.x, n = p.z - o.z0, f = o.z1 - p.z, m = Math.min(l, r, n, f); // (inside it: out the nearest side)
-      if (m === l) p.x = o.x0 - ROAM_R; else if (m === r) p.x = o.x1 + ROAM_R; else if (m === n) p.z = o.z0 - ROAM_R; else p.z = o.z1 + ROAM_R;
+      pushRoamBox(p, o);
+    }
+    if (shownSide === 1 && p.distanceToSquared(doorLeaf.position) < 2.25) {
+      // Solve in hinge coordinates, so the collider follows the swinging leaf.
+      doorContact.copy(p).sub(doorLeaf.position).applyAxisAngle(doorUp, -doorLeaf.rotation.y);
+      pushRoamBox(doorContact, DOOR_LEAF_BOX);
+      p.copy(doorContact.applyAxisAngle(doorUp, doorLeaf.rotation.y).add(doorLeaf.position));
     }
     for (const a of agents) {
-      if (a.side !== 0) continue;
+      if (a.side !== shownSide) continue;
       const dx = p.x - a.pos.x, dz = p.z - a.pos.z, d = Math.hypot(dx, dz), min = ROAM_R + 0.24;
       if (d < min && d > 1e-4) { p.x += (dx / d) * (min - d); p.z += (dz / d) * (min - d); }
     }
@@ -5295,7 +5416,7 @@ function roamSeats() {
   const seats = [{ spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } }];
   for (const d of DESKS) seats.push({ spot: d.spot, face: d.face, kind: 'desk', desk: d });
   seats.push({ spot: SPARE_SEATS[0].spot, face: SPARE_SEATS[0].face, kind: 'sofa' });
-  return seats.filter((st) => !agents.some((a) => a.side === 0 && a.pos.distanceTo(st.spot) < 0.35));
+  return seats.filter((st) => !agents.some((a) => a.side === shownSide && a.pos.distanceTo(st.spot) < 0.35));
 }
 const nearDoor = (p) => p.x < -6.3 && Math.abs(p.z - DOOR_Z) < 0.8;
 function nearSeat(p) {
@@ -5305,13 +5426,14 @@ function nearSeat(p) {
 }
 
 function startRoam() {
-  if (ROAM.on || HALL.on || doorTrip || dive || depth || flip || MINI || shownSide !== 0 || !me.ch.vrm) return;
+  if (ROAM.on || HALL.on || doorTrip || dive || EGG.watchViewer || flip || spring || Math.abs(flipAngle) > 0.002 || MINI || !me.ch.vrm) return;
   beYourselfAgain(); // (in her, always)
   ensureFirstPerson();
   takeCamera();
   ROAM.obstacles = roamObstacles();
   // right where you are: in your chair
   Object.assign(ROAM, { on: true, yaw: me.ch.root.rotation.y, pitch: -0.25, vx: 0, vz: 0, zoom: 0, zoomTarget: 0, sitT: 1, standing: false, said: '', line: T.roam.hello, hold: performance.now() + 6000,
+    from: null, seated: false, leaving: null, ignore: null, fallSpeed: null, onDoorLedge: false,
     seat: { spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } } });
   me.lookYaw = null;
   me.sitK = 1;
@@ -5325,6 +5447,8 @@ function stopRoam() {
   if (!ROAM.on) return;
   flashOnce();
   ROAM.on = false;
+  ROAM.fallSpeed = null;
+  if (fallStreaks) fallStreaks.visible = false;
   roamKeys.clear();
   freeMouse();
   fullScreen(false);
@@ -5341,7 +5465,14 @@ function stopRoam() {
 function roamAct() { // E
   const p = me.ch.root.position;
   if (ROAM.seat && !ROAM.standing) { ROAM.standing = true; return; }
-  if (nearDoor(p)) return outOfTheDoor();
+  if (ROAM.fallSpeed !== null) return;
+  if (nearDoor(p)) {
+    if (depth) return showOfficeToast(T.roam.doorLocked);
+    if (shownSide === 0) return outOfTheDoor();
+    backDoorOpen = true;
+    ROAM.line = null;
+    return;
+  }
   const st = nearSeat(p);
   if (st) Object.assign(ROAM, { seat: st, sitT: 0, standing: false, from: p.clone(), fromYaw: ROAM.yaw });
 }
@@ -5414,12 +5545,92 @@ function placeThirdPersonCamera(at, dt) {
   const z = THREE.MathUtils.lerp(at.z, eyeAt.z, close);
   const radius = distance * Math.cos(elevation);
   roamCam.position.set(
-    clampR(x - fx * radius, ROOM_MIN_X + 0.1, ROOM_MAX_X + 2),
-    THREE.MathUtils.lerp(1.25, eyeAt.y - 0.04, close) + distance * Math.sin(elevation),
-    clampR(z - fz * radius, ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2),
+    clampR(x - fx * radius, shownSide === 1 ? DOOR_LEDGE.x0 - 2 : ROOM_MIN_X + 0.1, ROOM_MAX_X + 2),
+    THREE.MathUtils.lerp(1.25 + at.y, eyeAt.y - 0.04, close) + distance * Math.sin(elevation),
+    clampR(z - fz * radius, shownSide === 1 ? OFFICE_FLOOR.z0 - 2 : ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2),
   );
   const lead = 0.7 * (1 - close);
-  roamCam.lookAt(x + fx * lead, THREE.MathUtils.lerp(1.05, eyeAt.y - 0.055, close), z + fz * lead);
+  roamCam.lookAt(x + fx * lead, THREE.MathUtils.lerp(1.05 + at.y, eyeAt.y - 0.055, close), z + fz * lead);
+}
+
+/** Until the first drop, the only way off the slab is through the open back door. */
+function leavesOfficeFloor(p, was) {
+  if (insideBox(p, OFFICE_FLOOR, 0)) {
+    ROAM.onDoorLedge = false;
+    return false;
+  }
+  if (!depth && shownSide === 1 && insideBox(p, DOOR_LEDGE, 0)) {
+    // Treat the overlap between ledge and slab as the threshold. A player
+    // approaching the ledge along the outside of the room has not used the door.
+    if (backDoorOpen && was.x >= OFFICE_FLOOR.x0 && p.x < OFFICE_FLOOR.x0) {
+      const t = (OFFICE_FLOOR.x0 - was.x) / (p.x - was.x);
+      const crossingZ = THREE.MathUtils.lerp(was.z, p.z, t);
+      ROAM.onDoorLedge = Math.abs(crossingZ - DOOR_Z) < DOOR_W / 2;
+    }
+    if (fallUnlocked || ROAM.onDoorLedge) return false;
+  } else if (!depth && fallUnlocked) {
+    return true;
+  } else if (!depth && shownSide === 1 && backDoorOpen && ROAM.onDoorLedge &&
+             (p.z <= DOOR_LEDGE.z0 || p.z >= DOOR_LEDGE.z1)) {
+    fallUnlocked = true;
+    localStorage.setItem(FALL_UNLOCK_KEY, '1');
+    return true;
+  }
+
+  // Keep undiscovered edges traversable up to the rim, with no hidden drop.
+  p.x = clampR(p.x, OFFICE_FLOOR.x0 + 0.001, OFFICE_FLOOR.x1 - 0.001);
+  p.z = clampR(p.z, OFFICE_FLOOR.z0 + 0.001, OFFICE_FLOOR.z1 - 0.001);
+  ROAM.onDoorLedge = false;
+  return false;
+}
+
+function updateRoamFall(p, dt, wx, wz) {
+  const steer = 1 - Math.exp(-dt * 4);
+  ROAM.vx += (wx * FALL_STEER - ROAM.vx) * steer;
+  ROAM.vz += (wz * FALL_STEER - ROAM.vz) * steer;
+  const x = p.x, y = p.y, z = p.z;
+  p.x = clampR(x + ROAM.vx * dt, -24, 24);
+  p.z = clampR(z + ROAM.vz * dt, -24, 24);
+  ROAM.fallSpeed = Math.min(17, ROAM.fallSpeed + dt * 13);
+  p.y -= ROAM.fallSpeed * dt;
+
+  // Only land when your path actually crosses the office floor within its edges.
+  if (y > 0 && p.y <= 0) {
+    const t = y / (y - p.y);
+    const landing = eyeTmp.set(THREE.MathUtils.lerp(x, p.x, t), 0, THREE.MathUtils.lerp(z, p.z, t));
+    if (insideBox(landing, OFFICE_FLOOR, -ROAM_R)) {
+      p.copy(landing);
+      roamCollide(p);
+      if (insideBox(p, OFFICE_FLOOR, 0)) {
+        ROAM.fallSpeed = null;
+        ROAM.vx = ROAM.vz = 0;
+        ROAM.line = T.roam.landed;
+        ROAM.hold = performance.now() + 1800;
+        steady.y = null;
+        return;
+      }
+      p.y = -0.01; // a piece of furniture at the edge deflected you outside the slab
+    }
+    if (++ROAM.missedLandings >= FALL_MISS_LIMIT) {
+      stopRoam();
+      sparkle(ME_SPOT, 0xff9ec7);
+      showOfficeToast(T.roam.recalled);
+      return;
+    }
+  }
+  // Once the room is overhead and out of view, bring it around below.
+  // Keep falling at the same speed and horizontal position on a miss.
+  if (p.y < FALL_WRAP_Y) p.y += FALL_LOOP;
+}
+function placeFallCamera(p) {
+  const fx = Math.sin(ROAM.yaw), fz = Math.cos(ROAM.yaw);
+  if (ROAM.third) {
+    roamCam.position.set(p.x - fx * 2.1, p.y + 4.0, p.z - fz * 2.1);
+    roamCam.lookAt(p.x + fx * 0.8, p.y - 1.6, p.z + fz * 0.8);
+  } else {
+    roamCam.position.set(p.x, p.y + 1.5, p.z);
+    roamCam.rotation.set(clampR(ROAM.pitch - 0.9, -1.53, -0.65), ROAM.yaw + Math.PI, 0, 'YXZ');
+  }
 }
 
 function updateRoam(dt) {
@@ -5457,24 +5668,37 @@ function updateRoam(dt) {
     let wx = fx * fwd + rx * str, wz = fz * fwd + rz * str;
     const len = Math.hypot(wx, wz);
     if (len > 1) { wx /= len; wz /= len; }
-    const acc = 1 - Math.exp(-dt * 8);
-    ROAM.vx += (wx * top - ROAM.vx) * acc;
-    ROAM.vz += (wz * top - ROAM.vz) * acc;
-    const was = p.clone();
-    let mx = ROAM.vx * dt, mz = ROAM.vz * dt;
-    if (ROAM.ignore) { // still in the seat you got up from: you can step out of it, not back through it
-      for (const o of ROAM.obstacles.concat(chairBoxes())) {
-        if (!(ROAM.ignore.has(o) || (o.chair && ROAM.ignore.has(o.chair))) || !insideBox(p, o, ROAM_R)) continue;
-        const ox = p.x - (o.x0 + o.x1) / 2, oz = p.z - (o.z0 + o.z1) / 2, ol = Math.hypot(ox, oz) || 1;
-        const into = -(mx * ox + mz * oz) / ol;
-        if (into > 0) { mx += (ox / ol) * into; mz += (oz / ol) * into; }
+    if (ROAM.fallSpeed !== null) {
+      updateRoamFall(p, dt, wx, wz);
+      if (!ROAM.on) return; // the desk recalled you
+    } else {
+      const acc = 1 - Math.exp(-dt * 8);
+      ROAM.vx += (wx * top - ROAM.vx) * acc;
+      ROAM.vz += (wz * top - ROAM.vz) * acc;
+      const was = p.clone();
+      let mx = ROAM.vx * dt, mz = ROAM.vz * dt;
+      if (ROAM.ignore) { // still in the seat you got up from: you can step out of it, not back through it
+        for (const o of ROAM.obstacles.concat(chairBoxes())) {
+          if (!(ROAM.ignore.has(o) || (o.chair && ROAM.ignore.has(o.chair))) || !insideBox(p, o, ROAM_R)) continue;
+          const ox = p.x - (o.x0 + o.x1) / 2, oz = p.z - (o.z0 + o.z1) / 2, ol = Math.hypot(ox, oz) || 1;
+          const into = -(mx * ox + mz * oz) / ol;
+          if (into > 0) { mx += (ox / ol) * into; mz += (oz / ol) * into; }
+        }
+      }
+      p.x += mx; p.z += mz;
+      roamCollide(p);
+      const falling = leavesOfficeFloor(p, was);
+      ROAM.vx = (p.x - was.x) / Math.max(dt, 1e-4); ROAM.vz = (p.z - was.z) / Math.max(dt, 1e-4); // (stopped by what's in the way)
+      if (falling) {
+        ROAM.fallSpeed = 0;
+        ROAM.missedLandings = 0;
+        ROAM.onDoorLedge = false;
+        ROAM.leaving = ROAM.ignore = null;
+      } else {
+        const sp = Math.hypot(ROAM.vx, ROAM.vz);
+        anim = sp > 0.15 ? (run && sp > 2 ? 'run' : 'walk') : 'idle';
       }
     }
-    p.x += mx; p.z += mz;
-    roamCollide(p);
-    ROAM.vx = (p.x - was.x) / Math.max(dt, 1e-4); ROAM.vz = (p.z - was.z) / Math.max(dt, 1e-4); // (stopped by what's in the way)
-    const sp = Math.hypot(ROAM.vx, ROAM.vz);
-    anim = sp > 0.15 ? (run && sp > 2 ? 'run' : 'walk') : 'idle';
   }
   // you face where you look; seated, the body faces the desk (or the room, on the
   // sofa) and only the view turns, as far round as a head and shoulders go
@@ -5489,30 +5713,53 @@ function updateRoam(dt) {
   me.ch.root.rotation.y = seated ? turnTo(me.ch.root.rotation.y, ROAM.seat.face, dt)
     : goingR ? turnTo(me.ch.root.rotation.y, Math.atan2(ROAM.vx, ROAM.vz), dt, 10) : me.ch.root.rotation.y;
   me.t += dt;
+  if (EGG.float) p.y = hoverHeight(me.t);
   me.currentDesk = ROAM.seat?.desk;
   me.desk = ROAM.seat?.desk ?? { kb: yourKeys };
   Agent.prototype.pose.call(me, anim, dt);
   // the camera: your eyes, or from behind
-  if (!ROAM.third) {
+  if (ROAM.fallSpeed !== null) {
+    drawFallStreaks(p, dt);
+    placeFallCamera(p);
+  } else if (fallStreaks) fallStreaks.visible = false;
+  if (ROAM.fallSpeed === null && !ROAM.third) {
     const bodyYaw = me.ch.root.rotation.y; // (the eyes sit over the body, whichever way you look)
     steadyEye(eyeAt, Math.sin(bodyYaw), Math.cos(bodyYaw), dt, Math.hypot(ROAM.vx, ROAM.vz), Math.min(1, Math.max(0, (Math.hypot(ROAM.vx, ROAM.vz) - ROAM_WALK * 1.05) / (ROAM_RUN - ROAM_WALK * 1.05))));
     roamCam.position.copy(eyeAt).add(eyeTmp.set(Math.sin(ROAM.yaw), 0, Math.cos(ROAM.yaw)).multiplyScalar(lean(ROAM.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -ROAM.pitch), 0));
     roamCam.rotation.set(ROAM.pitch, ROAM.yaw + Math.PI, 0, 'YXZ');
-  } else placeThirdPersonCamera(p, dt);
+  } else if (ROAM.fallSpeed === null) placeThirdPersonCamera(p, dt);
   viewFor(roamCam, ROAM.third);
   yourMug.visible = true;
   roamBadge();
+}
+
+/** Hide the whole body from the downward fall view, including meshes shared by both camera layers. */
+function renderRoam() {
+  if (ROAM.third || ROAM.fallSpeed === null) {
+    renderer.render(scene, roamCam);
+    return;
+  }
+  const root = me.ch.root, visible = root.visible;
+  root.visible = false;
+  try {
+    renderer.render(scene, roamCam);
+  } finally {
+    root.visible = visible;
+  }
 }
 
 /** The badge: what you can do here. */
 function roamBadge() {
   const R = T.roam, p = me.ch.root.position;
   let line = R.hint;
-  if (ROAM.line && performance.now() < (ROAM.hold ?? 0)) line = ROAM.line;
+  if (ROAM.fallSpeed !== null) line = insideBox(p, OFFICE_FLOOR, -ROAM_R) ? R.linedUp : R.falling;
+  else if (!ROAM.seat && nearDoor(p) && depth) line = R.doorLocked;
+  else if (shownSide === 1 && !ROAM.seat && nearDoor(p)) line = backDoorOpen ? R.outside : R.backDoor;
+  else if (ROAM.line && performance.now() < (ROAM.hold ?? 0)) line = ROAM.line;
   else if (ROAM.seat && !ROAM.standing && ROAM.sitT >= 1) line = R.stand;
   else if (!ROAM.seat && nearDoor(p)) line = R.door;
   else if (!ROAM.seat) { const st = nearSeat(p); if (st) line = R.sit[st.kind]; }
-  if (ROAM.third) line += ` · ${R.zoom}`;
+  if (ROAM.third && ROAM.fallSpeed === null) line += ` · ${R.zoom}`;
   const key = `${line}|${ROAM.third}|${LANG}`;
   if (key === ROAM.said && !depthBadge.hidden) return;
   ROAM.said = key;
@@ -5546,9 +5793,13 @@ renderer.domElement.addEventListener('pointerup', () => { ROAM.drag = null; });
 
 function updateMe(dt) {
   me.ch.calmArms = (ROAM.on && !ROAM.third) || (HALL.body && body === me); // (her arms, through her own eyes: calmer)
-  me.ch.root.visible = !EGG.wave || ROAM.on || (HALL.body && body === me); // (level 9: they've spotted you, the one looking in: your desk down here is empty)
+  if (EGG.watchViewer) {
+    yourMug.visible = true;
+    return;
+  }
   if (ROAM.on || (HALL.body && body === me)) return; // (you're in there yourself: see "Being you")
   me.t += dt;
+  me.ch.root.position.y = hoverHeight(me.t);
   if (me.t > me.until) {
     let r = Math.random(), next = ME_DOING[0];
     for (const d of ME_DOING) { if ((r -= d[1]) <= 0) { next = d; break; } }
@@ -5556,7 +5807,7 @@ function updateMe(dt) {
     me.until = me.t + next[2] + Math.random() * (next[3] - next[2]);
   }
   // someone at your desk, waiting on you: look at them
-  const w = agents.filter((a) => a.wait && a.side === 0 && a.pos.distanceTo(ME_SPOT) < 4.5).sort((a, b) => b.wait.sec - a.wait.sec)[0];
+  const w = agents.filter((a) => a.wait && a.side === shownSide && a.pos.distanceTo(ME_SPOT) < 4.5).sort((a, b) => b.wait.sec - a.wait.sec)[0];
   me.look += ((w ? 1 : 0) - me.look) * (1 - Math.exp(-dt * 3));
   if (w) {
     const a = Math.atan2(w.pos.x - ME_SPOT.x, w.pos.z - ME_SPOT.z) - me.ch.root.rotation.y;
@@ -5565,7 +5816,7 @@ function updateMe(dt) {
   me.lookYaw = me.look > 0.02 ? (me.lookTo ?? 0) * me.look : null;
   const anim = w && me.act === 'type' ? 'idle' : me.act; // (hands off the keys while you talk)
   Agent.prototype.pose.call(me, anim, dt);
-  yourMug.visible = anim !== 'sip'; // (it's in your hand)
+  yourMug.visible = EGG.float || anim !== 'sip'; // (otherwise it's in her hand)
 }
 const OVERFLOW = { n: 0 };   // live sessions waiting for a free desk
 const subs = [];
@@ -5689,6 +5940,20 @@ function runLive() {
   const helpers = new Map();     // sub-agent id -> Agent
   const overflow = new Map();    // sessions with no free desk: id -> latest session state
   let skew = 0;                  // server clock - client clock
+
+  function sessionForWindow(bundle, title) {
+    if (!bundle || !title) return null;
+    const matches = [...bySession.values()].filter((a) =>
+      dockHost(a) === bundle && a.sessionTitle?.trim() === title);
+    // Count coworkers without a badge and sessions without a desk as well.
+    if (matches.length !== 1 || [...overflow.values()].some((sess) =>
+      dockHost(sess) === bundle && sess.title?.trim() === title)) return null;
+    return matches[0];
+  }
+
+  window.__dockSeen = (bundle, title) => {
+    if (alerts.on) dockSeen(sessionForWindow(bundle, title));
+  };
 
   const hash = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const toClient = (serverMs) => serverMs - skew;
@@ -5953,8 +6218,10 @@ function runLive() {
           }
           if (alerts.on && (ms >= ALWAYS_CHIME_MS || alerts.level === 'all')) {
             const bundle = dockHost(a);
-            const onlySession = bundle && !agents.some((other) => other !== a && !other.exiting && dockHost(other) === bundle);
-            alertDone(a, ms, sess.title, !!onlySession);
+            const onlySession = bundle && ![...bySession.values(), ...overflow.values()].some((other) =>
+              other !== a && dockHost(other) === bundle);
+            const title = a.sessionTitle?.trim();
+            alertDone(a, ms, sessionForWindow(bundle, title) === a ? title : '', !!onlySession);
           }
         }
         a.goIdle();
@@ -6081,13 +6348,14 @@ function frame(now = performance.now()) {
     drawLaptop(t, {
       team: seen.map((a) => ({ name: a.name, shirt: a.shirt, busy: !a.idling, typing: a.activity === 'type' && a.pos.distanceTo(deskOf.get(a)?.spot ?? a.pos) < 0.3 })),
       waiting: [...agents, ...subs].filter((a) => a.wait && a.side === shownSide).sort((a, b) => b.wait.sec - a.wait.sec),
-      away: me.pos.distanceTo(ME_SPOT) > 0.5,
+      away: EGG.watchViewer || me.pos.distanceTo(ME_SPOT) > 0.5,
       hour,
     });
   }
   const anyone = agents.some((a) => a.wait && a.side === shownSide);
-  deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : 0.2;
-  deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : 0;
+  const lampLeftOn = EGG.nightInside || EGG.watchViewer;
+  deskLamp.material.emissiveIntensity = anyone ? 0.9 + 0.6 * Math.sin(t * 6) : lampLeftOn ? 0.52 : 0.2;
+  deskLamp.userData.light.intensity = anyone ? 6 + 4 * Math.sin(t * 6) : lampLeftOn ? 2.5 : 0;
 
   for (const a of agents) { FX_ON = a.side === shownSide; a.update(dt); }
   FX_ON = true;
@@ -6106,8 +6374,8 @@ function frame(now = performance.now()) {
   renderApprovals(false);
 
   if (EGG.rain && Math.random() < dt * 30) confetti(); // levels 4 and 9 inside the screens
-  if (shownSide === 1 && !flip) {
-    // The back: no gravity for the loose things, and specks of light rising.
+  if (shownSide === 1 && !flip && !EGG.float) {
+    // The back normally floats its props. Level 3 reserves that motion for people.
     for (const f of FLOATERS) {
       f.position.y = f.userData.baseY + 0.4 + Math.sin(t * 1.1 + f.userData.baseY * 7 + f.position.x) * 0.13;
       f.rotation.z = Math.sin(t * 0.7 + f.position.z) * 0.12;
@@ -6122,7 +6390,7 @@ function frame(now = performance.now()) {
     return;
   }
   drawFeed();
-  if (ROAM.on) { renderer.render(scene, roamCam); return; } // (through your eyes; the name tags stay hidden)
+  if (ROAM.on) { renderRoam(); return; } // (through your eyes; the name tags stay hidden)
   renderer.render(scene, camera);
   labels.render(scene, camera);
   layoutTags(dt);
