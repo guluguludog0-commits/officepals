@@ -450,7 +450,8 @@ const STRINGS = {
         '🔒 锁着。里面传来噼里啪啦的键盘声。', '🔒 门上贴着：会议中，请勿打扰。', '🔒 敲了敲，没人应。', '🔒 门缝里透出屏幕的蓝光。',
         '🔒 门后有人小声说：“等我把这个 bug 修完。”', '🔒 门牌写着：机房，闲人免进。', '🔒 这扇门是画在墙上的。', '🔒 推不开。好像有人在里面打瞌睡……不，是在玩手机。',
       ],
-      peek: '门开了，里面是……你的办公室？再点一下走进去。', homeOpen: '这是你的办公室。再点一下回去。',
+      openDoor: '对着门按 E，或点鼠标左键开门。',
+      peek: '门开了，里面是……你的办公室？走进去看看。', homeOpen: '这是你的办公室。走进去就能回去。',
       backAgain: '🌀 ……又回到了办公室。',
       run: '🏃 跑起来！灯一盏一盏地从头顶飞过去。',
       mirror: '🪞 一面镜子。镜子里的助理也在看着你。对着它按 E，也许能走进去？',
@@ -584,7 +585,8 @@ const STRINGS = {
         '🔒 Locked. Keys clattering inside.', '🔒 A sign: in a meeting, do not disturb.', '🔒 You knock. Nobody answers.', '🔒 A blue screen glow under the door.',
         '🔒 Someone whispers: "just let me fix this bug".', '🔒 The plate says: server room, staff only.', '🔒 This door is painted on the wall.', '🔒 It won\'t budge. Someone dozing in there... no, on their phone.',
       ],
-      peek: 'It opens onto... your office? Click again to step in.', homeOpen: 'Your office. Click again to go back in.',
+      openDoor: 'Face the door and press E, or left-click to open it.',
+      peek: 'It opens onto... your office? Walk in and see.', homeOpen: 'Your office. Walk in to go back.',
       backAgain: '🌀 ...and you are back in the office.',
       run: '🏃 Run! The lights fly past overhead, one after another.',
       mirror: '🪞 A mirror. Your assistant in it looks back at you. Press E facing it: maybe you can step in?',
@@ -4410,7 +4412,7 @@ let reseatAll = () => {}; // (set by the live office: it knows the seats)
 // through your own eyes (a perspective camera, unlike the office's). It goes
 // on both ways for ever: doors either side, lights overhead, numbered rooms.
 // Most doors are locked (knock, and something happens); now and then light
-// leaks from under one: open it, and through it is... your office. Step in
+// leaks from under one: press E or click to open it, and through it is... your office. Step in
 // and you're back. The further you walk, the stranger it gets. Esc, or the
 // badge's button, takes you straight back.
 const HALL_SEG = 4;                                      // metres between doors
@@ -4616,7 +4618,9 @@ function buildHall() {
       g.add(d);
       // a plain silvery glass for a mirror door far off (the near ones get a real reflection: MIRRORS)
       const silver = new THREE.Mesh(G.mirror, M.silver); silver.rotation.y = -side * Math.PI / 2; silver.position.set(0, 1.11, 0); silver.visible = false; d.add(silver);
-      doors.push({ side, d, hinge, leaf, knob, portal, glow, silver, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 });
+      const door = { side, d, hinge, leaf, knob, portal, glow, silver, plate: pc, plateTex, n: null, open: 0, want: 0, shake: 0 };
+      d.userData.hallDoor = door;
+      doors.push(door);
     }
     g.userData.doors = doors;
     g.userData.n = null;
@@ -4815,7 +4819,11 @@ addEventListener('keydown', (e) => {
   if (!HALL.on) return;
   if (e.key === 'Escape') { e.stopImmediatePropagation(); if (!escFreesMouse()) leaveHall(false); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key.toLowerCase() === 'e' && !e.repeat) { const side = mirrorAhead(); if (side) throughGlass(side); }
+  if (e.key.toLowerCase() === 'e' && !e.repeat) {
+    const side = mirrorAhead();
+    if (side) throughGlass(side);
+    else interactHallDoor(0, 0);
+  }
   hallKeys.add(e.key.toLowerCase());
   e.preventDefault(); // (a key the page lets go of makes the Mac app beep)
 }, true);
@@ -4869,8 +4877,11 @@ addEventListener('mousemove', (e) => {
 });
 let hallDrag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (lookingAround() && !LOOK.follow) { takeMouse(); hallDrag = null; ROAM.drag = null; e.stopImmediatePropagation(); return; } // (a click on the view: the mouse looks round again)
-  if (HALL.on) hallDrag = { x: e.clientX, y: e.clientY, moved: 0 };
+  if (HALL.on) {
+    if (e.button === 0) hallDrag = { x: e.clientX, y: e.clientY, moved: 0 };
+    return;
+  }
+  if (ROAM.on && !LOOK.follow) { takeMouse(); ROAM.drag = null; e.stopImmediatePropagation(); }
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (!HALL.on || !hallDrag || !e.buttons || LOOK.follow) return;
@@ -4882,33 +4893,45 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 const hallRay = new THREE.Raycaster();
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (!HALL.on || !hallDrag) return;
+  if (!HALL.on || e.button !== 0 || !hallDrag) return;
   const moved = hallDrag.moved;
   hallDrag = null;
   if (moved > 6) return;
-  // A click: a door?
   const rect = renderer.domElement.getBoundingClientRect();
-  if (document.pointerLockElement) rayV.set(0, 0); // (the dot in the middle)
-  else rayV.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-  hallRay.setFromCamera(rayV, hallCam);
-  const hit = hallRay.intersectObjects(hallSegs, true)[0];
-  if (!hit || hit.distance > 13) return;
-  for (const g of hallSegs) for (const door of g.userData.doors) {
-    let o = hit.object, mine = false;
-    while (o) { if (o === door.d) mine = true; o = o.parent; }
-    if (!mine) continue;
-    if (door.info.mirror) { HALL.line = body === me ? T.hall.mirror : T.hall.mirrorWho; return hallBadge(); } // (a mirror: you, looking back)
-    if (!door.info.opens) {
-      door.shake = 0.5; // locked: it rattles
-      HALL.line = T.hall.locked[door.info.quip];
-      return hallBadge();
-    }
-    if (door.open > 0.6) return leaveHall(door.info.opens !== 'home'); // through the open door: the office
-    door.want = 1;
-    HALL.line = door.info.opens === 'home' ? T.hall.homeOpen : T.hall.peek;
-    return hallBadge();
-  }
+  const x = LOOK.follow ? 0 : ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const y = LOOK.follow ? 0 : 1 - ((e.clientY - rect.top) / rect.height) * 2;
+  if (!interactHallDoor(x, y) && !LOOK.follow) takeMouse();
 });
+renderer.domElement.addEventListener('pointercancel', () => { hallDrag = null; });
+
+function interactHallDoor(x, y) {
+  rayV.set(x, y);
+  hallRay.far = 2.5;
+  hallRay.setFromCamera(rayV, hallCam);
+  const hit = hallRay.intersectObjects(hallSegs, true).find(({ object }) => {
+    for (let node = object; node; node = node.parent) if (!node.visible) return false;
+    return true;
+  });
+  for (let node = hit?.object; node; node = node.parent) {
+    const door = node.userData.hallDoor;
+    if (!door) continue;
+    if (door.info.mirror) {
+      HALL.line = body === me ? T.hall.mirror : T.hall.mirrorWho;
+    } else if (!door.info.opens) {
+      door.shake = 0.5;
+      HALL.line = T.hall.locked[door.info.quip];
+    } else if (door.open > 0.6) {
+      leaveHall(door.info.opens !== 'home');
+      return true;
+    } else {
+      door.want = 1;
+      HALL.line = door.info.opens === 'home' ? T.hall.homeOpen : T.hall.peek;
+    }
+    hallBadge();
+    return true;
+  }
+  return false;
+}
 
 const hallDoor = (n, side) => {
   for (const g of hallSegs) for (const d of g.userData.doors) if (d.n === n && d.side === side) return d;
@@ -5009,7 +5032,7 @@ function mirrorWorld() {
   hallHemi.color.setHex(HALL.flip < 0 ? 0xd2e2ff : 0xfff6ea);
   hallHemi.groundColor.setHex(HALL.flip < 0 ? 0xa9bde6 : 0xcab8ee);
 }
-/** Walking into a wall or a door: a locked door rattles, a lit one swings open. */
+/** Walking into a door gives a hint without opening it. */
 function bumpInto(door, n, side) {
   const key = door ? `${n}|${side}` : 'wall';
   if (HALL.bumped === key || performance.now() - HALL.bumpAt < 700) return;
@@ -5018,8 +5041,7 @@ function bumpInto(door, n, side) {
   if (!door || (HALL.flip > 0 && moonDoorAt(n, side))) { if (!HALL.saidBump) { HALL.saidBump = true; HALL.line = T.hall.bump; } return; }
   if (door.info.mirror) { if (HALL.glass) return throughGlass(side); HALL.line = body === me ? T.hall.mirror : T.hall.mirrorWho; return; }
   if (!door.info.opens) { door.shake = 0.5; HALL.line = T.hall.locked[door.info.quip]; return; }
-  door.want = 1;
-  HALL.line = door.info.opens === 'home' ? T.hall.homeOpen : T.hall.peek;
+  HALL.line = T.hall.openDoor;
 }
 /** The camera is your eyes. Footsteps at a person's cadence: about two a second walking,
  *  three running, each a small dip and rise; no swaying, no tilting. */
