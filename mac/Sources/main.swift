@@ -308,7 +308,7 @@ final class DockFaces: NSView {
 
 // MARK: - The app
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate,
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate,
   NSWindowDelegate, UNUserNotificationCenterDelegate {
   private var statusItem: NSStatusItem!
   private var server: Process?
@@ -550,6 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private func makeWeb(query: String) -> WKWebView {
     let cfg = WKWebViewConfiguration()
     cfg.userContentController.add(self, name: "officepals")
+    cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "officepalsViewing")
     cfg.mediaTypesRequiringUserActionForPlayback = []
     let web = WKWebView(frame: .zero, configuration: cfg)
     web.navigationDelegate = self
@@ -969,6 +970,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   // MARK: The page's messages
+
+  private func isViewingSession(bundle: String, title: String, onlySession: Bool) -> Bool {
+    guard !bundle.isEmpty, let front = NSWorkspace.shared.frontmostApplication,
+          front.bundleIdentifier == bundle, !front.isHidden else { return false }
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+      as? [[String: Any]] ?? []
+    let visible = windows.filter {
+      guard ($0[kCGWindowOwnerPID as String] as? Int32) == front.processIdentifier,
+            ($0[kCGWindowLayer as String] as? Int) == 0,
+            let bounds = $0[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+      return (bounds["Width"] ?? 0) >= 160 && (bounds["Height"] ?? 0) >= 100
+    }
+    guard let window = visible.first else { return false }
+    let windowTitle = (window[kCGWindowName as String] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if !title.isEmpty && windowTitle == title { return true }
+    // Some hosts, or macOS without window title access, leave a generic title.
+    // Only infer the current session if there is one known session and one window.
+    return onlySession && visible.count == 1 && (windowTitle.isEmpty || windowTitle == front.localizedName)
+  }
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                             replyHandler: @escaping (Any?, String?) -> Void) {
+    guard message.name == "officepalsViewing", message.frameInfo.isMainFrame,
+          let request = message.body as? [String: Any], let bundle = request["bundle"] as? String else {
+      replyHandler(false, nil)
+      return
+    }
+    replyHandler(isViewingSession(bundle: bundle, title: request["title"] as? String ?? "",
+                                  onlySession: request["onlySession"] as? Bool ?? false), nil)
+  }
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard let msg = message.body as? [String: Any], let type = msg["type"] as? String else { return }

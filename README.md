@@ -128,7 +128,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 - **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Press **Esc** (or R) and the view glides back to the whole office. If you've gone somewhere well away from it and stayed there a while, a faint **⤺ Back to the whole office** hint fades in at the top as a reminder (a nudge of the view doesn't bring it up). (Esc closes an open card, bubble or menu first.)
 - **⧉ Pop out** — an always-on-top mini window (Chrome / Edge 116+) to keep next to your editor.
-- **🔔 Alerts** — three levels on one button. **Only what others miss** (the default): Claude's desktop app and Codex notify you themselves, so the office doesn't chime again for them; it chimes and notifies only for Claude Code in a terminal or an editor. **All**: a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a turn finishes, including short turns, for every session. **Off**. Whatever the level (but off), on Mondays one notification sums up the week before; click it for the week page.
+- **🔔 Alerts** — three levels on one button. **Only what others miss** (the default): Claude's desktop app and Codex notify you themselves, so the office doesn't chime again for them; it chimes and notifies only for Claude Code in a terminal or an editor. **All**: a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a completion alert when you’re away from the session. On macOS, turns of 30 seconds or more also chime while you’re viewing the session. **Off**. Whatever the level (but off), on Mondays one notification sums up the week before; click it for the week page.
 - **Today's totals** — how long your agents were kept waiting today, kept across restarts.
 - **📊 This week** — click "Kept waiting": how long your agents waited on you this week and how that compares with last week, each day, the hours you hold them up most, the projects that wait longest, and the numbers as a table.
 - **Day and night** — on the office's wall clock (a day in 24 minutes) or your own; nights stay light.
@@ -304,7 +304,7 @@ npx officepals
 
 - **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。按 **Esc**（R 也行），镜头会平滑地回到能看见整间办公室的位置。如果你放大、拖远或转开了视角，并且停在那里好一会儿，画面顶部会淡淡地浮出 **⤺ 回到全景** 提醒，点它也行（只是稍微晃一下视角不会出现）。（如果开着卡片、气泡或菜单，Esc 会先把它们关掉。）
 - **⧉ 悬浮小窗**：置顶的小窗（Chrome / Edge 116+），放在编辑器旁边。
-- **🔔 提醒**：一个按钮，三档切换。**只补漏**（默认）：Claude 桌面端和 Codex 自己会通知你，这里就不再为它们重复出声，只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。**全部**：所有会话都提醒，开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次，每轮任务完成时响提示音，短任务也会响。**关闭**。除了关闭以外，每周一会推一条上周小结，点开就是本周统计页。
+- **🔔 提醒**：一个按钮，三档切换。**只补漏**（默认）：Claude 桌面端和 Codex 自己会通知你，这里就不再为它们重复出声，只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。**全部**：所有会话都提醒，开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次，离开对应会话时收到完成提醒；在 macOS 上，即使正在看该会话，满 30 秒的任务完成时也会响铃。**关闭**。除了关闭以外，每周一会推一条上周小结，点开就是本周统计页。
 - **今日统计**：今天 Agent 一共干等了你多久，重启也不清零。
 - **📊 本周统计**：点"今日干等"打开。这周 Agent 一共干等了你多久、和上周比多了还是少了，每天各等了多久，哪个钟点最容易卡住，哪个项目等得最久，还能展开成数据表。
 - **昼夜变化**：跟着办公室墙上的钟（24 分钟一整天）或你电脑的时间；夜里也不压抑。

@@ -493,7 +493,7 @@ const STRINGS = {
     demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
     toggle: 'EN',
     alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）', alertsQuiet: '🔕 只补漏提醒',
-    alertsHint: '所有会话等待或完成时都提醒，包括短任务',
+    alertsHint: '任务完成时提醒。当前在看该会话时，仅满 30 秒的任务会响铃。',
     alertsQuietHint: '默认：Claude 桌面端、Codex 等自己会通知的应用，这里不再重复出声；只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。点一下改成全部提醒，再点一下全部关闭',
     notifyTitle: (n) => `${n} 在等你`, strikeTitle: (n) => `${n} 罢工了 🪧`, strikeBody: '已经等了 3 分钟，快去终端看看吧',
     titleWaiting: (n) => `(${n}) 等你中 · officepals`,
@@ -627,7 +627,7 @@ const STRINGS = {
     toggle: '中',
     alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)', alertsQuiet: '🔕 Only what others miss',
     alertsQuietHint: "Default: apps that alert you themselves (Claude's desktop app, Codex) get no second chime from here; only Claude Code in a terminal or an editor does. Click for every alert, again for none",
-    alertsHint: 'Alert when any session waits or finishes, including short turns',
+    alertsHint: 'Short turns alert when you are away. Turns of 30 seconds or more chime even while you are viewing the session.',
     notifyTitle: (n) => `${n} needs you`, strikeTitle: (n) => `${n} went on strike 🪧`, strikeBody: 'Kept waiting for 3 minutes — check your terminal',
     titleWaiting: (n) => `(${n}) waiting · officepals`,
     pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipApp: '⧉ Mini window', pipAppHint: 'Put the office away into the floating mini window', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
@@ -2672,6 +2672,7 @@ class Agent {
 
   leave(quiet = false) {
     clearTimeout(this.walkTimer);
+    this.pendingCompletion = null;
     if (this.session && doneUnseen.delete(this.session)) dockSync();
     if (!quiet && this.side === shownSide) puff(this.pos);
     this.ch.root.removeFromParent();
@@ -3222,8 +3223,24 @@ window.__dockSeen = (app) => {
 };
 
 const LONG_TURN_MS = 60_000;
-function alertDone(agent, ms) {
-  if (IN_APP && ALERTS_OWNER && alerts.on && agent.session) { doneUnseen.set(agent.session, dockHost(agent)); dockSync(); }
+const ALWAYS_CHIME_MS = 30_000;
+async function alertDone(agent, ms, title, onlySession) {
+  const bundle = dockHost(agent);
+  const completion = {};
+  agent.pendingCompletion = completion;
+  const viewing = window.webkit?.messageHandlers?.officepalsViewing;
+  const visible = viewing && bundle
+    ? await viewing.postMessage({ bundle, title: title ?? '', onlySession }).catch(() => false)
+    : false;
+  if (agent.pendingCompletion !== completion || !alerts.on) return;
+  if (visible) {
+    if (ms >= ALWAYS_CHIME_MS) chime('done', agent);
+    return;
+  }
+  if (IN_APP && ALERTS_OWNER && agent.session) {
+    doneUnseen.set(agent.session, bundle);
+    dockSync();
+  }
   chime('done', agent);
   notify(T.doneTitle(agent.name), T.doneBody(fmt(ms / 1000)), `done-${agent.session ?? agent.name}`, agent);
 }
@@ -5804,6 +5821,7 @@ function runLive() {
 
     switch (ev.event) {
       case 'UserPromptSubmit':
+        a.pendingCompletion = null;
         if (a.wait) a.resolve({ quiet: true });
         dockSeen(a); // you've been back to it
         a.status = T.newTask;
@@ -5843,7 +5861,11 @@ function runLive() {
             a.cheerUntil = a.t + 1.8;
             log(`<span style="color:#4caf6e">${esc(T.doneLog(a.name, fmt(ms / 1000)))}</span>`);
           }
-          if (alerts.on && (long || alerts.level === 'all')) alertDone(a, ms);
+          if (alerts.on && (ms >= ALWAYS_CHIME_MS || alerts.level === 'all')) {
+            const bundle = dockHost(a);
+            const onlySession = bundle && !agents.some((other) => other !== a && !other.exiting && dockHost(other) === bundle);
+            alertDone(a, ms, sess.title, !!onlySession);
+          }
         }
         a.goIdle();
         break;
