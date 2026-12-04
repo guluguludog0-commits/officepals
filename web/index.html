@@ -4397,7 +4397,7 @@ const MIRRORS = [];                                      // real reflections, fo
 // (sharp: about as many pixels as a mirror covers on screen up close, no more: each is a
 // picture in memory, given back while you're not out there)
 const MIRROR_RES = (() => { const pr = Math.min(1.5, devicePixelRatio || 1); return [Math.round(760 * pr), Math.round(1800 * pr)]; })();
-// Across from the first mirror in either direction, a moon print hides a door.
+// Deeper in the corridor, across from a mirror in either direction, a moon print hides a door.
 const moonWalls = [];
 function moonDoorAt(n, side) {
   return moonWalls.some((wall) => wall.userData.n === n && wall.userData.side === side);
@@ -4486,7 +4486,7 @@ function buildHall() {
   const print = new THREE.CanvasTexture(art);
   print.colorSpace = THREE.SRGBColorSpace;
   const printMat = new THREE.MeshBasicMaterial({ map: print });
-  for (const [n, side] of [[7, 1], [-6, -1]]) {
+  for (const [n, side] of [[15, 1], [-14, 1]]) {
     const wall = new THREE.Group();
     const panel = (width, height, y, depth, material) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
@@ -4742,10 +4742,11 @@ function turnTo(a, b, dt, rate = 12) {
 function placeBody(dt) {
   body.ch.root.position.set(HALL.x, 0, HALL.z);
   // (as in the office: you turn to the way you're going, never walk backwards)
-  const goingH = Math.hypot(HALL.vx, HALL.vz) > 0.3;
-  if (dt === 0) body.ch.root.rotation.y = Math.PI - HALL.yaw;
-  else if (goingH) body.ch.root.rotation.y = turnTo(body.ch.root.rotation.y, Math.atan2(HALL.vx, HALL.vz), dt, 10);
   const sp = Math.hypot(HALL.vx, HALL.vz);
+  if (dt === 0) body.ch.root.rotation.y = Math.PI - HALL.yaw;
+  else if (HALL.moveYaw != null || sp > 0.3) {
+    body.ch.root.rotation.y = turnTo(body.ch.root.rotation.y, HALL.moveYaw ?? Math.atan2(HALL.vx, HALL.vz), dt, 10);
+  }
   body.sitK = 0;
   body.t += dt;
   body.ch.calmArms = true;
@@ -4882,6 +4883,8 @@ function moveMe(dt) {
     if (HALL.intro <= 0) { const home = hallDoor(0, 1); if (home) home.want = 0; }
   }
   const acc = 1 - Math.exp(-dt * (Math.hypot(wx, wz) > 0.01 ? 6 : 9));
+  // A wall can stop the step while the player is still turning toward it.
+  HALL.moveYaw = Math.hypot(wx, wz) > 0.01 ? Math.atan2(wx, wz) : null;
   HALL.vx += (wx * top - HALL.vx) * acc;
   HALL.vz += (wz * top - HALL.vz) * acc;
   let nx = HALL.x + HALL.vx * dt;
