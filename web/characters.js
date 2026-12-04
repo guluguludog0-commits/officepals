@@ -527,8 +527,9 @@ function sync(ch, dt, name, sit, desk) {
       setArm(vrm, side, r.up.lerp(wUp, W).normalize(), r.fore.lerp(wFore, W).normalize());
     } else setArm(vrm, side, r.up, r.fore);
   }
-  hands(vrm, name, t);
-  wrists(m, vrm, name, dt);
+  const handPose = name === 'think' && sit > 0.5 ? 'sit' : name;
+  hands(vrm, handPose, t);
+  wrists(m, vrm, handPose, dt);
 
   // ── Head: follows the figure's head; steadied against the walk's twist ──
   const hg = ch.headGroup.rotation;
@@ -632,31 +633,27 @@ function goals(m, ch, name, sit, L, t, desk) {
       at.y += (m.lift ?? 0) * (1 - ease(k));                        // (seated: held above the lap)
       return { L: at.sub(GRIP), pull: 0.6 };
     }
-    case 'idle':
-    case 'sit': {
-      if (sit < 0.5) return {};
-      // sitting with nothing to do: hands resting on the thighs (not hanging in the air, or through the seat)
-      const r = onLap(m, ch, -1), l = onLap(m, ch, 1);
-      return { R: r.at, L: l.at, pull: 0.8, poleR: r.pole, poleL: l.pole };
-    }
     case 'think': {
-      // chin resting on the knuckles (the wrist below and in front of the chin, measured
-      // on this face); at a desk the other forearm rests on it, standing it hangs
+      if (sit > 0.5) break;
       const S = m.shape;
       if (!S) return {};
       ch.body.worldToLocal(S.head.localToWorld(chin.copy(S.chin)));
-      const k = inReach(ch, desk?.kb, kbAt);
-      // (the left hand: the one the figure raises to its chin) and the right forearm across
-      // the waist, its hand under the left elbow; at a desk the right forearm rests on it
       return {
-        L: V().set(chin.x + 0.01, chin.y - 0.11, chin.z + 0.06),     // (the thumb stays off the jaw)
-        R: k && sit > 0.5 ? V().set(k.x - 0.26, k.y + 0.03, k.z - 0.12) : V().set(0.06, L.shoulder - 0.34, S.bellyFront + 0.14),
-        poleL: V(0.15, -1, 0.9),                                     // its elbow down in front of the chest, not out like a wing
-        pull: 0.4,
+        L: V(chin.x + 0.01, chin.y - 0.11, chin.z + 0.06),
+        R: V(0.06, sh - 0.34, S.bellyFront + 0.14),
+        poleL: V(0.15, -1, 0.9), pull: 0.4,
       };
     }
+    case 'idle':
+    case 'sit':
+      if (sit > 0.5) break;
+      return {};
+    default:
+      return {};
   }
-  return {};
+  // Paused at the desk: drop both elbows and rest the hands on the thighs.
+  const r = onLap(m, ch, -1), l = onLap(m, ch, 1);
+  return { R: r.at, L: l.at, pull: 0.8, poleR: r.pole, poleL: l.pole };
 }
 /** The wrists: palms down on the keys, turned in to hold a phone or a book. */
 const ROLL = { phone: 1.1, lounge: 1.1, read: 0.9, carry: 1.4, sip: 1.2, think: 0.9 };
