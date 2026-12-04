@@ -174,6 +174,138 @@ final class ClosureButton: NSButton {
   @objc private func fire() { run() }
 }
 
+// MARK: - Faces in the Dock icon
+
+/// The Dock icon is an empty little room. When there's something to tell
+/// you, your assistant pops out of it in a round speech bubble, with a "!"
+/// (someone's waiting on you) or a ✓ (a long job finished). The page takes
+/// her portrait; this draws the bubble round it.
+final class DockFaces: NSView {
+  private var kind = ""              // "wait" or "done"; "" when the room is empty
+  private var born = Date()
+  private var timer: Timer?
+  private let icon = NSApp.applicationIconImage ?? NSImage()
+  static let POP = 0.5
+
+  var kindShown: String { kind }
+
+  /// Her portrait (taken once by the page; kept for every time after).
+  var face: NSImage? { didSet { if !kind.isEmpty { NSApp.dockTile.display() } } }
+
+  /// "wait", "done" or "" (the room empty again).
+  func set(kind: String) {
+    guard kind != self.kind else { return }
+    let fresh = self.kind.isEmpty
+    self.kind = kind
+    if fresh && !kind.isEmpty { born = Date(); animate() } else { NSApp.dockTile.display() } // (already there: only the mark changes)
+  }
+
+  /// Redraw the tile for the pop-up (a Dock tile only redraws when asked).
+  private func animate() {
+    timer?.invalidate()
+    let start = Date()
+    timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] t in
+      NSApp.dockTile.display()
+      if Date().timeIntervalSince(start) > DockFaces.POP + 0.05 { t.invalidate(); self?.timer = nil }
+    }
+    NSApp.dockTile.display()
+  }
+
+  /// 0…1 with a little overshoot: the bubble pops out of the room and settles.
+  private var pop: CGFloat {
+    let x = min(1, Date().timeIntervalSince(born) / DockFaces.POP)
+    let c1 = 1.0, c3 = c1 + 1 // easeOutBack, gently (it mustn't grow past the icon's edge)
+    return CGFloat(1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2))
+  }
+
+  private func rgb(_ hex: Int, _ a: CGFloat = 1) -> NSColor {
+    NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    icon.draw(in: bounds)
+    guard let image = face, !kind.isEmpty, let ctx = NSGraphicsContext.current else { return }
+    ctx.imageInterpolation = .high
+    // From here on, the icon's own 1024 grid, y down (as in mac/icon/icon.svg).
+    let k = bounds.width / 1024
+    let flip = NSAffineTransform()
+    flip.translateX(by: bounds.minX, yBy: bounds.maxY)
+    flip.scaleX(by: k, yBy: -k)
+    flip.concat()
+
+    // The bubble: round, its tail pointing down into the room's corner. It
+    // grows out of the tail's tip.
+    let c = NSPoint(x: 680, y: 350), r: CGFloat = 170, tip = NSPoint(x: 512, y: 560)
+    let p = pop
+    let grow = NSAffineTransform()
+    grow.translateX(by: tip.x, yBy: tip.y)
+    grow.scale(by: max(0.01, 0.15 + 0.85 * p))
+    grow.translateX(by: -tip.x, yBy: -tip.y)
+    grow.concat()
+
+    let bubble = NSBezierPath(ovalIn: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+    let tail = NSBezierPath()
+    tail.move(to: NSPoint(x: c.x - 120, y: c.y + 110))
+    tail.line(to: tip)
+    tail.line(to: NSPoint(x: c.x - 40, y: c.y + 165))
+    tail.close()
+    bubble.append(tail)
+    NSGraphicsContext.saveGraphicsState()
+    let sh = NSShadow()
+    sh.shadowBlurRadius = 30 * k
+    sh.shadowOffset = NSSize(width: 0, height: -14 * k) // (shadows ignore the flip: down is -)
+    sh.shadowColor = rgb(0x1d3b2c, 0.3)
+    sh.set()
+    NSColor.white.setFill()
+    bubble.fill()
+    NSGraphicsContext.restoreGraphicsState()
+
+    // Her, inside a pale round window in the bubble.
+    let inner = NSRect(x: c.x - r + 14, y: c.y - r + 14, width: 2 * r - 28, height: 2 * r - 28)
+    NSGraphicsContext.saveGraphicsState()
+    NSBezierPath(ovalIn: inner).addClip()
+    rgb(0xfff4f8).setFill()
+    inner.fill()
+    let face = NSRect(x: c.x - 205, y: c.y - 190, width: 410, height: 410)
+    let upright = NSAffineTransform() // (the grid is y-down; the picture isn't)
+    upright.translateX(by: 0, yBy: face.minY + face.maxY)
+    upright.scaleX(by: 1, yBy: -1)
+    upright.concat()
+    image.draw(in: face, from: .zero, operation: .sourceOver, fraction: 1)
+    NSGraphicsContext.restoreGraphicsState()
+
+    // The mark, on the bubble's top right: "!" while someone waits on you, ✓ for a finished job.
+    let d: CGFloat = 120, mc = NSPoint(x: c.x + 125, y: c.y - 125)
+    let br = NSRect(x: mc.x - d / 2, y: mc.y - d / 2, width: d, height: d)
+    NSGraphicsContext.saveGraphicsState()
+    let sh2 = NSShadow()
+    sh2.shadowBlurRadius = d * 0.12 * k
+    sh2.shadowOffset = NSSize(width: 0, height: -d * 0.04 * k)
+    sh2.shadowColor = rgb(0, 0.2)
+    sh2.set()
+    (kind == "wait" ? rgb(0xffa940) : rgb(0x5cbd80)).setFill()
+    NSBezierPath(ovalIn: br).fill()
+    NSGraphicsContext.restoreGraphicsState()
+    NSColor.white.setStroke()
+    NSColor.white.setFill()
+    let mark = NSBezierPath()
+    mark.lineWidth = d * 0.14
+    mark.lineCapStyle = .round
+    mark.lineJoinStyle = .round
+    if kind == "wait" {
+      mark.move(to: NSPoint(x: mc.x, y: br.minY + d * 0.24))
+      mark.line(to: NSPoint(x: mc.x, y: mc.y + d * 0.04))
+      mark.stroke()
+      NSBezierPath(ovalIn: NSRect(x: mc.x - d * 0.08, y: br.maxY - d * 0.33, width: d * 0.16, height: d * 0.16)).fill()
+    } else {
+      mark.move(to: NSPoint(x: br.minX + d * 0.28, y: mc.y))
+      mark.line(to: NSPoint(x: br.minX + d * 0.44, y: mc.y + d * 0.16))
+      mark.line(to: NSPoint(x: br.maxX - d * 0.26, y: mc.y - d * 0.17))
+      mark.stroke()
+    }
+  }
+}
+
 // MARK: - The app
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate,
@@ -192,6 +324,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private lazy var web: WKWebView = makeWeb(query: "?app&owner&mini")
   private var miniMode = true
   private var waiting = 0
+  private lazy var dockFaces: DockFaces = {
+    let v = DockFaces(frame: NSRect(x: 0, y: 0, width: 128, height: 128))
+    NSApp.dockTile.contentView = v
+    return v
+  }()
+  /// The Mac apps (bundle ids; "" when unknown) of the sessions waiting on you
+  /// (longest first) and of the finished jobs you haven't seen, from the page.
+  private var dockWait: [String] = []
+  private var dockDone: [String] = []
+  private var seenLater: Timer?
 
   private let resources = Bundle.main.resourceURL!
   private var node: String { resources.appendingPathComponent("node").path }
@@ -213,6 +355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     UNUserNotificationCenter.current().delegate = self
     setUpMainMenu()
     setUpMenuBar()
+    watchApps()
     askAboutHooksOnce()
     startServer()
     waitForOffice { [weak self] in
@@ -236,8 +379,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
   }
 
+  // MARK: The Dock icon: what it shows, where it takes you
+
+  private func updateDock() {
+    dockFaces.set(kind: !dockWait.isEmpty ? "wait" : !dockDone.isEmpty ? "done" : "")
+  }
+
+  /// You've been to this app: its finished jobs have been seen.
+  private func seen(app: String) {
+    guard dockDone.contains(app) else { return }
+    dockDone.removeAll { $0 == app }
+    updateDock()
+    let js = "window.__dockSeen && window.__dockSeen(\(jsString(app)))"
+    web.evaluateJavaScript(js)
+  }
+
+  private func jsString(_ s: String) -> String {
+    let data = try? JSONSerialization.data(withJSONObject: [s])
+    return String((String(data: data ?? Data(), encoding: .utf8) ?? "[\"\"]").dropFirst().dropLast())
+  }
+
+  /// Watch which app you go to (macOS says, no permission needed).
+  private func watchApps() {
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+      guard let self, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+      self.seenLater?.invalidate()
+      let id = app.bundleIdentifier ?? ""
+      if id == Bundle.main.bundleIdentifier { return } // (here: applicationDidBecomeActive)
+      self.seen(app: id)
+    }
+  }
+
+  /// Coming to the office counts for jobs whose app isn't known.
+  func applicationDidBecomeActive(_ notification: Notification) {
+    seen(app: "")
+  }
+
+  /// Clicking the Dock icon while it has something to tell you takes you
+  /// there: to whoever has waited longest, else to a finished job's app.
+  /// Otherwise (or when the app isn't known), the office as usual.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    let to = dockWait.first ?? dockDone.first
+    if let to, !to.isEmpty, to != Bundle.main.bundleIdentifier, go(to: to) { return false }
     showCurrent()
+    return true
+  }
+
+  private func go(to bundle: String) -> Bool {
+    if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first {
+      if running.isHidden { running.unhide() }
+      return running.activate()
+    }
+    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return false }
+    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     return true
   }
 
@@ -766,6 +960,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       NSSound(named: NSSound.Name(name))?.play()
     case "notify":
       post(title: msg["title"] as? String ?? "officepals", body: msg["body"] as? String ?? "", tag: msg["tag"] as? String)
+    case "dock":
+      if let str = msg["image"] as? String, let comma = str.firstIndex(of: ","),
+         let data = Data(base64Encoded: String(str[str.index(after: comma)...])), let img = NSImage(data: data) {
+        dockFaces.face = img
+      }
+      let wasDone = Set(dockDone)
+      dockWait = (msg["wait"] as? [String]) ?? []
+      dockDone = (msg["done"] as? [String]) ?? []
+      updateDock()
+      // Done in the app you're in right now: you'll see it there; give it a moment, then it's seen.
+      // (The office itself counts for jobs whose app isn't known.)
+      let frontNow = { () -> String? in
+        let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        return id == Bundle.main.bundleIdentifier ? "" : id
+      }
+      if let front = frontNow(), dockDone.contains(front), !wasDone.contains(front) {
+        seenLater?.invalidate()
+        seenLater = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+          if frontNow() == front { self?.seen(app: front) }
+        }
+      }
     case "askNotify":
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     case "showMini":

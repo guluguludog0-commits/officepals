@@ -30,6 +30,29 @@ describe('where a session runs', () => {
     assert.equal(toEvent({ ...raw, hook_event_name: 'SessionStart' }, 'codex').via, undefined);
   });
 
+  it('passes on the Mac app it runs in, when it looks like a bundle id', () => {
+    const was = process.env.__CFBundleIdentifier;
+    try {
+      process.env.__CFBundleIdentifier = 'com.apple.Terminal';
+      assert.equal(toEvent(raw).app, 'com.apple.Terminal');
+      assert.equal(toEvent(raw, 'codex').app, 'com.apple.Terminal');
+      process.env.__CFBundleIdentifier = 'x; rm -rf /';
+      assert.equal(toEvent(raw).app, undefined);
+      delete process.env.__CFBundleIdentifier;
+      assert.equal(toEvent(raw).app, undefined);
+    } finally {
+      if (was === undefined) delete process.env.__CFBundleIdentifier;
+      else process.env.__CFBundleIdentifier = was;
+    }
+  });
+
+  it('keeps the app on the session', () => {
+    const st = createState();
+    apply(st, { session: 's', event: 'SessionStart', app: 'com.openai.codex' }, 0);
+    apply(st, { session: 's', event: 'Stop' }, 1);
+    assert.equal(st.sessions.s.app, 'com.openai.codex');
+  });
+
   it('is kept on the session', () => {
     const st = createState();
     apply(st, { session: 's', event: 'SessionStart', via: 'cli' }, 0);

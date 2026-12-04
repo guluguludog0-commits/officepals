@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "start": "node bin/officepals.mjs",
-    "test": "env -u CLAUDE_CODE_ENTRYPOINT node --test test/"
+    "test": "env -u CLAUDE_CODE_ENTRYPOINT -u __CFBundleIdentifier node --test test/"
   },
   "engines": {
     "node": ">=18"

@@ -282,6 +282,10 @@ export function toEvent(raw, provider = 'claude') {
   // quiet for apps that alert you themselves. Codex says nothing here: assume its app.
   const via = provider === 'claude' ? process.env.CLAUDE_CODE_ENTRYPOINT : null;
   if (typeof via === 'string' && /^[a-z0-9-]{1,40}$/.test(via)) out.via = via;
+  // The Mac app it runs in (Terminal, the Claude app, Codex's…), as macOS tells its
+  // children: the office's Dock icon can take you there, and knows when you've been.
+  const app = process.env.__CFBundleIdentifier;
+  if (typeof app === 'string' && /^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/.test(app)) out.app = app;
   if (typeof raw.agent_id === 'string') out.agent = raw.agent_id;
   if (typeof raw.agent_type === 'string') out.agentType = clip(raw.agent_type);
   if (typeof raw.tool_name === 'string') out.tool = raw.tool_name;

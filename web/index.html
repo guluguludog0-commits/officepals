@@ -87,13 +87,15 @@
   #gear-menu[hidden] { display: none; }
   /* Back to the overview: floats over the top of the office once you've moved the view
      (Esc does the same, when there's nothing else for Esc to close). */
+  /* Quiet on purpose: a hint at the edge of your eye, not a call to action. */
   #home-view { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: auto; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; color: #6a4fd8;
-    animation: home-in 0.25s ease-out; }
-  #home-view:hover { background: #fff; }
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 12px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 500; color: var(--muted);
+    background: rgba(255, 255, 255, 0.38); border-color: rgba(255, 255, 255, 0.5); box-shadow: none; opacity: 0.85;
+    transition: opacity 0.2s, color 0.2s, background 0.2s; animation: home-in 1.2s ease-out; }
+  #home-view:hover { opacity: 1; color: var(--text); background: rgba(255, 255, 255, 0.75); }
   #home-view[hidden] { display: none; }
-  #home-view kbd { font: 600 11px var(--mono); color: var(--muted); background: rgba(160, 123, 255, 0.12); border-radius: 7px; padding: 3px 7px; }
-  @keyframes home-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+  #home-view kbd { font: 500 10px var(--mono); color: var(--muted); background: rgba(120, 100, 160, 0.08); border-radius: 6px; padding: 2px 6px; }
+  @keyframes home-in { from { opacity: 0; } }
   #title #gear-menu button { margin: 0; text-align: left; white-space: nowrap; padding: 5px 10px; font-size: 12px; }
   #title #gear-menu button[hidden] { display: none; }
   #title #side-toggle.alert { color: var(--red); border-color: rgba(229, 72, 77, 0.4); background: rgba(255, 238, 238, 0.9); }
@@ -476,7 +478,7 @@ const STRINGS = {
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
     weekTitle: '📊 上周小结', weekBody: (w, n, d) => `Agent 干等了你 ${w}（${n} 次）${d}。点开看是哪几天、哪个钟点`,
-    weekLess: (d) => `，比前一周少 ${d}`, weekMore: (d) => `，比前一周多 ${d}`,
+    weekReportLess: (d) => `，比前一周少 ${d}`, weekReportMore: (d) => `，比前一周多 ${d}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
     justArrived: '刚到岗', thinking: '💭 思考中', newTask: '📝 接到新任务', idle: '☕ 等你的下一个指令', cheer: '🎉 好嘞，继续干活',
     ask: { question: '有问题想问你', plan: '请你审批计划', permission: '需要你批准' },
@@ -609,7 +611,7 @@ const STRINGS = {
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
     weekTitle: '📊 Last week', weekBody: (w, n, d) => `Your agents waited on you ${w} (${n}×)${d}. Open it to see which days and hours`,
-    weekLess: (d) => `, ${d} less than the week before`, weekMore: (d) => `, ${d} more than the week before`,
+    weekReportLess: (d) => `, ${d} less than the week before`, weekReportMore: (d) => `, ${d} more than the week before`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
     justArrived: 'Just arrived', thinking: '💭 Thinking', newTask: '📝 New task', idle: '☕ Waiting for your next prompt', cheer: '🎉 Thanks! Back to work',
     ask: { question: 'has a question for you', plan: 'wants a plan approved', permission: 'needs your approval' },
@@ -717,8 +719,9 @@ controls.addEventListener('change', () => {
   roamV.set(Math.max(-PAN_ROAM, Math.min(PAN_ROAM, t.x)) - t.x, 0, Math.max(-PAN_ROAM, Math.min(PAN_ROAM, t.z)) - t.z);
   if (roamV.lengthSq() > 1e-8) { t.add(roamV); camera.position.add(roamV); }
 });
-let userTook = false;
+let userTook = false, lastMoved = 0;
 controls.addEventListener('start', () => (userTook = true));
+controls.addEventListener('change', () => { if (userTook) lastMoved = performance.now(); });
 
 function fitTo(w, h) {
   viewW = w;
@@ -2660,6 +2663,7 @@ class Agent {
 
   leave(quiet = false) {
     clearTimeout(this.walkTimer);
+    if (this.session && doneUnseen.delete(this.session)) dockSync();
     if (!quiet && this.side === shownSide) puff(this.pos);
     this.ch.root.removeFromParent();
     this.ch.undress?.();
@@ -2903,6 +2907,7 @@ function renderApprovals(force) {
     lastWaitingSent = waiting.length;
     toApp({ type: 'waiting', count: waiting.length });
   }
+  dockSync();
   document.getElementById('s-wait-tile').classList.toggle('alert', waiting.length > 0);
   document.title = waiting.length ? T.titleWaiting(waiting.length) : 'officepals';
   const working = agents.filter((a) => !a.wait && !a.idling && !a.exiting).length;
@@ -2952,7 +2957,7 @@ async function weeklyReport() {
     localStorage.setItem(WEEK_SENT_KEY, key);
     if (!w.totals?.waits) return;
     const diff = w.totals.waitMs - w.before.waitMs;
-    const d = !(w.before.waits || w.before.turns) || Math.abs(diff) < 60_000 ? '' : diff < 0 ? T.weekLess(span(-diff / 1000)) : T.weekMore(span(diff / 1000));
+    const d = !(w.before.waits || w.before.turns) || Math.abs(diff) < 60_000 ? '' : diff < 0 ? T.weekReportLess(span(-diff / 1000)) : T.weekReportMore(span(diff / 1000));
     const body = T.weekBody(span(w.totals.waitMs / 1000), w.totals.waits, d);
     if (IN_APP) toApp({ type: 'notify', title: T.weekTitle, body, tag: `week-${key}` });
     else if (canNotify && Notification.permission === 'granted') {
@@ -3092,9 +3097,117 @@ function alertStrike(agent) {
   notify(T.strikeTitle(agent.name), T.strikeBody, `strike-${agent.name}`, agent);
 }
 
+// ── Faces in the Dock icon ─────────────────────────────────────
+// The app's icon is an empty little room. Your assistant pops up at her desk
+// in it to tell you something: a "!" while someone waits on you, a ✓ when a
+// long job has finished. The page takes the
+// portrait (a small camera that sees only that character, against nothing),
+// the app puts it in the icon. Silent, so it follows every session; not
+// when alerts are off.
+const FACE_LAYER = 12, FACE_PX = 256;
+const faceCam = new THREE.PerspectiveCamera(34, 1, 0.02, 10);
+faceCam.layers.set(FACE_LAYER);
+for (const l of [hemi, sun, fill]) l.layers.enable(FACE_LAYER);
+const faceCanvas = document.createElement('canvas');
+faceCanvas.width = faceCanvas.height = FACE_PX;
+const faceClear = new THREE.Color(), faceSize = new THREE.Vector2();
+const faceV = { c: new THREE.Vector3(), up: new THREE.Vector3(), fwd: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+/** A PNG (data URL) of this character's head and shoulders, her usual face, or null if she isn't dressed yet. */
+function portrait(ch) {
+  const v = ch?.vrm?.vrm, head = v?.humanoid?.getNormalizedBoneNode('head');
+  const cv = renderer.domElement, px = Math.min(FACE_PX, cv.width, cv.height);
+  if (!head || px < 64) return null;
+  const { c, up, fwd, q, s } = faceV;
+  ch.root.updateWorldMatrix(true, true);
+  const k = head.getWorldScale(s).y;
+  ch.root.getWorldQuaternion(q);
+  up.set(0, 1, 0).applyQuaternion(q);
+  fwd.set(0, 0, 1).applyQuaternion(q);
+  head.getWorldPosition(c).addScaledVector(up, 0.06 * k);  // the middle of the face
+  faceCam.position.copy(c).addScaledVector(fwd, 0.72 * k).addScaledVector(up, 0.02 * k);
+  faceCam.up.copy(up);
+  faceCam.lookAt(c.addScaledVector(up, -0.03 * k));
+  const meshes = [];
+  ch.vrm.holder.traverse((o) => { if (o.isMesh) { o.layers.enable(FACE_LAYER); meshes.push(o); } });
+  const em = v.expressionManager, was = em && ['blink', 'happy', 'angry'].map((n) => em.getValue(n) ?? 0);
+  if (em) { em.setValue('blink', 0); em.setValue('happy', 0); em.setValue('angry', 0); em.update(); } // eyes open, no squint
+  const look = v.lookAt, gazeWas = look && [look.yaw, look.pitch];
+  if (look) { look.yaw = 0; look.pitch = 0; look.update?.(0); } // looking straight at you
+  renderer.getClearColor(faceClear);
+  const alphaWas = renderer.getClearAlpha(), shadowsWas = renderer.shadowMap.autoUpdate, pr = renderer.getPixelRatio();
+  renderer.getSize(faceSize);
+  try {
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(null);
+    renderer.setViewport(0, 0, px / pr, px / pr);
+    renderer.setScissor(0, 0, px / pr, px / pr);
+    renderer.setScissorTest(true);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scene, faceCam);
+    const g = faceCanvas.getContext('2d');
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, FACE_PX, FACE_PX);
+    g.drawImage(cv, 0, cv.height - px, px, px, 0, 0, FACE_PX, FACE_PX); // (the viewport is the canvas's bottom-left corner)
+    // The shoulders fade out, so the head rises out of the room's floor rather than being cut off.
+    const fade = g.createLinearGradient(0, FACE_PX * 0.7, 0, FACE_PX);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = fade;
+    g.fillRect(0, 0, FACE_PX, FACE_PX);
+    g.globalCompositeOperation = 'source-over';
+    return faceCanvas.toDataURL('image/png');
+  } finally {
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, faceSize.x, faceSize.y);
+    renderer.setClearColor(faceClear, alphaWas);
+    renderer.shadowMap.autoUpdate = shadowsWas;
+    for (const o of meshes) o.layers.disable(FACE_LAYER);
+    if (em) { ['blink', 'happy', 'angry'].forEach((n, i) => em.setValue(n, was[i])); em.update(); }
+    if (look) { look.yaw = gazeWas[0]; look.pitch = gazeWas[1]; }
+    // Paint the office straight back over the corner, so it never shows.
+    if (HALL.on) renderer.render(hallScene, hallCam);
+    else renderer.render(scene, ROAM.on ? roamCam : camera);
+  }
+}
+// What the Dock icon shows, and where clicking it takes you. The app gets the
+// Mac apps (bundle ids, '' when unknown) of the sessions waiting on you, longest
+// first, and of the long jobs that finished and you haven't seen yet. "Seen":
+// you went to the app it runs in (the app tells us: __dockSeen), you opened its
+// card here, you sent it something, or it left.
+const doneUnseen = new Map(); // session -> its app
+let dockSent = null, faceSent = false;
+function dockSync() {
+  if (!IN_APP || !ALERTS_OWNER) return;
+  const on = alerts.on;
+  const waiting = on ? [...agents, ...subs].filter((a) => a.wait).sort((a, b) => (a.wait.since ?? 0) - (b.wait.since ?? 0)) : [];
+  const wait = [...new Set(waiting.map((a) => (a.parent ?? a).app ?? ''))];
+  const done = on ? [...new Set(doneUnseen.values())] : [];
+  let image = null;
+  if ((wait.length || done.length) && !faceSent) {
+    try { image = portrait(me.ch); } catch (e) { console.warn('[dock] no portrait', e); }
+    faceSent = !!image;
+  }
+  const key = JSON.stringify([wait, done]);
+  if (key === dockSent && !image) return;
+  dockSent = key;
+  toApp({ type: 'dock', wait, done, image });
+}
+/** You've seen this coworker's finished job. */
+function dockSeen(a) {
+  const s = (a?.parent ?? a)?.session;
+  if (s && doneUnseen.delete(s)) dockSync();
+}
+window.__dockSeen = (app) => {
+  for (const [s, x] of doneUnseen) if (x === app) doneUnseen.delete(s);
+  dockSync();
+};
+
 /** A turn of at least DONE_ALERT_MIN_SEC just ended. */
 const DONE_ALERT_MIN_SEC = 60;
 function alertDone(agent, ms) {
+  if (IN_APP && ALERTS_OWNER && alerts.on && agent.session) { doneUnseen.set(agent.session, agent.app ?? ''); dockSync(); }
   chime('done', agent);
   notify(T.doneTitle(agent.name), T.doneBody(fmt(ms / 1000)), `done-${agent.session ?? agent.name}`, agent);
 }
@@ -3115,6 +3228,7 @@ alertBtn.addEventListener('click', async () => {
     if (alerts.level === 'all') chime(); // a sample, so you know what it sounds like
   }
   localStorage.setItem(ALERTS_KEY, alerts.level);
+  dockSync(); // (alerts off: the Dock icon goes quiet too)
   renderAlertButton();
 });
 renderAlertButton();
@@ -3413,6 +3527,7 @@ function iconBtn(cls, icon, tip, disabled = false) {
 
 function openCard(a) {
   cardAgent = a;
+  dockSeen(a);
   card.hidden = false;
   ring.material.color.set(a.shirt);
   renderCard();
@@ -3718,6 +3833,21 @@ function driftSph(t, out) {
 const HOME_SEC = 0.8;
 let homing = null;
 const homeS = new THREE.Spherical(40, 1.13, Math.PI / 4), homeTmp = new THREE.Spherical();
+// The "back to the whole office" hint shows only once you've really gone
+// somewhere (zoomed well in or out, panned or turned the office round) and
+// stayed there a while: a nudge of the view doesn't summon it. Esc and R
+// recenter whenever the view is yours, hint or not.
+const HOME_AFTER_MS = 12_000;
+let homeFree = false;
+const farS = new THREE.Spherical(), farV = new THREE.Vector3();
+function farFromHome(t, k = 1) {
+  if (Math.abs(Math.log(camera.zoom)) > 0.4 * k) return true; // ~1.5x in, or out
+  if (controls.target.distanceTo(target) > 2.5 * k) return true;
+  farS.setFromVector3(farV.subVectors(camera.position, controls.target));
+  driftSph(t, homeS);
+  const dth = Math.abs(Math.atan2(Math.sin(farS.theta - homeS.theta), Math.cos(farS.theta - homeS.theta)));
+  return dth > 0.6 * k || Math.abs(farS.phi - homeS.phi) > 0.3 * k;
+}
 function homeView() {
   if (MINI || HALL.on || doorTrip || dive || flip || homing) return;
   homing = { t: 0, look: controls.target.clone(), s: new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), zoom: camera.zoom };
@@ -3765,6 +3895,7 @@ function keyMoveView(dt) {
   const zoom = has('Equal', 'NumpadAdd') - has('Minus', 'NumpadSubtract');
   if (!fwd && !side && !turn && !zoom) return;
   userTook = true;
+  lastMoved = performance.now();
   keyF.subVectors(controls.target, camera.position).setY(0).normalize(); // "up" on screen, along the floor
   keyR.set(-keyF.z, 0, keyF.x);
   const step = (7 * dt) / camera.zoom; // the same speed on screen however close you are
@@ -4200,7 +4331,7 @@ gearBtn.addEventListener('click', () => { gearMenu.hidden = !gearMenu.hidden; ge
 addEventListener('pointerdown', (e) => { if (!gearMenu.hidden && !e.target.closest('#gear-wrap')) closeGear(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGear(); });
 homeBtn.addEventListener('click', () => homeView());
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && escFree && !homeBtn.hidden) { escFree = false; homeView(); } }); // (registered after the others: last in line)
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && escFree && homeFree) { escFree = false; homeView(); } }); // (registered after the others: last in line)
 function renderSideButton() {
   const other = agents.filter((a) => a.side !== shownSide);
   const waiting = other.filter((a) => a.wait).length + subs.filter((s) => s.side !== shownSide && s.wait).length;
@@ -5430,6 +5561,7 @@ function runLive() {
     a.setSide(side);
     a.provider = sess.provider ?? 'claude';
     a.via = sess.via ?? null;
+    a.app = sess.app ?? null; // (the Mac app it runs in)
     a.hair = hair;
     a.baseName = base;
     a.session = sess.id;
@@ -5559,6 +5691,7 @@ function runLive() {
     const a = coworker(sess);
     if (!a) return;
     if (sess.via) a.via = sess.via; // (where it runs: known from its first event on)
+    if (sess.app) a.app = sess.app;
     a.applySession(sess);
     applyTurn(a, sess);
     const now = toClient(ts);
@@ -5587,6 +5720,7 @@ function runLive() {
     switch (ev.event) {
       case 'UserPromptSubmit':
         if (a.wait) a.resolve({ quiet: true });
+        dockSeen(a); // you've been back to it
         a.status = T.newTask;
         a.thinkAt = null;
         a.intend(a.home, a.homeFace, 'think');
@@ -5704,7 +5838,8 @@ function frame(now = performance.now()) {
       controls.update(); // (how far you can move about: PAN_ROAM, which moves the camera along with its aim)
     }
   }
-  const homeShown = userTook && !homing && !HALL.on && !ROAM.on && !doorTrip && !dive && !depth && !flip && !MINI;
+  homeFree = userTook && !homing && !HALL.on && !ROAM.on && !doorTrip && !dive && !depth && !flip && !MINI;
+  const homeShown = homeFree && (homeBtn.hidden ? farFromHome(t) && performance.now() - lastMoved > HOME_AFTER_MS : farFromHome(t, 0.6));
   if (homeBtn.hidden === homeShown) homeBtn.hidden = !homeShown;
   chairs(dt);
   fadeWalls(dt);

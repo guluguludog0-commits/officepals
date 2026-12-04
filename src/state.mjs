@@ -54,6 +54,7 @@ function ensureSession(state, ev, ts) {
   s.lastSeen = ts;
   if (ev.project) s.project = ev.project;
   if (ev.via) s.via = ev.via;
+  if (ev.app) s.app = ev.app;
   return s;
 }
 
