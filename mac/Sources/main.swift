@@ -419,19 +419,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// there: to whoever has waited longest, else to a finished job's app.
   /// Otherwise (or when the app isn't known), the office as usual.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    let to = dockWait.first ?? dockDone.first
-    if let to, !to.isEmpty, to != Bundle.main.bundleIdentifier, go(to: to) { return false }
-    showCurrent()
-    return true
-  }
-
-  private func go(to bundle: String) -> Bool {
-    if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first {
-      if running.isHidden { running.unhide() }
-      return running.activate()
+    let apps = dockWait.isEmpty ? dockDone : dockWait
+    if let url = apps.lazy
+      .filter({ !$0.isEmpty && $0 != Bundle.main.bundleIdentifier })
+      .compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) })
+      .first {
+      // Let AppKit finish reopening this app before bringing the host forward.
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        if self.office?.isVisible != true && self.mini?.isVisible != true { self.showMini() }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        // Opening an already running app also sends it a reopen event, so it
+        // can restore its window even if all of its windows were hidden.
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, error in
+          if app == nil || error != nil { DispatchQueue.main.async { self.showCurrent() } }
+        }
+      }
+      return false
     }
-    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return false }
-    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    showCurrent()
     return true
   }
 
@@ -556,7 +563,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   /// The mini window opens at its smallest (you can make it bigger while it's
-  /// up), where you last left it: in the top-right corner the first time.
+  /// up), where you last left it: in the bottom-right corner the first time.
   @objc func showMini() {
     let m = prepareMini()
     if let holder = miniContent?.holder { put(web, in: holder, mini: true) }
@@ -578,15 +585,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       panel.setFrameAutosaveName("officepals.mini")
       if !panel.setFrameUsingName("officepals.mini") || !onScreen(panel.frame) {
         panel.setFrame(frame, display: false)
-      } else if !UserDefaults.standard.bool(forKey: "officepals.miniPlacementUpdated"),
+      } else if !UserDefaults.standard.bool(forKey: "officepals.miniBottomRightRestored"),
+                UserDefaults.standard.bool(forKey: "officepals.miniPlacementUpdated"),
                 let savedScreen = panel.screen?.visibleFrame {
-        // Move windows parked at the old corner away from chat composers.
+        // Restore the default for windows parked at the previous top-right position.
         let saved = panel.frame
-        if abs(saved.maxX - savedScreen.maxX) <= 32 && abs(saved.minY - savedScreen.minY) <= 36 {
+        if abs(saved.maxX - savedScreen.maxX) <= 32 && abs(saved.maxY - savedScreen.maxY) <= 36 {
           panel.setFrame(defaultMiniFrame(on: savedScreen), display: false)
         }
       }
-      UserDefaults.standard.set(true, forKey: "officepals.miniPlacementUpdated")
+      UserDefaults.standard.set(true, forKey: "officepals.miniBottomRightRestored")
       mini = panel
     }
     let m = mini!
@@ -600,7 +608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func defaultMiniFrame(on screen: NSRect) -> NSRect {
     let size = MiniPanel.smallest
-    return NSRect(x: screen.maxX - size.width - 20, y: screen.maxY - size.height - 24,
+    return NSRect(x: screen.maxX - size.width - 20, y: screen.minY + 24,
                   width: size.width, height: size.height)
   }
 

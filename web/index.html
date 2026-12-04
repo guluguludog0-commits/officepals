@@ -3187,11 +3187,19 @@ function portrait(ch) {
 // card here, you sent it something, or it left.
 const doneUnseen = new Map(); // session -> its app
 let dockSent = null, faceSent = false;
+function dockHost(agent) {
+  const host = agent.parent ?? agent;
+  if (host.app) return host.app;
+  // Desktop hooks can run in a worker that has no bundle ID in its environment.
+  if (host.provider === 'codex') return 'com.openai.codex';
+  if (ALERTS_ITSELF.has(host.via)) return 'com.anthropic.claudefordesktop';
+  return '';
+}
 function dockSync() {
   if (!IN_APP || !ALERTS_OWNER) return;
   const on = alerts.on;
   const waiting = on ? [...agents, ...subs].filter((a) => a.wait).sort((a, b) => (a.wait.since ?? 0) - (b.wait.since ?? 0)) : [];
-  const wait = [...new Set(waiting.map((a) => (a.parent ?? a).app ?? ''))];
+  const wait = [...new Set(waiting.map(dockHost))];
   const done = on ? [...new Set(doneUnseen.values())] : [];
   let image = null;
   if ((wait.length || done.length) && !faceSent) {
@@ -3216,7 +3224,7 @@ window.__dockSeen = (app) => {
 /** A turn of at least DONE_ALERT_MIN_SEC just ended. */
 const DONE_ALERT_MIN_SEC = 60;
 function alertDone(agent, ms) {
-  if (IN_APP && ALERTS_OWNER && alerts.on && agent.session) { doneUnseen.set(agent.session, agent.app ?? ''); dockSync(); }
+  if (IN_APP && ALERTS_OWNER && alerts.on && agent.session) { doneUnseen.set(agent.session, dockHost(agent)); dockSync(); }
   chime('done', agent);
   notify(T.doneTitle(agent.name), T.doneBody(fmt(ms / 1000)), `done-${agent.session ?? agent.name}`, agent);
 }
