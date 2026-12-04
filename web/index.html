@@ -437,7 +437,7 @@ const STRINGS = {
       out: '🚪 推门出去看看', back: '⬅ 回办公室（Esc）', home: '你的办公室',
       head: (m) => `🚪 走廊 · 已走 ${m} 米`,
       lines: [
-        '门外是一条走廊，两头都看不到尽头。W/A/S/D 或方向键走（滚轮也行），按住 Shift 跑，移动鼠标看四周（⌘ 或 Esc 放开鼠标）。',
+        '门外是一条走廊，两头都看不到尽头。W/A/S/D 或方向键走，按住 Shift 跑，移动鼠标看四周（⌘ 或 Esc 放开鼠标）。',
         '这条走廊……好像比整栋楼还长。',
         '每隔几扇门，门缝下面就漏出一点光。',
         '灯开始一闪一闪。',
@@ -463,6 +463,7 @@ const STRINGS = {
       possess: '👻 附身到助理身上，在办公室里走走', head: '👻 你附身在助理身上',
       hello: '低头看看？移动鼠标看四周，W/A/S/D 走，Shift 跑，E 坐下 / 开门，V 换第三人称；⌘ 或 Esc 放开鼠标，点画面接着看。',
       hint: 'W/A/S/D 走，移动鼠标看四周，Shift 跑；走到椅子、沙发或门边按 E。⌘ 或 Esc 放开鼠标',
+      zoom: '滚轮拉近 / 拉远',
       sit: { desk: 'E 坐到这个工位上', mine: 'E 坐回你的工位', sofa: 'E 坐到沙发上' },
       stand: '坐着呢。E 站起来，或者直接走开。', door: 'E 推门出去',
       out: '⏏ 回到俯视（Esc）', third: '🧍 第三人称（V）', first: '👀 第一人称（V）',
@@ -570,7 +571,7 @@ const STRINGS = {
       out: '🚪 Step outside', back: '⬅ Back to the office (Esc)', home: 'Your office',
       head: (m) => `🚪 The corridor · ${m} m walked`,
       lines: [
-        'Outside the door: a corridor, no end in sight either way. W/A/S/D or the arrows to walk (or scroll), hold Shift to run, move the mouse to look round (⌘ or Esc frees it).',
+        'Outside the door: a corridor, no end in sight either way. W/A/S/D or the arrows to walk, hold Shift to run, move the mouse to look round (⌘ or Esc frees it).',
         'This corridor is... longer than the building?',
         'Every few doors, light leaks out from under one.',
         'The lights start to flicker.',
@@ -596,6 +597,7 @@ const STRINGS = {
       possess: '👻 Step into your assistant, walk the office', head: '👻 You, in your assistant',
       hello: 'Look down? Move the mouse to look round, W/A/S/D to walk, Shift to run, E to sit / open the door, V for third person; ⌘ or Esc frees the mouse, click the view to look again.',
       hint: 'W/A/S/D to walk, move the mouse to look round, Shift to run; at a chair, the sofa or the door, press E. ⌘ or Esc frees the mouse',
+      zoom: 'Scroll to zoom',
       sit: { desk: 'E to sit at this desk', mine: 'E to sit back at your desk', sofa: 'E to sit on the sofa' },
       stand: 'Sitting. E to get up, or just walk off.', door: 'E to open the door and go out',
       out: '⏏ Back to the overview (Esc)', third: '🧍 Third person (V)', first: '👀 First person (V)',
@@ -4313,12 +4315,15 @@ function updateFlip(dt) {
   }
 }
 
-// The wheel only zooms (towards the pointer; OrbitControls does that). In the corridor it walks you;
-// while the camera is flying somewhere (a flip, a dive, the door) it does nothing.
+// OrbitControls zooms the overview. While possessed, the wheel only controls the third-person camera.
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (HALL.on) { e.preventDefault(); e.stopImmediatePropagation(); return hallWheel(e); }
-  if (ROAM.on) { e.preventDefault(); e.stopImmediatePropagation(); ROAM.push = clampR(ROAM.push - e.deltaY * 0.02, -1, 1); return; } // (walks you, as in the corridor)
-  if (flip || dive || doorTrip) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (!(ROAM.on || HALL.on || flip || dive || doorTrip)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (ROAM.on && ROAM.third) {
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+    ROAM.zoomTarget = clampR(ROAM.zoomTarget - clampR(pixels, -120, 120) * 0.0025, 0, 1);
+  }
 }, { capture: true, passive: false });
 
 // A firm drag down: once the camera is as high as it goes, dragging on pulls
@@ -4413,7 +4418,7 @@ const HALL_W = 2.8, HALL_H = 3.0;
 const HALL_MIRRORS_FROM = 6;                             // no mirrors within this many doors of yours
 const HALL_SEGS = 26;                                    // built once, moved along as you walk
 // You walk it through your own eyes (or a coworker's), at a person's pace, not the little figures'.
-const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, push: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, body: false, flip: 1, glass: false }; // (body: you went out in your own body; flip -1: the world behind the mirrors; glass: mirrors let you through)
+const HALL = { on: false, s: 0, x: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, step: 0, said: 0, rush: 0, ran: false, body: false, flip: 1, glass: false }; // (body: you went out in your own body; flip -1: the world behind the mirrors; glass: mirrors let you through)
 const HALL_WALK = 4.2, HALL_RUN = 9.5;                   // top speeds, m/s (a brisk walk, a proper run)
 const HALL_REACH = HALL_W / 2 - 0.32;                    // how near a wall the little body gets
 const HALL_EYE = 1.5;                                    // eye height: a grown-up's, a touch under
@@ -4742,7 +4747,7 @@ function startHallHere() {
   Object.assign(HALL, { flip: 1, glass: false, glassAt: 0 });
   mirrorMemory(true);
   mirrorWorld();
-  Object.assign(HALL, { on: true, s: 0, x: HALL_W / 2 - 0.15, z: 0, vx: 0, vz: 0, push: 0, yaw: -0.9, pitch: 0,
+  Object.assign(HALL, { on: true, s: 0, x: HALL_W / 2 - 0.15, z: 0, vx: 0, vz: 0, yaw: -0.9, pitch: 0,
     step: 0, said: 0, line: T.hall.lines[0], hold: 0, turn: 0, rush: 0, ran: false, intro: 0.45, bumpAt: 0, bumped: '' });
   for (const g of hallSegs) g.userData.n = null;
   layHall();
@@ -4777,7 +4782,7 @@ function placeBody(dt) {
   if (dt > 0) Agent.prototype.pose.call(body, sp > 0.15 ? (HALL.rush > 0.5 ? 'run' : 'walk') : 'idle', dt);
 }
 
-// Walking: W/A/S/D, the arrows or the wheel (moveMe); looking round: drag.
+// Walking: W/A/S/D or the arrows (moveMe).
 const hallKeys = new Set();
 addEventListener('keydown', (e) => {
   if (!HALL.on) return;
@@ -4789,14 +4794,6 @@ addEventListener('keydown', (e) => {
 }, true);
 addEventListener('keyup', (e) => { hallKeys.delete(e.key.toLowerCase()); if (e.key === 'Shift') hallKeys.delete('shift'); });
 addEventListener('blur', () => hallKeys.clear()); // a key let go in another window must not keep you walking
-// Scrolling walks you forward (or back) while you scroll; Shift + scroll runs
-// (macOS turns a shifted wheel sideways, so take whichever way it moved).
-let hallWheelRun = 0;
-function hallWheel(e) {
-  const d = e.shiftKey && !e.deltaY ? e.deltaX : e.deltaY;
-  if (e.shiftKey) hallWheelRun = performance.now();
-  HALL.push = Math.max(-1, Math.min(1, HALL.push - d * 0.02));
-}
 // Looking round as in a game: the view follows the mouse, no button to hold (the
 // pointer is locked to the view, a dot in the middle). Esc lets go of the mouse
 // (to click a button); a click on the view takes it again; Esc once more goes back.
@@ -4890,13 +4887,12 @@ const hallDoor = (n, side) => {
   for (const g of hallSegs) for (const d of g.userData.doors) if (d.n === n && d.side === side) return d;
   return null;
 };
-/** Walking: W/A/S/D or the arrows go where the camera looks; the wheel pushes you along; Shift runs. */
+/** Walking: W/A/S/D or the arrows go where the camera looks; Shift runs. */
 function moveMe(dt) {
   const key = (a, b) => (hallKeys.has(a) || hallKeys.has(b) ? 1 : 0);
-  const fwd = Math.max(-1, Math.min(1, key('w', 'arrowup') - key('s', 'arrowdown') + HALL.push));
+  const fwd = key('w', 'arrowup') - key('s', 'arrowdown');
   const str = key('d', 'arrowright') - key('a', 'arrowleft');
-  HALL.push *= Math.exp(-dt * 5); // the wheel's push dies away soon after you stop scrolling
-  const running = hallKeys.has('shift') || performance.now() - hallWheelRun < 300;
+  const running = hallKeys.has('shift');
   const top = running ? HALL_RUN : HALL_WALK;
   let wx = Math.sin(HALL.yaw) * fwd + Math.cos(HALL.yaw) * str, wz = -Math.cos(HALL.yaw) * fwd + Math.sin(HALL.yaw) * str;
   const len = Math.hypot(wx, wz);
@@ -5152,7 +5148,7 @@ function beYourselfAgain() {
 const FP_LAYER = 9, TP_LAYER = 10;                         // three-vrm's first-person-only / third-person-only layers
 for (const c of [camera, feedCam]) c.layers.enable(TP_LAYER); // (everyone else sees you whole)
 sun.shadow.camera.layers.enable(TP_LAYER);
-const ROAM = { on: false, third: false, yaw: 0, pitch: -0.2, vx: 0, vz: 0, push: 0, seat: null, sitT: 0, obstacles: [], said: '', drag: null };
+const ROAM = { on: false, third: false, yaw: 0, pitch: -0.2, vx: 0, vz: 0, zoom: 0, zoomTarget: 0, seat: null, sitT: 0, obstacles: [], said: '', drag: null };
 const ROAM_R = 0.18, ROAM_WALK = 1.5, ROAM_RUN = 3.6;     // body radius (m: slim enough to step between a desk and its chair), speeds (m/s)
 const ROOM_MIN_X = -7.0, ROOM_MAX_X = 7.45, ROOM_MIN_Z = -4.95, ROOM_MAX_Z = 5.45; // inside the walls, on the floor
 const roamKeys = new Set();
@@ -5234,7 +5230,7 @@ function startRoam() {
   takeCamera();
   ROAM.obstacles = roamObstacles();
   // right where you are: in your chair
-  Object.assign(ROAM, { on: true, yaw: me.ch.root.rotation.y, pitch: -0.25, vx: 0, vz: 0, push: 0, sitT: 1, standing: false, said: '', line: T.roam.hello, hold: performance.now() + 6000,
+  Object.assign(ROAM, { on: true, yaw: me.ch.root.rotation.y, pitch: -0.25, vx: 0, vz: 0, zoom: 0, zoomTarget: 0, sitT: 1, standing: false, said: '', line: T.roam.hello, hold: performance.now() + 6000,
     seat: { spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } } });
   me.lookYaw = null;
   me.sitK = 1;
@@ -5285,7 +5281,7 @@ function backFromHall(through) {
   HALL.body = false;
   officeRoom.add(me.ch.root);
   me.ch.root.position.set(-6.55, 0, DOOR_Z);
-  Object.assign(ROAM, { on: true, yaw: Math.PI / 2, pitch: -0.15, vx: 0, vz: 0, push: 0, seat: null, standing: false, said: '', line: through ? T.hall.backAgain : null, hold: performance.now() + 3000 });
+  Object.assign(ROAM, { on: true, yaw: Math.PI / 2, pitch: -0.15, vx: 0, vz: 0, seat: null, standing: false, said: '', line: through ? T.hall.backAgain : null, hold: performance.now() + 3000 });
   me.ch.root.rotation.y = ROAM.yaw;
   me.sitK = 0;
   steady.y = null;
@@ -5325,18 +5321,30 @@ function steadyEye(out, fx, fz, dt, speed, rush) {
 }
 /** Looking down, the head bends forward over the chest (so you see your legs and feet, not your collar). */
 const lean = (pitch) => 0.05 + 0.37 * Math.min(1, Math.max(0, -pitch) / 1.5) ** 1.5; // (all the way down: bent over, eyes past the chest)
-/** A camera behind you and a little above, kept inside the given bounds. */
-function behindYou(cam, at, fx, fz, pitch, x0, x1, z0, z1) {
-  const el = clampR(0.32 - pitch * 0.6, -0.05, 0.9), dist = 2.4;
-  cam.position.set(clampR(at.x - fx * dist * Math.cos(el), x0, x1), 1.25 + dist * Math.sin(el), clampR(at.z - fz * dist * Math.cos(el), z0, z1));
-  cam.lookAt(at.x + fx * 0.7, 1.05, at.z + fz * 0.7);
+/** Follow the body at normal distance and frame the face at close range. */
+function placeThirdPersonCamera(at, dt) {
+  ROAM.zoom += (ROAM.zoomTarget - ROAM.zoom) * (1 - Math.exp(-dt * 12));
+  const close = ease(ROAM.zoom);
+  const fx = Math.sin(ROAM.yaw), fz = Math.cos(ROAM.yaw);
+  const distance = THREE.MathUtils.lerp(2.4, 0.46, close);
+  const elevation = THREE.MathUtils.lerp(clampR(0.32 - ROAM.pitch * 0.6, -0.05, 0.9), 0.06, close);
+  bodyEye(eyeAt);
+  const x = THREE.MathUtils.lerp(at.x, eyeAt.x, close);
+  const z = THREE.MathUtils.lerp(at.z, eyeAt.z, close);
+  const radius = distance * Math.cos(elevation);
+  roamCam.position.set(
+    clampR(x - fx * radius, ROOM_MIN_X + 0.1, ROOM_MAX_X + 2),
+    THREE.MathUtils.lerp(1.25, eyeAt.y - 0.04, close) + distance * Math.sin(elevation),
+    clampR(z - fz * radius, ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2),
+  );
+  const lead = 0.7 * (1 - close);
+  roamCam.lookAt(x + fx * lead, THREE.MathUtils.lerp(1.05, eyeAt.y - 0.055, close), z + fz * lead);
 }
 
 function updateRoam(dt) {
   const p = me.ch.root.position;
   const key = (a, b) => (roamKeys.has(a) || roamKeys.has(b) ? 1 : 0);
-  const fwd = clampR(key('w', 'arrowup') - key('s', 'arrowdown') + ROAM.push, -1, 1), str = key('d', 'arrowright') - key('a', 'arrowleft');
-  ROAM.push *= Math.exp(-dt * 5);
+  const fwd = key('w', 'arrowup') - key('s', 'arrowdown'), str = key('d', 'arrowright') - key('a', 'arrowleft');
   const wantMove = Math.abs(fwd) + Math.abs(str) > 0.05;
   let anim = 'idle';
   if (ROAM.seat) {
@@ -5409,7 +5417,7 @@ function updateRoam(dt) {
     steadyEye(eyeAt, Math.sin(bodyYaw), Math.cos(bodyYaw), dt, Math.hypot(ROAM.vx, ROAM.vz), Math.min(1, Math.max(0, (Math.hypot(ROAM.vx, ROAM.vz) - ROAM_WALK * 1.05) / (ROAM_RUN - ROAM_WALK * 1.05))));
     roamCam.position.copy(eyeAt).add(eyeTmp.set(Math.sin(ROAM.yaw), 0, Math.cos(ROAM.yaw)).multiplyScalar(lean(ROAM.pitch))).add(eyeTmp.set(0, -0.06 * Math.max(0, -ROAM.pitch), 0));
     roamCam.rotation.set(ROAM.pitch, ROAM.yaw + Math.PI, 0, 'YXZ');
-  } else behindYou(roamCam, p, Math.sin(ROAM.yaw), Math.cos(ROAM.yaw), ROAM.pitch, ROOM_MIN_X + 0.1, ROOM_MAX_X + 2, ROOM_MIN_Z + 0.1, ROOM_MAX_Z + 2);
+  } else placeThirdPersonCamera(p, dt);
   viewFor(roamCam, ROAM.third);
   yourMug.visible = true;
   roamBadge();
@@ -5423,6 +5431,7 @@ function roamBadge() {
   else if (ROAM.seat && !ROAM.standing && ROAM.sitT >= 1) line = R.stand;
   else if (!ROAM.seat && nearDoor(p)) line = R.door;
   else if (!ROAM.seat) { const st = nearSeat(p); if (st) line = R.sit[st.kind]; }
+  if (ROAM.third) line += ` · ${R.zoom}`;
   const key = `${line}|${ROAM.third}|${LANG}`;
   if (key === ROAM.said && !depthBadge.hidden) return;
   ROAM.said = key;
