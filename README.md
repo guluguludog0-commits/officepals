@@ -64,7 +64,7 @@ Prefer an app to a terminal? **officepals for Mac** (Apple Silicon) brings its o
 3. It asks once to add the hooks, then sits in the Dock and the menu bar:
    - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner; double-click it (or ↗) and it grows into the full office; × hides it;
    - the **full office** has a **Mini window** button next to the traffic lights (⌘1), and closing it shrinks it back into the mini window; the two show the very same office;
-   - the **Dock icon** counts waiting agents. A speech bubble shows your assistant with a “!” for a wait or a ✓ for an unseen long job. Click it to switch to the app of the longest-waiting session, then to a finished job’s app once nobody is waiting. If the host is unknown or there is no alert, it opens the office. Visiting a host app acknowledges all its finished jobs. Opening a coworker’s card or starting their next turn acknowledges that coworker. The bubble is silent and follows the alerts switch;
+   - the **Dock icon** counts waiting agents. A speech bubble shows your assistant with a “!” for a wait or a ✓ for an unseen completed turn. Click it to switch to the app of the longest-waiting session, then to a finished job’s app once nobody is waiting. If the host is unknown or there is no alert, it opens the office. Visiting a host app acknowledges all its finished jobs. Opening a coworker’s card or starting their next turn acknowledges that coworker. The bubble is silent and follows the alerts switch;
    - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, switches the alert level, adds or removes the hooks;
    - alerts come as native notifications, and by default only for sessions no app tells you about (see Alerts below).
 
@@ -128,7 +128,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 - **Look anywhere** — scroll (or pinch) to zoom in on whatever the pointer is over, right up to the books on the shelf; drag to go all the way round the office (a wall in the way fades so you can see in); right-drag or shift-drag to move about. The keyboard works too: arrows or W/A/S/D slide the view, Q/E turn it, +/- zoom. Press **Esc** (or R) and the view glides back to the whole office. If you've gone somewhere well away from it and stayed there a while, a faint **⤺ Back to the whole office** hint fades in at the top as a reminder (a nudge of the view doesn't bring it up). (Esc closes an open card, bubble or menu first.)
 - **⧉ Pop out** — an always-on-top mini window (Chrome / Edge 116+) to keep next to your editor.
-- **🔔 Alerts** — three levels on one button. **Only what others miss** (the default): Claude's desktop app and Codex notify you themselves, so the office doesn't chime again for them; it chimes and notifies only for Claude Code in a terminal or an editor. **All**: a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a job of a minute or more finishes, for every session. **Off**. Whatever the level (but off), on Mondays one notification sums up the week before; click it for the week page.
+- **🔔 Alerts** — three levels on one button. **Only what others miss** (the default): Claude's desktop app and Codex notify you themselves, so the office doesn't chime again for them; it chimes and notifies only for Claude Code in a terminal or an editor. **All**: a chime when someone starts waiting on you, a notification when the page is out of sight, another on strike, and a "done" chime when a turn finishes, including short turns, for every session. **Off**. Whatever the level (but off), on Mondays one notification sums up the week before; click it for the week page.
 - **Today's totals** — how long your agents were kept waiting today, kept across restarts.
 - **📊 This week** — click "Kept waiting": how long your agents waited on you this week and how that compares with last week, each day, the hours you hold them up most, the projects that wait longest, and the numbers as a table.
 - **Day and night** — on the office's wall clock (a day in 24 minutes) or your own; nights stay light.
@@ -240,7 +240,7 @@ npx officepals
 3. 第一次运行会询问是否添加 hooks，之后它会出现在程序坞和菜单栏里：
    - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小；双击小窗（或点 ↗）会平滑放大成完整办公室，× 隐藏；
    - **大窗**左上角红黄绿旁边有"缩成小窗"按钮（⌘1），关掉大窗也会平滑缩回小窗；大小窗显示的是同一个办公室；
-   - **程序坞图标**显示等待人数。助理头像上的「!」代表有人在等你，✓ 代表有长任务完成、还没看过。点图标会切到等待最久的会话所在的应用；没人等待时，会切到一个有完成提醒的应用。应用未知或没有提醒时，点图标就打开办公室。切到宿主应用会把该应用的所有完成提醒标为已看；点开某位同事的卡片、或给他发起下一轮任务，也会清掉他的完成提醒。气泡不发声，关闭提醒时隐藏；
+   - **程序坞图标**显示等待人数。助理头像上的「!」代表有人在等你，✓ 代表有任务完成、还没看过。点图标会切到等待最久的会话所在的应用；没人等待时，会切到一个有完成提醒的应用。应用未知或没有提醒时，点图标就打开办公室。切到宿主应用会把该应用的所有完成提醒标为已看；点开某位同事的卡片、或给他发起下一轮任务，也会清掉他的完成提醒。气泡不发声，关闭提醒时隐藏；
    - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、切换提醒档位、添加或卸载 hooks；
    - 提醒以系统原生通知的形式弹出；默认只给没有其他应用提醒你的会话弹（见下面的"提醒"）。
 
@@ -304,7 +304,7 @@ npx officepals
 
 - **随便看**：滚动滚轮（或双指捏合）就朝鼠标指着的地方放大，能一直拉近到看清书架上的书；拖动可以绕着办公室转一整圈（挡住视线的墙会自动变透明）；右键拖或按住 shift 拖可以平移。键盘也能操作：方向键或 W/A/S/D 平移，Q/E 转动，+/- 缩放。按 **Esc**（R 也行），镜头会平滑地回到能看见整间办公室的位置。如果你放大、拖远或转开了视角，并且停在那里好一会儿，画面顶部会淡淡地浮出 **⤺ 回到全景** 提醒，点它也行（只是稍微晃一下视角不会出现）。（如果开着卡片、气泡或菜单，Esc 会先把它们关掉。）
 - **⧉ 悬浮小窗**：置顶的小窗（Chrome / Edge 116+），放在编辑器旁边。
-- **🔔 提醒**：一个按钮，三档切换。**只补漏**（默认）：Claude 桌面端和 Codex 自己会通知你，这里就不再为它们重复出声，只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。**全部**：所有会话都提醒，开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次，干了一分钟以上的活完成时响"完成"提示音。**关闭**。除了关闭以外，每周一会推一条上周小结，点开就是本周统计页。
+- **🔔 提醒**：一个按钮，三档切换。**只补漏**（默认）：Claude 桌面端和 Codex 自己会通知你，这里就不再为它们重复出声，只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。**全部**：所有会话都提醒，开始等你时响提示音，页面不在眼前时弹通知，罢工时再提醒一次，每轮任务完成时响提示音，短任务也会响。**关闭**。除了关闭以外，每周一会推一条上周小结，点开就是本周统计页。
 - **今日统计**：今天 Agent 一共干等了你多久，重启也不清零。
 - **📊 本周统计**：点"今日干等"打开。这周 Agent 一共干等了你多久、和上周比多了还是少了，每天各等了多久，哪个钟点最容易卡住，哪个项目等得最久，还能展开成数据表。
 - **昼夜变化**：跟着办公室墙上的钟（24 分钟一整天）或你电脑的时间；夜里也不压抑。

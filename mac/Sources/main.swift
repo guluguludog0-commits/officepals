@@ -178,7 +178,7 @@ final class ClosureButton: NSButton {
 
 /// The Dock icon is an empty little room. When there's something to tell
 /// you, your assistant pops out of it in a round speech bubble, with a "!"
-/// (someone's waiting on you) or a ✓ (a long job finished). The page takes
+/// (someone's waiting on you) or a ✓ (a turn finished). The page takes
 /// her portrait; this draws the bubble round it.
 final class DockFaces: NSView {
   private var kind = ""              // "wait" or "done"; "" when the room is empty
@@ -333,7 +333,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// (longest first) and of the finished jobs you haven't seen, from the page.
   private var dockWait: [String] = []
   private var dockDone: [String] = []
-  private var seenLater: Timer?
 
   private let resources = Bundle.main.resourceURL!
   private var node: String { resources.appendingPathComponent("node").path }
@@ -403,7 +402,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private func watchApps() {
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
       guard let self, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
-      self.seenLater?.invalidate()
       let id = app.bundleIdentifier ?? ""
       if id == Bundle.main.bundleIdentifier { return } // (here: applicationDidBecomeActive)
       self.seen(app: id)
@@ -988,22 +986,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
          let data = Data(base64Encoded: String(str[str.index(after: comma)...])), let img = NSImage(data: data) {
         dockFaces.face = img
       }
-      let wasDone = Set(dockDone)
       dockWait = (msg["wait"] as? [String]) ?? []
       dockDone = (msg["done"] as? [String]) ?? []
       updateDock()
-      // Done in the app you're in right now: you'll see it there; give it a moment, then it's seen.
-      // (The office itself counts for jobs whose app isn't known.)
-      let frontNow = { () -> String? in
-        let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        return id == Bundle.main.bundleIdentifier ? "" : id
-      }
-      if let front = frontNow(), dockDone.contains(front), !wasDone.contains(front) {
-        seenLater?.invalidate()
-        seenLater = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
-          if frontNow() == front { self?.seen(app: front) }
-        }
-      }
     case "askNotify":
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     case "showMini":

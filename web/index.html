@@ -493,7 +493,7 @@ const STRINGS = {
     demoHello: '☀️ 早上好！3 位 AI 同事已到岗', demoQuestion: '用 WebGL 还是 Canvas 2D？', demoSearch: 'three.js 阴影',
     toggle: 'EN',
     alertsOn: '🔔 提醒已开', alertsOff: '🔕 开启提醒', alertsSoundOnly: '🔔 提醒已开（仅声音）', alertsQuiet: '🔕 只补漏提醒',
-    alertsHint: 'Agent 等你时提示音提醒；页面不在眼前时再弹系统通知',
+    alertsHint: '所有会话等待或完成时都提醒，包括短任务',
     alertsQuietHint: '默认：Claude 桌面端、Codex 等自己会通知的应用，这里不再重复出声；只给终端、编辑器里跑的 Claude Code 响提示音、弹通知。点一下改成全部提醒，再点一下全部关闭',
     notifyTitle: (n) => `${n} 在等你`, strikeTitle: (n) => `${n} 罢工了 🪧`, strikeBody: '已经等了 3 分钟，快去终端看看吧',
     titleWaiting: (n) => `(${n}) 等你中 · officepals`,
@@ -627,7 +627,7 @@ const STRINGS = {
     toggle: '中',
     alertsOn: '🔔 Alerts on', alertsOff: '🔕 Turn on alerts', alertsSoundOnly: '🔔 Alerts on (sound only)', alertsQuiet: '🔕 Only what others miss',
     alertsQuietHint: "Default: apps that alert you themselves (Claude's desktop app, Codex) get no second chime from here; only Claude Code in a terminal or an editor does. Click for every alert, again for none",
-    alertsHint: 'A chime when an agent waits on you, plus a system notification when this page is out of sight',
+    alertsHint: 'Alert when any session waits or finishes, including short turns',
     notifyTitle: (n) => `${n} needs you`, strikeTitle: (n) => `${n} went on strike 🪧`, strikeBody: 'Kept waiting for 3 minutes — check your terminal',
     titleWaiting: (n) => `(${n}) waiting · officepals`,
     pip: '⧉ Pop out', pipClose: '⧉ Bring back', pipApp: '⧉ Mini window', pipAppHint: 'Put the office away into the floating mini window', pipUnsupported: 'Pop-out needs Chrome or Edge 116+',
@@ -3109,7 +3109,7 @@ function alertStrike(agent) {
 // ── Faces in the Dock icon ─────────────────────────────────────
 // The app's icon is an empty little room. Your assistant pops up at her desk
 // in it to tell you something: a "!" while someone waits on you, a ✓ when a
-// long job has finished. The page takes the
+// turn has finished. The page takes the
 // portrait (a small camera that sees only that character, against nothing),
 // the app puts it in the icon. Silent, so it follows every session; not
 // when alerts are off.
@@ -3182,7 +3182,7 @@ function portrait(ch) {
 }
 // What the Dock icon shows, and where clicking it takes you. The app gets the
 // Mac apps (bundle ids, '' when unknown) of the sessions waiting on you, longest
-// first, and of the long jobs that finished and you haven't seen yet. "Seen":
+// first, and of the turns that finished and you haven't seen yet. "Seen":
 // you went to the app it runs in (the app tells us: __dockSeen), you opened its
 // card here, you sent it something, or it left.
 const doneUnseen = new Map(); // session -> its app
@@ -3221,8 +3221,7 @@ window.__dockSeen = (app) => {
   dockSync();
 };
 
-/** A turn of at least DONE_ALERT_MIN_SEC just ended. */
-const DONE_ALERT_MIN_SEC = 60;
+const LONG_TURN_MS = 60_000;
 function alertDone(agent, ms) {
   if (IN_APP && ALERTS_OWNER && alerts.on && agent.session) { doneUnseen.set(agent.session, dockHost(agent)); dockSync(); }
   chime('done', agent);
@@ -5835,16 +5834,20 @@ function runLive() {
           a.thinkSoon();
         }
         break;
-      case 'Stop':
+      case 'Stop': {
         if (a.wait) a.resolve({ quiet: true });
-        // A long job just finished: a little cheer, and tell you.
-        if ((sess.lastTurnMs ?? 0) >= DONE_ALERT_MIN_SEC * 1000) {
-          a.cheerUntil = a.t + 1.8;
-          log(`<span style="color:#4caf6e">${esc(T.doneLog(a.name, fmt(sess.lastTurnMs / 1000)))}</span>`);
-          alertDone(a, sess.lastTurnMs);
+        const ms = sess.lastTurnMs;
+        if (ms != null) {
+          const long = ms >= LONG_TURN_MS;
+          if (long) {
+            a.cheerUntil = a.t + 1.8;
+            log(`<span style="color:#4caf6e">${esc(T.doneLog(a.name, fmt(ms / 1000)))}</span>`);
+          }
+          if (alerts.on && (long || alerts.level === 'all')) alertDone(a, ms);
         }
         a.goIdle();
         break;
+      }
       default:
         break;
     }
