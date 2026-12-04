@@ -4433,7 +4433,15 @@ function moonDoorAt(n, side) {
 }
 let mirrorDrawing = false;
 function mirrorMemory(on) { for (const m of MIRRORS) m.getRenderTarget().setSize(on ? MIRROR_RES[0] : 1, on ? MIRROR_RES[1] : 1); }
-let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
+let hallScene = null, hallCam = null, hallLight = null, hallHemi = null;
+const PORTAL_W = 0.95, PORTAL_H = 2.22;
+const portalCam = new THREE.PerspectiveCamera();
+const portalCenter = new THREE.Vector3(), portalEye = new THREE.Vector3(), portalClear = new THREE.Color();
+const portalMaterial = new THREE.MeshBasicMaterial();
+const portalWalls = new THREE.Group();
+portalWalls.visible = false;
+scene.add(portalWalls);
+let portalTarget = null;
 const hallSegs = [];
 let doorTrip = null;                                     // the walk to the office door, or back
 
@@ -4470,6 +4478,22 @@ function buildHall() {
   hallScene.add(hallHemi);
   hallLight = new THREE.PointLight(0xffe8c4, 7, 9, 1.6); // a warm light that goes along with you
   hallScene.add(hallLight);
+  // Close the cutaway sides of the office when looking through a door at floor level.
+  const roomWall = mat(0xf6ebe0), roomTrim = mat(0xe7cdb2);
+  for (const [width, x, z, yaw] of [[15.4, 0, 5.65, Math.PI], [11.4, 7.67, 0, -Math.PI / 2]]) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(width, 3.6), roomWall);
+    wall.position.set(x, 1.8, z);
+    wall.rotation.y = yaw;
+    portalWalls.add(wall);
+    const trim = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.24), roomTrim);
+    trim.position.set(x + 0.01 * Math.sin(yaw), 0.12, z + 0.01 * Math.cos(yaw));
+    trim.rotation.y = yaw;
+    portalWalls.add(trim);
+  }
+  const roomCeiling = new THREE.Mesh(new THREE.PlaneGeometry(15.4, 11.4), mat(0xfff9ef));
+  roomCeiling.position.y = 3.6;
+  roomCeiling.rotation.x = Math.PI / 2;
+  portalWalls.add(roomCeiling);
   // A carpet with a pattern, shared by every stretch of floor.
   const cc = document.createElement('canvas');
   cc.width = cc.height = 128;
@@ -4495,7 +4519,7 @@ function buildHall() {
     wallOver: new THREE.PlaneGeometry(1.04, HALL_H - 2.36), railSide: new THREE.BoxGeometry(0.03, 0.06, 1.48),
     room: new THREE.PlaneGeometry(1.1, 2.4),
     lamp: new THREE.PlaneGeometry(0.7, 1.4), leaf: new THREE.BoxGeometry(0.06, 2.22, 0.95), jamb: new THREE.BoxGeometry(0.1, 2.25, 0.1),
-    head: new THREE.BoxGeometry(0.1, 0.12, 1.2), glow: new THREE.PlaneGeometry(0.9, 0.05), portal: new THREE.PlaneGeometry(0.95, 2.22),
+    head: new THREE.BoxGeometry(0.1, 0.12, 1.2), glow: new THREE.PlaneGeometry(0.9, 0.05), portal: new THREE.PlaneGeometry(PORTAL_W, PORTAL_H),
     plate: new THREE.PlaneGeometry(0.42, 0.16), knob: new THREE.SphereGeometry(0.045, 12, 10), mirror: new THREE.PlaneGeometry(0.93, 2.2),
   };
   M.moonDoor = mat(0x326e70);
@@ -4529,7 +4553,6 @@ function buildHall() {
     wall.position.z = -n * HALL_SEG;
     moonWalls.push(wall); hallScene.add(wall);
   }
-  portalRT = new THREE.WebGLRenderTarget(360, 800);
   for (let i = 0; i < 3; i++) {
     const m = new Reflector(G.mirror, { textureWidth: MIRROR_RES[0], textureHeight: MIRROR_RES[1], clipBias: 0.003, color: 0xb9bdc4, multisample: 2 });
     m.camera.layers.enable(TP_LAYER); // (in a mirror you see all of yourself)
@@ -4554,10 +4577,6 @@ function buildHall() {
     m.visible = false;
     MIRRORS.push(m);
   }
-  portalCam = new THREE.PerspectiveCamera(70, 0.95 / 2.22, 0.1, 100); // standing in the office doorway, looking in
-  portalCam.position.set(-7.05, 2.05, DOOR_Z); // a little above head height, so nobody's hair fills the doorway
-  portalCam.lookAt(0, 0.5, DOOR_Z - 0.8);
-  const portalMat = new THREE.MeshBasicMaterial({ map: portalRT.texture });
   for (let k = 0; k < HALL_SEGS; k++) {
     const g = new THREE.Group();
     const floor = new THREE.Mesh(G.floor, M.carpet); floor.rotation.x = -Math.PI / 2; g.add(floor);
@@ -4580,7 +4599,12 @@ function buildHall() {
       for (const z of [-0.52, 0.52]) { const j = new THREE.Mesh(G.jamb, M.frame); j.position.set(0, 1.125, z); d.add(j); }
       const head = new THREE.Mesh(G.head, M.frame); head.position.set(0, 2.3, 0); d.add(head);
       const dark = new THREE.Mesh(G.room, M.dark); dark.rotation.y = -side * Math.PI / 2; dark.position.set(side * 0.3, 1.18, 0); d.add(dark);
-      const portal = new THREE.Mesh(G.portal, portalMat); portal.rotation.y = -side * Math.PI / 2; portal.position.set(side * 0.06, 1.11, 0); portal.visible = false; d.add(portal);
+      const portal = new THREE.Mesh(G.portal, portalMaterial);
+      portal.rotation.y = -side * Math.PI / 2;
+      portal.position.set(side * 0.06, PORTAL_H / 2, 0);
+      portal.visible = false;
+      portal.onBeforeRender = (r, _scene, camera) => drawPortal(r, camera, portal, side);
+      d.add(portal);
       const hinge = new THREE.Group(); hinge.position.set(0, 0, 0.475 * side); d.add(hinge);
       const leaf = new THREE.Mesh(G.leaf, M.leaves[0]); leaf.position.set(0, 1.11, -0.475 * side); hinge.add(leaf); // up to the head, no gap
       const knob = new THREE.Mesh(G.knob, M.knob); knob.position.set(-side * 0.05, 1.0, -0.85 * side); hinge.add(knob);
@@ -4693,6 +4717,9 @@ function leaveHall(through) {
   if (!HALL.on) return;
   flashOnce();
   HALL.on = false;
+  portalTarget?.dispose();
+  portalTarget = null;
+  portalMaterial.map = null;
   mirrorMemory(false);
   freeMouse();
   depthBadge.hidden = true;
@@ -5043,16 +5070,48 @@ function updateHall(dt, t) {
   }
   hallBadge(); // (redraws only when the metres or the line change)
 }
-/** The office through the open doors: drawn from the office doorway each frame. */
-function drawPortal() {
-  if (!hallSegs.some((g) => g.userData.doors.some((d) => d.portal.visible))) return;
-  renderer.getClearColor(clearWas);
-  const alphaWas = renderer.getClearAlpha();
-  renderer.setClearColor(FEED_BG, 1); // the office's own pale sky behind the room, not black
-  renderer.setRenderTarget(portalRT);
-  renderer.render(scene, portalCam);
-  renderer.setRenderTarget(null);
-  renderer.setClearColor(clearWas, alphaWas);
+/** Project the office through the doorway from the current viewer's position. */
+function drawPortal(r, viewer, portal, side) {
+  portalCenter.setFromMatrixPosition(portal.matrixWorld);
+  portalEye.setFromMatrixPosition(viewer.matrixWorld);
+  const distance = (portalCenter.x - portalEye.x) * side;
+  if (distance <= 0.005) return;
+
+  if (!portalTarget) {
+    // One buffer shared by every doorway, allocated only when an open door is drawn.
+    const height = Math.max(1080, Math.min(1920, r.domElement.height));
+    portalTarget = new THREE.WebGLRenderTarget(Math.round(height * PORTAL_W / PORTAL_H), height, { samples: 2 });
+    portalMaterial.map = portalTarget.texture;
+    portalMaterial.needsUpdate = true;
+  }
+  const across = (portalEye.z - portalCenter.z) * side;
+  const eyeY = portalEye.y - portalCenter.y + PORTAL_H / 2;
+  const officeDoorX = -7.18;
+  portalCam.position.set(officeDoorX - distance, eyeY, DOOR_Z + across);
+  portalCam.lookAt(officeDoorX, eyeY, DOOR_Z + across);
+  portalCam.layers.enable(TP_LAYER);
+
+  // The edges of the opening, as seen by the viewer, define an off-axis frustum.
+  const near = distance + 0.065, scale = near / distance;
+  portalCam.projectionMatrix.makePerspective(
+    (-PORTAL_W / 2 - across) * scale, (PORTAL_W / 2 - across) * scale,
+    (PORTAL_H - eyeY) * scale, -eyeY * scale, near, 100 + near,
+  );
+  portalCam.projectionMatrixInverse.copy(portalCam.projectionMatrix).invert();
+
+  const target = r.getRenderTarget();
+  const alpha = r.getClearAlpha();
+  r.getClearColor(portalClear);
+  try {
+    r.setClearColor(FEED_BG, 1);
+    r.setRenderTarget(portalTarget);
+    portalWalls.visible = true;
+    r.render(scene, portalCam);
+  } finally {
+    portalWalls.visible = false;
+    r.setRenderTarget(target);
+    r.setClearColor(portalClear, alpha);
+  }
 }
 
 // In the Mac app's mini window a double-click opens the full office.
@@ -6037,7 +6096,6 @@ function frame(now = performance.now()) {
   if (HALL.on) {
     // Out in the corridor: that's what you see (the office carries on unseen).
     updateHall(dt, t);
-    drawPortal();
     renderer.render(hallScene, hallCam);
     return;
   }
