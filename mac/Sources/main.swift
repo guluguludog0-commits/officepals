@@ -34,7 +34,7 @@ final class MiniPanel: NSPanel {
     hasShadow = true
     minSize = Self.smallest
   }
-  static let smallest = NSSize(width: 280, height: 200)
+  static let smallest = NSSize(width: 190, height: 135)
   override var canBecomeKey: Bool { true }
   override func noResponder(for eventSelector: Selector) {
     if !pageKey(self, eventSelector) { super.noResponder(for: eventSelector) }
@@ -556,7 +556,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   }
 
   /// The mini window opens at its smallest (you can make it bigger while it's
-  /// up), where you last left it: in the bottom-right corner the first time.
+  /// up), where you last left it: in the top-right corner the first time.
   @objc func showMini() {
     let m = prepareMini()
     if let holder = miniContent?.holder { put(web, in: holder, mini: true) }
@@ -567,8 +567,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private func prepareMini() -> MiniPanel {
     if mini == nil {
       let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-      let size = MiniPanel.smallest
-      let frame = NSRect(x: screen.maxX - size.width - 20, y: screen.minY + 24, width: size.width, height: size.height)
+      let frame = defaultMiniFrame(on: screen)
       let panel = MiniPanel(frame: frame)
       let content = MiniContent(onExpand: { [weak self] in self?.switchToOffice() },
                                 onHide: { [weak self] in self?.mini?.orderOut(nil) })
@@ -577,16 +576,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       // Size and place it after the content is in (layout would shrink it),
       // from last time if that's still on a screen.
       panel.setFrameAutosaveName("officepals.mini")
-      if !panel.setFrameUsingName("officepals.mini") || !onScreen(panel.frame) { panel.setFrame(frame, display: false) }
+      if !panel.setFrameUsingName("officepals.mini") || !onScreen(panel.frame) {
+        panel.setFrame(frame, display: false)
+      } else if !UserDefaults.standard.bool(forKey: "officepals.miniPlacementUpdated"),
+                let savedScreen = panel.screen?.visibleFrame {
+        // Move windows parked at the old corner away from chat composers.
+        let saved = panel.frame
+        if abs(saved.maxX - savedScreen.maxX) <= 32 && abs(saved.minY - savedScreen.minY) <= 36 {
+          panel.setFrame(defaultMiniFrame(on: savedScreen), display: false)
+        }
+      }
+      UserDefaults.standard.set(true, forKey: "officepals.miniPlacementUpdated")
       mini = panel
     }
     let m = mini!
     if !onScreen(m.frame) {
       let screen = NSScreen.main?.visibleFrame ?? m.frame
-      m.setFrame(NSRect(x: screen.maxX - m.frame.width - 20, y: screen.minY + 24, width: m.frame.width, height: m.frame.height), display: false)
+      m.setFrame(defaultMiniFrame(on: screen), display: false)
     }
     shrink(m)
     return m
+  }
+
+  private func defaultMiniFrame(on screen: NSRect) -> NSRect {
+    let size = MiniPanel.smallest
+    return NSRect(x: screen.maxX - size.width - 20, y: screen.maxY - size.height - 24,
+                  width: size.width, height: size.height)
   }
 
   /// Move the page into a window, and tell it which layout to use.
