@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 — 2026-12-04
 
 - **Your assistant in the Dock icon.** When there's something to tell you, a round speech bubble with her face pops out of the icon's empty little room: with a "!" while someone waits on you, with a ✓ when a long job has finished. Click the Dock icon to visit the longest-waiting session’s app, or a finished job’s app once nobody is waiting. A check stays until you visit its host app, open the coworker’s card, start another turn, or the session leaves. An unknown host takes you back to the office. Her portrait is taken live from the office, her usual face. Silent, so it covers every session; off when alerts are off.
 - **No second chime.** Claude's desktop app and Codex notify you themselves, so by default officepals no longer chimes or notifies for their sessions: they wait at your desk in plain sight, and the counts on the menu bar and Dock icons stay. Only Claude Code in a terminal or an editor, which nothing else alerts you about, still gets the chime and the notification. The alert button now has three levels: only what others miss (the default), all, off. (The relay tells where Claude Code runs from its CLAUDE_CODE_ENTRYPOINT.)
