@@ -4397,6 +4397,11 @@ const MIRRORS = [];                                      // real reflections, fo
 // (sharp: about as many pixels as a mirror covers on screen up close, no more: each is a
 // picture in memory, given back while you're not out there)
 const MIRROR_RES = (() => { const pr = Math.min(1.5, devicePixelRatio || 1); return [Math.round(760 * pr), Math.round(1800 * pr)]; })();
+// Across from the first mirror in either direction, a moon print hides a door.
+const moonWalls = [];
+function moonDoorAt(n, side) {
+  return moonWalls.some((wall) => wall.userData.n === n && wall.userData.side === side);
+}
 let mirrorDrawing = false;
 function mirrorMemory(on) { for (const m of MIRRORS) m.getRenderTarget().setSize(on ? MIRROR_RES[0] : 1, on ? MIRROR_RES[1] : 1); }
 let hallScene = null, hallCam = null, hallLight = null, hallHemi = null, portalRT = null, portalCam = null;
@@ -4414,6 +4419,12 @@ const doorAt = (n, side) => {
   // first only after a while (about 28 m on, 24 m back), not the moment you step out
   return { opens, mirror: !opens && Math.abs(n) >= HALL_MIRRORS_FROM && h % 7 === 3, quip: h % 8, odd: h };
 };
+function showMoonWalls(realSide) {
+  for (const wall of moonWalls) {
+    wall.visible = realSide;
+    if (wall.userData.door) wall.userData.door.visible = !realSide;
+  }
+}
 function plateText(n, side, far) {
   if (n === 0 && side > 0) return T.hall.home;
   const num = 100 + Math.abs(n) * 2 + (side > 0 ? 1 : 0);
@@ -4458,6 +4469,37 @@ function buildHall() {
     head: new THREE.BoxGeometry(0.1, 0.12, 1.2), glow: new THREE.PlaneGeometry(0.9, 0.05), portal: new THREE.PlaneGeometry(0.95, 2.22),
     plate: new THREE.PlaneGeometry(0.42, 0.16), knob: new THREE.SphereGeometry(0.045, 12, 10), mirror: new THREE.PlaneGeometry(0.93, 2.2),
   };
+  M.moonDoor = mat(0x326e70);
+  // Two fixed patches fill the doorways on the real side; the reflection pass
+  // looks through them to the actual doors. The picture doubles as a landmark.
+  const art = document.createElement('canvas');
+  art.width = 240; art.height = 320;
+  const ink = art.getContext('2d');
+  ink.fillStyle = '#b88a56'; ink.fillRect(0, 0, 240, 320);
+  ink.fillStyle = '#fff1d8'; ink.fillRect(8, 8, 224, 304);
+  ink.fillStyle = '#243654'; ink.fillRect(21, 21, 198, 278);
+  ink.fillStyle = '#ffd97b'; ink.beginPath(); ink.arc(116, 145, 57, 0, 2 * Math.PI); ink.fill();
+  ink.fillStyle = '#243654'; ink.beginPath(); ink.arc(138, 126, 53, 0, 2 * Math.PI); ink.fill();
+  for (const [x, y] of [[58, 82], [170, 67], [174, 192], [83, 230], [143, 255]]) {
+    ink.fillStyle = '#ffedbe'; ink.fillRect(x - 1, y - 5, 2, 10); ink.fillRect(x - 4, y - 1, 8, 2);
+  }
+  const print = new THREE.CanvasTexture(art);
+  print.colorSpace = THREE.SRGBColorSpace;
+  const printMat = new THREE.MeshBasicMaterial({ map: print });
+  for (const [n, side] of [[7, 1], [-6, -1]]) {
+    const wall = new THREE.Group();
+    const panel = (width, height, y, depth, material) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+      mesh.position.set(0, y, depth); wall.add(mesh);
+    };
+    panel(1.52, HALL_H, HALL_H / 2, 0, M.wall);
+    panel(1.52, 1, 0.5, 0.002, M.wainscot);
+    panel(1.52, 0.06, 1, 0.02, M.rail);
+    panel(0.52, 0.70, 1.73, 0.025, printMat);
+    Object.assign(wall.userData, { n, side, door: null });
+    wall.position.z = -n * HALL_SEG;
+    moonWalls.push(wall); hallScene.add(wall);
+  }
   portalRT = new THREE.WebGLRenderTarget(360, 800);
   for (let i = 0; i < 3; i++) {
     const m = new Reflector(G.mirror, { textureWidth: MIRROR_RES[0], textureHeight: MIRROR_RES[1], clipBias: 0.003, color: 0xb9bdc4, multisample: 2 });
@@ -4473,7 +4515,9 @@ function buildHall() {
       mirrorDrawing = true;
       const others = MIRRORS.filter((o) => o !== m && o.visible);
       for (const o of others) { o.visible = false; if (o.userData.silver) o.userData.silver.visible = true; }
+      showMoonWalls(HALL.flip < 0);
       try { draw.apply(this, args); } finally {
+        showMoonWalls(HALL.flip > 0);
         for (const o of others) { o.visible = true; if (o.userData.silver) o.userData.silver.visible = false; }
         mirrorDrawing = false;
       }
@@ -4532,6 +4576,7 @@ function buildHall() {
 function layHall() {
   const here = Math.round(HALL.s / HALL_SEG);
   if (here !== HALL.mirrorsAt) { HALL.mirrorsAt = here; HALL.mirrorsDue = true; }
+  for (const wall of moonWalls) if (wall.userData.n < here - 6 || wall.userData.n >= here - 6 + HALL_SEGS) wall.userData.door = null;
   const far = Math.abs(HALL.s);
   for (let k = 0; k < HALL_SEGS; k++) {
     const n = here - 6 + k;
@@ -4542,23 +4587,27 @@ function layHall() {
     g.userData.farBand = far > 220;
     for (const door of g.userData.doors) {
       const info = doorAt(n, door.side * HALL.flip); // (behind the mirrors: the same corridor, the wrong way round)
+      door.d.visible = true;
+      const moon = moonWalls.find((w) => w.userData.n === n && w.userData.side === door.side * HALL.flip);
+      if (moon) { moon.userData.door = door.d; door.d.visible = HALL.flip < 0; }
+      if (moon) info.opens = HALL.flip < 0;
       door.n = n;
       door.info = info;
       door.open = door.want = 0;
       door.hinge.rotation.y = 0;
       door.portal.visible = false;
-      door.glow.visible = !!info.opens;
+      door.glow.visible = moon || !!info.opens;
       door.leaf.visible = !info.mirror;
       door.knob.visible = !info.mirror; // (a mirror has no handle: with one, it read as a door)
       door.silver.visible = !!info.mirror;
-      door.leaf.material = g.userData.M.leaves[info.odd % g.userData.M.leaves.length];
+      door.leaf.material = moon ? g.userData.M.moonDoor : g.userData.M.leaves[info.odd % g.userData.M.leaves.length];
       const c = door.plate.getContext('2d');
       c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 210, 80);
       c.strokeStyle = '#c9b48d'; c.lineWidth = 6; c.strokeRect(3, 3, 204, 74);
       c.fillStyle = '#6b5a3e'; c.font = `700 ${info.opens === 'home' ? 34 : 40}px -apple-system, "PingFang SC", sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       if (HALL.flip < 0) c.setTransform(-1, 0, 0, 1, 210, 0); // (mirror writing)
-      c.fillText(plateText(n, door.side * HALL.flip, far), 105, 42);
+      c.fillText(moon ? '☾' : plateText(n, door.side * HALL.flip, far), 105, 42);
       c.setTransform(1, 0, 0, 1, 0, 0);
       door.plateTex.needsUpdate = true;
     }
@@ -4898,6 +4947,12 @@ function mirrorWorld() {
   if (!hallScene) return;
   for (const g of hallSegs) g.userData.n = null;
   HALL.mirrorsAt = null;
+  for (const wall of moonWalls) {
+    const side = wall.userData.side * HALL.flip;
+    wall.rotation.y = -side * Math.PI / 2;
+    wall.position.x = side * (HALL_W / 2 - 0.004);
+    wall.visible = HALL.flip > 0;
+  }
   const c = HALL.flip < 0 ? 0xe2e8f2 : 0xeee4f8;
   hallScene.background.setHex(c);
   hallScene.fog.color.setHex(c);
@@ -4910,7 +4965,7 @@ function bumpInto(door, n, side) {
   if (HALL.bumped === key || performance.now() - HALL.bumpAt < 700) return;
   HALL.bumped = key;
   HALL.bumpAt = performance.now();
-  if (!door) { if (!HALL.saidBump) { HALL.saidBump = true; HALL.line = T.hall.bump; } return; }
+  if (!door || (HALL.flip > 0 && moonDoorAt(n, side))) { if (!HALL.saidBump) { HALL.saidBump = true; HALL.line = T.hall.bump; } return; }
   if (door.info.mirror) { if (HALL.glass) return throughGlass(side); HALL.line = body === me ? T.hall.mirror : T.hall.mirrorWho; return; }
   if (!door.info.opens) { door.shake = 0.5; HALL.line = T.hall.locked[door.info.quip]; return; }
   door.want = 1;
