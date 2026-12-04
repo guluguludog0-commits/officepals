@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1 — 2026-12-04
+
+- In All alerts mode, short turns alert while you are away from the session. Turns of at least 30 seconds still chime while you are viewing the session.
+- Clicking an OfficePals Dock alert brings the host app forward even when its windows are hidden. The mini window now defaults to 190 × 135 points in the bottom-right corner.
+- The empty office hint is dismissible and mentions both Codex and Claude Code. Seated characters rest their hands in their laps while thinking.
+- The moonlit door appears deeper in the corridor. Characters can turn to face a mirror while standing against it.
+
 ## 0.10.0 — 2026-12-04
 
 - **Your assistant in the Dock icon.** When there's something to tell you, a round speech bubble with her face pops out of the icon's empty little room: with a "!" while someone waits on you, with a ✓ when a long job has finished. Click the Dock icon to visit the longest-waiting session’s app, or a finished job’s app once nobody is waiting. A check stays until you visit its host app, open the coworker’s card, start another turn, or the session leaves. An unknown host takes you back to the office. Her portrait is taken live from the office, her usual face. Silent, so it covers every session; off when alerts are off.
