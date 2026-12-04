@@ -270,6 +270,8 @@
   #title .badge.live { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.3); }
   #title .badge.down { color: var(--red); border-color: rgba(229, 72, 77, 0.3); }
   #empty { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; max-width: 420px; }
+  #empty-close { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 20px; cursor: pointer; pointer-events: auto; }
+  #empty-close:hover, #empty-close:focus-visible { background: rgba(120, 100, 160, 0.12); }
   #empty b { font-size: 16px; }
   #empty p { margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.6; }
   #empty .hint { font-size: 12px; }
@@ -346,6 +348,7 @@
   <p><button id="pip-back" data-t="pipBack"></button></p>
 </div>
 <div id="empty" class="hud panel" hidden>
+  <button id="empty-close" type="button">×</button>
   <b data-t="emptyTitle"></b>
   <p data-t="emptyBody"></p>
   <p class="hint"><span data-t="emptyHint"></span> <code>npx officepals status</code></p>
@@ -368,11 +371,11 @@ const LANG = (() => {
 const STRINGS = {
   zh: {
     brand: 'AI 小办公室',
-    subtitle: '每个 Claude Code 会话，都是办公室里的一位同事',
+    subtitle: '每个 Codex 或 Claude Code 会话，都是办公室里的一位同事',
     connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
     statRun: '在岗', statWait: '等你中', statTotal: '今日干等', weekMore: '本周统计 ›',
     logTitle: '办公室动态', approvalsTitle: '等你处理',
-    emptyTitle: '办公室还空着', emptyBody: '在终端里启动 Claude Code，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
+    emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
     nameplate: '你的工位', strike: '罢工！',
     laptop: { today: '今日', turns: (n) => `${n} 轮`, worked: '干活', team: '同事', nobody: '还没人来上班', busy: (n) => `${n} 位在忙`, waitHead: (n) => `🔔 ${n} 位同事在等你`, more: (n) => `还有 ${n} 位…`, away: '离开一下 ☕', awaySub: '马上回来', allGood: '一切顺利 ✨' },
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
@@ -500,11 +503,11 @@ const STRINGS = {
   },
   en: {
     brand: 'Agent Office',
-    subtitle: 'Every Claude Code session is a coworker in your office',
+    subtitle: 'Every Codex or Claude Code session is a coworker in your office',
     connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
     statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting', weekMore: 'This week ›',
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
-    emptyTitle: 'The office is empty', emptyBody: 'Start Claude Code in a terminal and your AI coworkers will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
+    emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
     nameplate: 'YOUR DESK', strike: 'STRIKE!',
     laptop: { today: 'Today', turns: (n) => `${n} turn${n === 1 ? '' : 's'}`, worked: 'worked', team: 'Team', nobody: 'Nobody in yet', busy: (n) => `${n} busy`, waitHead: (n) => `🔔 ${n} waiting on you`, more: (n) => `${n} more…`, away: 'Back in a sec ☕', awaySub: 'stepped away', allGood: 'All good ✨' },
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
@@ -5512,8 +5515,19 @@ function runLive() {
   const hash = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const toClient = (serverMs) => serverMs - skew;
 
+  const emptyDismissKey = 'officepals-empty-dismissed';
+  let emptyDismissed = sessionStorage.getItem(emptyDismissKey) === '1';
+  const emptyClose = document.getElementById('empty-close');
+  emptyClose.setAttribute('aria-label', T.emptyClose);
+  emptyClose.title = T.emptyClose;
+  emptyClose.addEventListener('click', () => {
+    emptyDismissed = true;
+    sessionStorage.setItem(emptyDismissKey, '1');
+    updateEmpty();
+  });
+
   function updateEmpty() {
-    emptyCard.hidden = bySession.size > 0;
+    emptyCard.hidden = emptyDismissed || bySession.size > 0;
     OVERFLOW.n = overflow.size;
     renderApprovals(true);
   }
