@@ -358,6 +358,7 @@
 // three.js ships with the package (web/vendor/three), so the office works
 // offline and loads nothing from third parties.
 const THREE = await import('three');
+const { occupiesSpot } = await import('/seat-occupancy.js');
 const { DockCompletions } = await import('/dock-completions.js');
 const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
 const { dressUp, ME_MODEL, VRM_MODELS } = await import('/characters.js'); // anime-style coworkers over the little figures (and you)
@@ -1810,11 +1811,9 @@ function stationSlots(key) {
 /** A free place at a station for `me` (helpers leave the front to the agents). */
 function freeSlot(key, me) {
   const slots = stationSlots(key);
-  if (me.claim && slots.some((s) => s.distanceTo(me.claim) < 0.05)) return me.claim; // staying put
-  const others = agents.concat(subs).filter((a) => a !== me && a.side === me.side && a.claim);
+  if (me.claim && slots.some((s) => s.distanceTo(me.claim) < 0.05) && !claimedBy(me.claim, me)) return me.claim;
   const order = me.sub ? [1, 2, 3, 4, 0] : [0, 1, 2, 3, 4];
-  const i = order.find((k) => !others.some((a) => a.claim.distanceTo(slots[k]) < 0.2));
-  return slots[i ?? order[0]];
+  return order.map((i) => slots[i]).find((s) => !claimedBy(s, me)) ?? me.home;
 }
 // Between turns: something to do, changed every IDLE_SWITCH_SEC or so, and
 // mostly slacking off at its desk (the phone, a sneaky game), like anyone at
@@ -1842,7 +1841,12 @@ const settledIdle = (a) => agents.includes(a) && a.idling && !a.wait && !a.exiti
 const CHAT_R = 2;
 // How far apart two chatting stand (metres): a comfortable talking distance.
 const CHAT_GAP = [1.15, 1.8]; // heads have a 0.36 radius: about 0.4 m between faces
-const claimedBy = (spot, me) => agents.concat(subs).some((a) => a !== me && a.side === me.side && a.claim && a.claim.distanceTo(spot) < 0.2);
+function spotTaken(spot, side, except) {
+  return (side === shownSide && ROAM.on && ROAM.seat?.spot.distanceTo(spot) < 0.35)
+    || occupiesSpot(agents.concat(subs), spot, side, except);
+}
+const claimedBy = (spot, me) => spotTaken(spot, me.side, me);
+const waitingSpot = (me) => YOU_SLOTS.find((s) => !claimedBy(s, me)) ?? me.home;
 
 // Walking past someone: step aside a little instead of walking through them.
 const AVOID_R = 0.6, AVOID_PUSH = 0.35;
@@ -2379,7 +2383,7 @@ class Agent {
   }
 
   async ask(kind, detail, risk = null) {
-    const slot = YOU_SLOTS.find((s) => !agents.some((a) => a !== this && a.side === this.side && a.wait?.slot === s)) ?? YOU_SLOTS[0];
+    const slot = waitingSpot(this);
     this.wait = { kind, detail, risk, sec: 0, slot };
     log(`<b style="color:${css(this.shirt)}">${this.name}</b> <span style="color:var(--amber)">${T.ask[kind] ?? T.ask.permission}: ${esc(detail)}</span>`);
     renderApprovals(true);
@@ -2566,7 +2570,7 @@ class Agent {
 
   liveAsk(kind, detail, since, risk = null) {
     if (this.wait) return;
-    const slot = YOU_SLOTS.find((s) => ![...agents, ...subs].some((a) => a !== this && a.side === this.side && a.wait?.slot === s)) ?? YOU_SLOTS[0];
+    const slot = waitingSpot(this);
     // A wait already past the strike when we first see it (a reload) doesn't alert again.
     this.wait = { kind, detail: detail ?? '', risk, sec: 0, slot, since, struck: (Date.now() - since) / 1000 >= MOOD_SEC.strike };
     this.tag.position.y = this.baseTagY;
@@ -5433,7 +5437,7 @@ function roamSeats() {
   const seats = [{ spot: ME_SPOT, face: Math.PI, kind: 'mine', desk: { kb: yourKeys } }];
   for (const d of DESKS) seats.push({ spot: d.spot, face: d.face, kind: 'desk', desk: d });
   seats.push({ spot: SPARE_SEATS[0].spot, face: SPARE_SEATS[0].face, kind: 'sofa' });
-  return seats.filter((st) => !agents.some((a) => a.side === shownSide && a.pos.distanceTo(st.spot) < 0.35));
+  return seats.filter((st) => !spotTaken(st.spot, shownSide));
 }
 const nearDoor = (p) => p.x < -6.3 && Math.abs(p.z - DOOR_Z) < 0.8;
 function nearSeat(p) {
@@ -5995,11 +5999,12 @@ function runLive() {
     renderApprovals(true);
   }
 
+  const seats = [...DESKS, ...SPARE_SEATS];
+  const seatOn = (side) => seats.find((seat) => !spotTaken(seat.spot, side));
+
   function coworker(sess, { enter = true } = {}) {
     if (bySession.has(sess.id)) return bySession.get(sess.id);
     // A seat on the side it belongs on (see SIDE_MODE), else on the other side.
-    const taken = (seat, side) => [...bySession.values()].some((a) => a.desk === seat && a.side === side);
-    const seatOn = (side) => DESKS.find((d) => !taken(d, side)) ?? SPARE_SEATS.find((d) => !taken(d, side));
     const first = sideFor(sess.provider);
     let side = first, desk = seatOn(first);
     if (!desk) { side = 1 - first; desk = seatOn(side); }
@@ -6064,24 +6069,31 @@ function runLive() {
       const spare = [...bySession.values()].find((x) => x.side === a.side && SPARE_SEATS.includes(x.desk));
       if (spare) moveHome(spare, a.desk);
     }
-    // A seat just freed up: seat the longest-waiting overflow session.
-    const [nextId, nextSess] = overflow.entries().next().value ?? [];
-    if (nextId) {
-      overflow.delete(nextId);
-      const b = coworker(nextSess);
-      if (b) sync(b, nextSess);
-    }
     updateEmpty();
   }
 
+  // A temporary visitor (or someone walking out) can free a seat without a session event.
+  setInterval(() => {
+    for (const sess of overflow.values()) {
+      if (!seatOn(0) && !seatOn(1)) break;
+      const a = coworker(sess);
+      if (a) sync(a, sess);
+    }
+  }, 1000);
+
   /** Give a coworker a new home seat, and walk it over when it's at home now. */
   function moveHome(a, seat) {
-    const wasHome = a.pos.distanceTo(a.home) < 0.05 && a.path.length === 0;
+    const returningHome = a.claim?.distanceTo(a.home) < 0.05;
+    const atHome = !a.intent && !a.path.length && a.pos.distanceTo(a.home) < 0.05;
+    const activity = a.intent?.activity ?? a.arriveActivity ?? a.activity;
     a.desk = seat;
     a.home = seat.spot;
     a.homeFace = seat.face;
     if (DESKS.includes(seat)) deskOf.set(a, seat);
-    if (wasHome && !a.wait) a.walkTo(seat.spot, seat.face, a.activity); // at once: someone may take its seat
+    if ((returningHome || atHome) && !a.wait) {
+      a.intent = null;
+      a.walkTo(seat.spot, seat.face, activity);
+    }
   }
 
   /** The setting for who works on the back changed: move whoever is now on
@@ -6090,8 +6102,7 @@ function runLive() {
     for (const a of [...bySession.values()]) {
       const want = sideFor(a.provider);
       if (a.side === want || a.wait) continue;
-      const taken = (seat) => [...bySession.values()].some((x) => x !== a && x.desk === seat && x.side === want);
-      const seat = DESKS.find((d) => !taken(d)) ?? SPARE_SEATS.find((d) => !taken(d));
+      const seat = seatOn(want);
       if (!seat) continue;
       deskOf.delete(a);
       if (DESKS.includes(seat)) deskOf.set(a, seat);
