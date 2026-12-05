@@ -274,6 +274,13 @@
   #empty-close:hover, #empty-close:focus-visible { background: rgba(120, 100, 160, 0.12); }
   #empty b { font-size: 16px; }
   #empty p { margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  #preview-button, #office-preview button {
+    margin-top: 10px; border: 0; border-radius: 8px; padding: 7px 12px;
+    background: #6953bd; color: white; font: inherit; cursor: pointer; pointer-events: auto;
+  }
+  #office-preview::backdrop { background: rgba(37, 28, 59, 0.55); }
+  #office-preview { margin: auto; max-width: 88vw; border: 0; border-radius: 12px; padding: 12px; }
+  #office-preview img { display: block; max-width: 80vw; max-height: 70vh; }
   #empty .hint { font-size: 12px; }
   #empty code { font-family: var(--mono); font-size: 11.5px; background: rgba(255, 255, 255, 0.7); padding: 1px 6px; border-radius: 6px; }
   .req .go { grid-column: 2; grid-row: 1 / span 3; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -291,7 +298,8 @@
   }
   /* In a crowd: just the name and what it's doing. */
   .tag.squeezed { min-width: 0; padding: 3px 8px 4px; }
-  .tag.squeezed .task, .tag.squeezed .proj { display: none; }
+  .tag.squeezed { pointer-events: auto; }
+  .tag.squeezed:not(:hover) :is(.task, .proj, .status) { display: none; }
   .tag .name { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
   .tag .dot { width: 7px; height: 7px; border-radius: 50%; }
   .tag .status { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 1px; max-width: 240px; display: flex; gap: 8px; }
@@ -352,8 +360,13 @@
   <b data-t="emptyTitle"></b>
   <p data-t="emptyBody"></p>
   <p class="hint" data-t="emptyHint"></p>
+  <button id="preview-button" data-t="previewDemo"></button>
 </div>
 
+<dialog id="office-preview" aria-labelledby="preview-button">
+  <img id="preview-film">
+  <form method="dialog"><button data-t="previewBack"></button></form>
+</dialog>
 <script type="module">
 // three.js ships with the package (web/vendor/three), so the office works
 // offline and loads nothing from third parties.
@@ -377,7 +390,7 @@ const STRINGS = {
     connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
     statRun: '在岗', statWait: '等你中', statTotal: '今日干等', weekMore: '本周统计 ›',
     logTitle: '办公室动态', approvalsTitle: '等你处理',
-    emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认已添加 hooks。Codex 用户还需要信任这些 hooks。',
+    previewDemo: '看三会话实录', previewBack: '回到实时办公室', previewAlt: '一个会话等待批准，点击 Dock 切回终端，其余两个会话继续工作。', emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。', emptyHint: '还没看到会话？在 OfficePals 菜单中添加 hooks，再开始一段对话。Codex 用户还需要信任这些 hooks。',
     nameplate: '你的工位', strike: '罢工！',
     laptop: { today: '今日', turns: (n) => `${n} 轮`, worked: '干活', team: '同事', nobody: '还没人来上班', busy: (n) => `${n} 位在忙`, waitHead: (n) => `🔔 ${n} 位同事在等你`, more: (n) => `还有 ${n} 位…`, away: '离开一下 ☕', awaySub: '马上回来', allGood: '一切顺利 ✨' },
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
@@ -516,7 +529,7 @@ const STRINGS = {
     connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
     statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting', weekMore: 'This week ›',
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
-    emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.', emptyHint: 'Started a session? Check that the hooks are installed and trusted in Codex.',
+    previewDemo: 'Watch three live sessions', previewBack: 'Back to the live office', previewAlt: 'One session requests approval. A Dock click brings its terminal forward while the others work.', emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.', emptyHint: 'No coworker yet? Add hooks in the OfficePals menu, trust them in Codex, then start a conversation.',
     nameplate: 'YOUR DESK', strike: 'STRIKE!',
     laptop: { today: 'Today', turns: (n) => `${n} turn${n === 1 ? '' : 's'}`, worked: 'worked', team: 'Team', nobody: 'Nobody in yet', busy: (n) => `${n} busy`, waitHead: (n) => `🔔 ${n} waiting on you`, more: (n) => `${n} more…`, away: 'Back in a sec ☕', awaySub: 'stepped away', allGood: 'All good ✨' },
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
@@ -2162,6 +2175,7 @@ class Agent {
     this.side = 0;                                     // 0: the office facing up at first; 1: the other one
     roomFor(this.side).add(this.ch.root);              // (setSide moves it, if it belongs on the other side)
     this.tag = label('', sub ? 'tag sub' : 'tag');
+    this.tag.element.addEventListener('click', () => { if (this.squeezed) openCard(this); });
     this.tag.visible = this.side === shownSide;
     this.baseTagY = this.ch.height + (sub ? 0.35 : 0.5);
     this.tag.position.set(0, this.baseTagY, 0);
@@ -3510,7 +3524,7 @@ function layoutTags(dt) {
     const el = a.tag.element;
     if (!el.isConnected || a.side !== shownSide) continue;
     a.tag.getWorldPosition(tagV).project(camera);
-    const key = a.lastTag + el.className;
+    const key = a.lastTag + el.className + (a.squeezed && el.matches(':hover'));
     if (a.tagSizeFor !== key) {
       a.tagSize = [el.offsetWidth, el.offsetHeight];
       a.tagSizeFor = key;
@@ -3520,7 +3534,7 @@ function layoutTags(dt) {
   for (const it of items) {
     it.crowd = items.filter((o) => o !== it && !o.a.sub && Math.abs(o.cx - it.cx) < CROWD_W && Math.abs(o.cy - it.cy) < CROWD_H).length;
   }
-  items.sort((p, q) => q.cy - p.cy);
+  items.sort((p, q) => Number(!!q.a.wait) - Number(!!p.a.wait) || q.cy - p.cy);
   const placed = [];
   const k = 1 - Math.exp(-dt * 10);
   for (const it of items) {
@@ -4593,6 +4607,7 @@ function buildHall() {
     border: mat(0xe8d6b8), wall: mat(0xf2e9fb), wainscot: mat(0xdccdf0), rail: mat(0xffffff), ceiling: mat(0xfbf6ef),
     lamp: new THREE.MeshBasicMaterial({ color: 0xfff3d6 }), frame: mat(0xffffff), knob: mat(0xffd36b),
     leaves: [0x9fd3c7, 0xc9a27e, 0xf3b6c8, 0xa7c4ef, 0xe8cf8a].map((c) => mat(c)),
+    waitingGlow: new THREE.MeshBasicMaterial({ color: 0xff9cae }),
     glow: new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.85 }),
     dark: new THREE.MeshBasicMaterial({ color: 0x2a2440 }),
     silver: new THREE.MeshStandardMaterial({ color: 0xdfe5ef, roughness: 0.18, metalness: 0.45, emissive: 0x8d97aa, emissiveIntensity: 0.35 }), // (glass: a cool, bright sheen)
@@ -4803,7 +4818,8 @@ function enterHall(point) {
   const to = { pos: look.clone().add(new THREE.Vector3(0.4, 0, 0)), look, zoom: Math.max(view() / 2.5, (view() * aspect()) / 1.3) };
   doorTrip = { t: 0, out: true, from: nowPose(), to };
 }
-function leaveHall(through) {
+function leaveHall(through, waiting) {
+  if (!waiting?.wait || waiting.side !== shownSide) waiting = null;
   if (!HALL.on) return;
   flashOnce();
   HALL.on = false;
@@ -4813,13 +4829,19 @@ function leaveHall(through) {
   mirrorMemory(false);
   freeMouse();
   depthBadge.hidden = true;
-  if (HALL.body && !HALL.fromDesk) return backFromHall(through); // (you, in her body: back into the office, by its door)
+  if (HALL.body && !HALL.fromDesk) return backFromHall(through, waiting); // (you, in her body: back into the office, by its door)
   fullScreen(false);
   if (HALL.fromDesk) { // (went out from the overview, as someone: that someone's gone again)
     HALL.body = HALL.fromDesk = false;
     beYourselfAgain();
   }
-  doorTrip = { t: 0, out: false, from: overviewPose(1.9), to: overviewPose(), through };
+  const from = overviewPose(1.9);
+  if (waiting) {
+    const shift = waiting.pos.clone().lerp(ME_SPOT, 0.35).sub(target);
+    from.pos.add(shift);
+    from.look.add(shift);
+  }
+  doorTrip = { t: 0, out: false, from, to: overviewPose(), through };
 }
 function updateDoorTrip(dt) {
   if (!doorTrip) return false;
@@ -5007,7 +5029,7 @@ function interactHallDoor(x, y) {
       door.shake = 0.5;
       HALL.line = T.hall.locked[door.info.quip];
     } else if (door.open > 0.6) {
-      leaveHall(door.info.opens !== 'home');
+      leaveHall(door.info.opens !== 'home', door.waiting);
       return true;
     } else {
       door.want = 1;
@@ -5059,7 +5081,7 @@ function moveMe(dt) {
     const glass = HALL.glass && Math.abs(off) < 0.42 ? hallDoor(n, side) : null; // (the glass is a little wider than a doorway's gap)
     if (glass?.info?.mirror && HALL.intro <= 0 && (wx * side > 0.05 || HALL.vx * side > 0.1) && throughGlass(side) === 'glass') return;
     if (door && door.open > 0.6) {
-      if (Math.abs(nx) > HALL_W / 2 + 0.2 && HALL.intro <= 0) { HALL.x = nx; return leaveHall(door.info.opens !== 'home'); }
+      if (Math.abs(nx) > HALL_W / 2 + 0.2 && HALL.intro <= 0) { HALL.x = nx; return leaveHall(door.info.opens !== 'home', door.waiting); }
     } else {
       nx = side * HALL_REACH;
       if (Math.sign(wx) === side && Math.abs(wx) > 0.3 && HALL.intro <= 0 && bumpInto(door, n, side) === 'glass') return; // (through a mirror: you're over there now)
@@ -5169,14 +5191,25 @@ function updateHall(dt, t) {
   const flick = far > 80 ? (Math.sin(t * 23) * Math.sin(t * 7.3) > 0.55 ? 0.35 : 1) : 1;
   hallHemi.intensity = 1.5 * flick * (far > 320 ? 0.75 : 1);
   hallScene.fog.far = far > 320 ? 30 : 46;
-  // doors: opening, rattling
+  // A pink light marks the home door while a coworker needs a decision.
+  let waiting = null;
+  for (const people of [agents, subs]) for (const a of people) {
+    if (a.wait && (!waiting || a.wait.sec > waiting.wait.sec)) waiting = a;
+  }
+  let doorstep;
   for (const g of hallSegs) for (const door of g.userData.doors) {
+    const signal = waiting && door.info.opens === 'home';
+    door.waiting = signal ? waiting : null;
+    door.glow.material = signal ? g.userData.M.waitingGlow : g.userData.M.glow;
+    if (signal && HALL.x * door.side > 0.25 && Math.abs(HALL.s - door.n * HALL_SEG) < 1.2) {
+      doorstep = waiting.name + ' · ' + (T.ask[waiting.wait.kind] ?? T.ask.permission);
+    }
     door.open += (door.want - door.open) * (1 - Math.exp(-dt * 5));
     door.hinge.rotation.y = -door.open * 1.35; // swings away from the corridor
     door.portal.visible = door.open > 0.05;
     if (door.shake > 0) { door.shake = Math.max(0, door.shake - dt); door.hinge.rotation.y = Math.sin(door.shake * 60) * 0.04 * door.shake; }
   }
-  hallBadge(); // (redraws only when the metres or the line change)
+  hallBadge(doorstep); // (redraws only when the metres or the line change)
 }
 /** Project the office through the doorway from the current viewer's position. */
 function drawPortal(r, viewer, portal, side) {
@@ -5510,11 +5543,12 @@ function outOfTheDoor() {
   startHallHere();
 }
 /** Back from the corridor (through a door, or Esc): inside the office door, facing in. */
-function backFromHall(through) {
+function backFromHall(through, waiting) {
   HALL.body = false;
   officeRoom.add(me.ch.root);
   me.ch.root.position.set(-6.55, 0, DOOR_Z);
   Object.assign(ROAM, { on: true, yaw: Math.PI / 2, pitch: -0.15, vx: 0, vz: 0, seat: null, standing: false, said: '', line: through ? T.hall.backAgain : null, hold: performance.now() + 3000 });
+  if (waiting) ROAM.yaw = Math.atan2(waiting.pos.x - me.ch.root.position.x, waiting.pos.z - me.ch.root.position.z);
   me.ch.root.rotation.y = ROAM.yaw;
   me.sitK = 0;
   steady.y = null;
@@ -5982,6 +6016,14 @@ function runLive() {
   const hash = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const toClient = (serverMs) => serverMs - skew;
 
+  const preview = document.getElementById('office-preview');
+  const film = document.getElementById('preview-film');
+  document.getElementById('preview-button').onclick = () => {
+    film.alt = T.previewAlt;
+    film.src = '/media/three-sessions.gif';
+    preview.showModal();
+  };
+  preview.onclose = () => film.removeAttribute('src');
   const emptyDismissKey = 'officepals-empty-dismissed';
   let emptyDismissed = sessionStorage.getItem(emptyDismissKey) === '1';
   const emptyClose = document.getElementById('empty-close');
@@ -5994,7 +6036,8 @@ function runLive() {
   });
 
   function updateEmpty() {
-    emptyCard.hidden = emptyDismissed || bySession.size > 0;
+    emptyCard.hidden = firstSnapshot || emptyDismissed || bySession.size > 0;
+    if (bySession.size && preview.open) preview.close();
     OVERFLOW.n = overflow.size;
     renderApprovals(true);
   }
@@ -6277,6 +6320,7 @@ function runLive() {
     es.onerror = () => {
       badge.textContent = T.down;
       badge.className = 'badge down';
+      emptyCard.hidden = true;
     };
     es.onmessage = (m) => {
       const msg = JSON.parse(m.data);
