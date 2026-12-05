@@ -14,6 +14,17 @@ describe('Windows', () => {
     assert.equal(commandFor('/home/lu/.officepals/hooks/relay.mjs', 'linux'), '"/home/lu/.officepals/hooks/run-relay"', 'elsewhere: the launcher');
   });
 
+  it('passes bundled Node paths with spaces and sends the relay raw stdin', () => {
+    const relay = String.raw`C:\Users\Lu Li\.officepals\hooks\relay.mjs`;
+    const node = String.raw`C:\Users\Lu Li\AppData\Local\Programs\OfficePals\resources\node.exe`;
+    const command = commandFor(relay, 'win32', 'codex', node);
+    assert.match(command, /^powershell\.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand [\w+/=]+$/);
+    const script = Buffer.from(command.split(' ').at(-1), 'base64').toString('utf16le');
+    assert.ok(script.includes("$info.FileName = 'C:/Users/Lu Li/AppData/Local/Programs/OfficePals/resources/node.exe'"));
+    assert.ok(script.includes(`$info.Arguments = '\"C:/Users/Lu Li/.officepals/hooks/relay.mjs\" codex'`));
+    assert.ok(script.includes('[Console]::OpenStandardInput().CopyTo($process.StandardInput.BaseStream)'));
+  });
+
   it('accepts transcripts regardless of case and slash direction, and nothing outside', () => {
     const root = 'C:\\Users\\Lu\\.claude\\projects';
     const w = path.win32;

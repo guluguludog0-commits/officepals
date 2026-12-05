@@ -39,7 +39,7 @@ export const BACKUP_SUFFIX = '.officepals.backup';
 // with (~/.officepals/node-path: the CLI's, or the Mac app's own), else `node`
 // on PATH — so agents whose PATH has no node still reach the office, and the
 // command stays the same whoever installed it (Codex trusts hooks by command).
-// Windows runs the relay with `node` directly.
+// The Windows installer supplies an absolute path to its bundled node.exe.
 const IS_WIN = (platform) => platform === 'win32';
 const suffix = (provider) => (provider === 'codex' ? ' codex' : '');
 const pattern = (file, provider) => new RegExp(`[\\\\/]\\.officepals[\\\\/]hooks[\\\\/]${file.replace('.', '\\.')}"?${suffix(provider)}$`);
@@ -67,19 +67,52 @@ exec "$NODE" "$DIR/relay.mjs" "$@"
 `;
 export const launcherFor = (script) => path.join(path.dirname(script), 'run-relay');
 
-/** The hook command. On Windows, forward slashes: Node takes them, and
- *  Claude Code may run hooks through Git Bash, where a backslash escapes. */
-export const commandFor = (script, platform = process.platform, provider = 'claude') =>
-  IS_WIN(platform)
-    ? `node "${script.replace(/\\/g, '/')}"${suffix(provider)}`
-    : `"${launcherFor(script)}"${suffix(provider)}`;
+const forward = (file) => file.split(path.win32.sep).join('/');
+const windowsRelayArgs = (script, provider) => `"${forward(script)}"${suffix(provider)}`;
+const windowsHookPrefix = 'powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ';
+const windowsHookMarker = '# OfficePals Windows relay ';
+const psString = (value) => `'${value.replaceAll("'", "''")}'`;
 
-/** One of our entries: the command we write for this install's relay, or a
- *  relay in the default ~/.officepals location (installs made before a
- *  custom home was set). */
-const isOurs = (h, script, provider = 'claude') =>
-  h && typeof h.command === 'string' &&
-  (h.command.trim() === commandFor(script, undefined, provider) || currentPattern(provider).test(h.command.trim()));
+/** Use an unquoted outer command on Windows. Codex and Claude Code can
+ * dispatch the command through different shells, with different quote rules.
+ * Pump the raw input to Node without re-encoding the hook's JSON. */
+export function commandFor(script, platform = process.platform, provider = 'claude', node = null) {
+  if (!IS_WIN(platform)) return `"${launcherFor(script)}"${suffix(provider)}`;
+  const args = windowsRelayArgs(script, provider);
+  if (!node) return `node ${args}`;
+  const launch = [
+    windowsHookMarker + args,
+    '$info = New-Object System.Diagnostics.ProcessStartInfo',
+    `$info.FileName = ${psString(forward(node))}`,
+    `$info.Arguments = ${psString(args)}`,
+    '$info.UseShellExecute = $false',
+    '$info.CreateNoWindow = $true',
+    '$info.RedirectStandardInput = $true',
+    '$process = [System.Diagnostics.Process]::Start($info)',
+    'try { [Console]::OpenStandardInput().CopyTo($process.StandardInput.BaseStream) }',
+    'finally { $process.StandardInput.Close() }',
+    '$process.WaitForExit()',
+    'exit $process.ExitCode',
+  ].join('\r\n');
+  return windowsHookPrefix + Buffer.from(launch, 'utf16le').toString('base64');
+}
+
+function windowsHookArgs(command) {
+  if (!command.startsWith(windowsHookPrefix)) return null;
+  const payload = command.slice(windowsHookPrefix.length);
+  const line = Buffer.from(payload, 'base64').toString('utf16le').split('\r\n', 1)[0];
+  return line.startsWith(windowsHookMarker) ? line.slice(windowsHookMarker.length) : null;
+}
+
+/** Recognize the installed command and previous OfficePals commands. */
+function isOurs(hook, script, provider = 'claude') {
+  if (!hook || typeof hook.command !== 'string') return false;
+  const command = hook.command.trim();
+  if (command === commandFor(script, undefined, provider) || currentPattern(provider).test(command)) return true;
+  if (!IS_WIN(process.platform)) return false;
+  const args = windowsHookArgs(command);
+  return args !== null && (args === windowsRelayArgs(script, provider) || currentPattern(provider).test(args));
+}
 
 export class SettingsError extends Error {}
 
@@ -153,7 +186,7 @@ export function areHooksInstalled(file = claudeSettingsPath(), script = hookScri
   );
 }
 
-export function installHooks({ provider = 'claude', file = fileFor(provider), script = hookScriptPath() } = {}) {
+export function installHooks({ provider = 'claude', file = fileFor(provider), script = hookScriptPath(), node = null } = {}) {
   const events = EVENTS[provider];
   const data = readSettings(file);
   const hooks = (data.hooks ??= {});
@@ -183,15 +216,27 @@ export function installHooks({ provider = 'claude', file = fileFor(provider), sc
     if (hooks[event].length === 0) delete hooks[event];
   }
 
-  const entry = { type: 'command', command: commandFor(script, undefined, provider), timeout: 5, async: true };
+  const entry = { type: 'command', command: commandFor(script, undefined, provider, node), timeout: 5, async: true };
   let added = 0;
+  let updated = 0;
   for (const event of events) {
     const groups = (hooks[event] ??= []);
-    if (groups.some((g) => g?.hooks?.some?.((h) => isOurs(h, script, provider)))) continue;
+    const existing = groups.flatMap((g) => Array.isArray(g?.hooks) ? g.hooks : [])
+      .filter((hook) => isOurs(hook, script, provider));
+    if (existing.length) {
+      if (node && IS_WIN(process.platform)) {
+        for (const hook of existing) {
+          if (hook.command === entry.command) continue;
+          hook.command = entry.command;
+          updated++;
+        }
+      }
+      continue;
+    }
     groups.push({ matcher: '', hooks: [entry] });
     added++;
   }
-  if (added > 0 || migrated > 0) writeSettings(file, data);
+  if (added > 0 || migrated > 0 || updated > 0) writeSettings(file, data);
   return { added, migrated, backup: file + BACKUP_SUFFIX };
 }
 

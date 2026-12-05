@@ -3044,12 +3044,12 @@ setInterval(() => {
   }
 }, 5000);
 const alertBtn = document.getElementById('alert-toggle');
-// ── Inside the Mac app (officepals.app) ──────────────────────────
+// ── Inside the desktop app ──────────────────────────
 // The app shows this page in its own windows and talks to it through a
 // message handler. One page, the mini window's (?owner), speaks for the
 // office: it reports how many are waiting (for the menu bar) and asks the
 // app for chimes and notifications, which the app plays and shows natively.
-const appBridge = window.webkit?.messageHandlers?.officepals ?? null;
+const appBridge = window.officepalsBridge ?? window.webkit?.messageHandlers?.officepals ?? null;
 const IN_APP = !!appBridge;
 const ALERTS_OWNER = !IN_APP || new URLSearchParams(location.search).has('owner');
 function toApp(msg) {

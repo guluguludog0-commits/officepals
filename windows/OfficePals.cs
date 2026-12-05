@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Media;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+internal static class Program
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string className, string title);
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr handle, int message, IntPtr wParam, IntPtr lParam);
+    internal const int ShowOfficeMessage = 0x8001;
+
+    [STAThread]
+    private static void Main()
+    {
+        using (var mutex = new Mutex(true, @"Local\io.github.guluguludog0-commits.officepals", out bool first))
+        {
+            if (!first)
+            {
+                var window = FindWindow(null, "OfficePals");
+                if (window != IntPtr.Zero) PostMessage(window, ShowOfficeMessage, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            using (var office = new OfficeWindow()) Application.Run(office);
+        }
+    }
+}
+
+internal sealed class OfficeWindow : Form
+{
+    private const string Origin = "http://127.0.0.1:4747";
+    private static readonly string Resources = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "resources");
+    private static readonly string Backend = Path.Combine(Resources, "app", "windows", "backend.mjs");
+    private static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
+    private readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill };
+    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 2 * 1024 * 1024 };
+    private readonly NotifyIcon tray;
+    private readonly Icon officeIcon;
+    private Process server;
+    private bool mini = true, quitting, hooksBusy, done, weekBalloon, fullscreen;
+    private int waiting;
+    private Rectangle beforeFullscreen;
+
+    public OfficeWindow()
+    {
+        Text = "OfficePals";
+        officeIcon = new Icon(Path.Combine(Resources, "app", "windows", "officepals.ico"));
+        Icon = officeIcon;
+        MinimumSize = new Size(170, 135);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        StartPosition = FormStartPosition.Manual;
+        Controls.Add(web);
+        Opacity = 0;
+        ApplyLayout(true);
+
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(T("Open office", "打开办公室"), null, (s, e) => ShowOffice(false));
+        menu.Items.Add(T("Show mini window", "显示小窗"), null, (s, e) => ShowOffice(true));
+        menu.Items.Add(T("Hide window", "隐藏窗口"), null, (s, e) => Hide());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(T("Cycle alerts", "切换提醒模式"), null, async (s, e) => await Page("document.getElementById('alert-toggle')?.click()"));
+        menu.Items.Add(T("Add hooks…", "添加 hooks…"), null, async (s, e) => await ChangeHooks(true));
+        menu.Items.Add(T("Remove hooks…", "移除 hooks…"), null, async (s, e) => await ChangeHooks(false));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(T("Quit", "退出"), null, (s, e) => Quit());
+        tray = new NotifyIcon { Icon = officeIcon, Text = "OfficePals", ContextMenuStrip = menu, Visible = true };
+        tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowOffice(waiting == 0 && !done); };
+        tray.BalloonTipClicked += async (s, e) => {
+            ShowOffice(false);
+            if (weekBalloon) await Page("window.__openWeek?.()");
+        };
+        Shown += async (s, e) => await Initialize();
+    }
+
+    private static string T(string en, string zh) => Chinese ? zh : en;
+
+    private static ProcessStartInfo StartInfo(string action) => new ProcessStartInfo {
+        FileName = Path.Combine(Resources, "node.exe"),
+        Arguments = "\"" + Backend + "\" " + action,
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+    };
+
+    private async Task Initialize()
+    {
+        try
+        {
+            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "OfficePals", "WebView2");
+            var environment = await CoreWebView2Environment.CreateAsync(null, profile);
+            await web.EnsureCoreWebView2Async(environment);
+            var core = web.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.NavigationStarting += (s, e) => e.Cancel = !IsOfficeUri(e.Uri);
+            core.NewWindowRequested += (s, e) => e.Handled = true;
+            core.DownloadStarting += (s, e) => e.Cancel = true;
+            core.WebMessageReceived += OnMessage;
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                "if (window === top) window.officepalsBridge = {postMessage: (msg) => chrome.webview.postMessage(msg)};");
+            core.NavigationCompleted += async (s, e) => {
+                if (e.IsSuccess)
+                {
+                    Opacity = 1;
+                    await Page(mini ? "window.officepalsSetMini?.(true)" : "window.officepalsSetMini?.(false)");
+                }
+                else if (!quitting) ShowErrorAndQuit(T("The office page could not load.", "无法加载办公室页面。"));
+            };
+
+            var child = Process.Start(StartInfo("serve"));
+            server = child;
+            var stderr = child.StandardError.ReadToEndAsync();
+            var ready = child.StandardOutput.ReadLineAsync();
+            if (await Task.WhenAny(ready, Task.Delay(7000)) != ready || await ready != "READY")
+            {
+                var detail = stderr.IsCompleted ? await stderr : "";
+                throw new InvalidOperationException(T("The local office service could not start.", "办公室本地服务未能启动。") + "\n" + detail);
+            }
+            // Drain output so the child cannot stall on a full pipe.
+            _ = child.StandardOutput.ReadToEndAsync();
+            core.Navigate(Origin + (mini ? "/?owner&mini" : "/?owner"));
+            try { await RunHookCommand("refresh"); }
+            catch (Exception error) { MessageBox.Show(this, error.Message, T("OfficePals hooks", "OfficePals hooks")); }
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            ShowErrorAndQuit(T("WebView2 is missing. Run the OfficePals installer again while online.",
+                "缺少 WebView2。请联网后重新运行 OfficePals 安装程序。"));
+        }
+        catch (Exception error)
+        {
+            if (!quitting) ShowErrorAndQuit(error.Message);
+        }
+    }
+
+    private static bool IsOfficeUri(string uri) => Uri.TryCreate(uri, UriKind.Absolute, out var parsed) &&
+        parsed.GetLeftPart(UriPartial.Authority) == Origin;
+
+    private void ApplyLayout(bool compact)
+    {
+        var screen = Screen.FromControl(this).WorkingArea;
+        Size = new Size(Math.Min(compact ? 230 : 1150, screen.Width), Math.Min(compact ? 180 : 790, screen.Height));
+        Location = compact
+            ? new Point(Math.Max(screen.Left, screen.Right - Width - 14), Math.Max(screen.Top, screen.Bottom - Height - 14))
+            : new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
+        TopMost = compact;
+        ShowInTaskbar = !compact;
+    }
+
+    private async void ShowOffice(bool compact)
+    {
+        if (quitting) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        if (mini != compact)
+        {
+            SetFullscreen(false);
+            WindowState = FormWindowState.Normal;
+            mini = compact;
+            ApplyLayout(mini);
+        }
+        Show();
+        Activate();
+        await Page(mini ? "window.officepalsSetMini?.(true)" : "window.officepalsSetMini?.(false)");
+    }
+
+    private void SetFullscreen(bool enabled)
+    {
+        if (enabled == fullscreen || (enabled && mini)) return;
+        if (enabled)
+        {
+            var area = Screen.FromControl(this).Bounds;
+            WindowState = FormWindowState.Normal;
+            beforeFullscreen = Bounds;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = area;
+        }
+        else
+        {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = beforeFullscreen;
+        }
+        fullscreen = enabled;
+    }
+
+    private async Task Page(string script)
+    {
+        if (quitting || web.CoreWebView2 == null) return;
+        try { await web.CoreWebView2.ExecuteScriptAsync(script); }
+        catch (Exception error) { Trace.WriteLine(error.Message); }
+    }
+
+    private void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (quitting || !IsOfficeUri(e.Source)) return;
+        Dictionary<string, object> message;
+        try { message = json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson); }
+        catch (ArgumentException) { return; }
+        catch (InvalidOperationException) { return; }
+        if (message == null || !message.TryGetValue("type", out var type)) return;
+        switch (type as string)
+        {
+            case "showMini": ShowOffice(true); break;
+            case "showOffice": ShowOffice(false); break;
+            case "fullscreen":
+                if (message.TryGetValue("on", out var full) && full is bool enabled) SetFullscreen(enabled);
+                break;
+            case "chime": SystemSounds.Asterisk.Play(); break;
+            case "waiting":
+                waiting = message.TryGetValue("count", out var count) && count is int number ? Math.Max(0, number) : 0;
+                RefreshTray();
+                break;
+            case "dock":
+                done = message.TryGetValue("done", out var jobs) && jobs is System.Collections.IList list && list.Count > 0;
+                RefreshTray();
+                break;
+            case "notify":
+                if (message.TryGetValue("title", out var title) && title is string heading &&
+                    message.TryGetValue("body", out var body) && body is string text)
+                {
+                    weekBalloon = message.TryGetValue("tag", out var tag) && tag is string id && id.StartsWith("week-", StringComparison.Ordinal);
+                    tray.ShowBalloonTip(5000, heading, text, ToolTipIcon.None);
+                }
+                break;
+        }
+    }
+
+    private void RefreshTray() => tray.Text = waiting > 0
+        ? T($"OfficePals · {waiting} waiting", $"OfficePals · {waiting} 个会话在等你")
+        : done ? T("OfficePals · Task completed", "OfficePals · 任务已完成") : "OfficePals";
+
+    private async Task ChangeHooks(bool install)
+    {
+        if (hooksBusy) return;
+        hooksBusy = true;
+        try
+        {
+            var question = install
+                ? T("Connect Claude Code and Codex? Existing settings will be backed up.", "连接 Claude Code 和 Codex？现有设置会备份。")
+                : T("Remove the OfficePals hooks?", "移除 OfficePals 的 hooks？");
+            if (MessageBox.Show(this, question, "OfficePals", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+            await RunHookCommand(install ? "install" : "uninstall");
+            if (install) MessageBox.Show(this, T("Hooks installed. In Codex, trust OfficePals in Settings → Hooks or via /hooks.",
+                "hooks 已安装。请在 Codex「设置 → Hooks」或用 /hooks 信任 OfficePals。"), "OfficePals");
+        }
+        catch (Exception error) { MessageBox.Show(this, error.Message, "OfficePals"); }
+        finally { hooksBusy = false; }
+    }
+
+    private static Task RunHookCommand(string command) => Task.Run(() => {
+        using (var process = Process.Start(StartInfo(command)))
+        {
+            process.StandardInput.Close();
+            var output = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+            Task.WaitAll(output, errors);
+            if (process.ExitCode != 0) throw new InvalidOperationException(errors.Result.Trim());
+        }
+    });
+
+    private void ShowErrorAndQuit(string message)
+    {
+        MessageBox.Show(message, "OfficePals", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Quit();
+    }
+
+    private void Quit()
+    {
+        quitting = true;
+        Close();
+    }
+
+    protected override void WndProc(ref Message message)
+    {
+        if (message.Msg == Program.ShowOfficeMessage) ShowOffice(false);
+        base.WndProc(ref message);
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!quitting && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+        }
+        base.OnFormClosing(e);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        quitting = true;
+        tray.Visible = false;
+        tray.ContextMenuStrip.Dispose();
+        tray.Dispose();
+        web.Dispose();
+        officeIcon.Dispose();
+        if (server != null)
+        {
+            try
+            {
+                server.StandardInput.Close();
+                if (!server.WaitForExit(1500)) server.Kill();
+            }
+            catch (InvalidOperationException) { }
+            catch (IOException) { }
+            finally { server.Dispose(); }
+        }
+        base.OnFormClosed(e);
+    }
+}

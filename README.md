@@ -53,6 +53,12 @@ OfficePals runs on Apple Silicon Macs. The app includes its own Node.js runtime.
 
 If you used **cozy-agents**, the Mac app carries over its hooks and daily stats.
 
+### Windows preview
+
+Run the x64 WebView2 setup EXE on Windows 10 or 11 with .NET Framework 4.8 or later. Setup installs Microsoft's WebView2 Runtime if needed, which requires an internet connection. Open OfficePals from the Start menu, then choose **Add hooks…** from its notification area menu. The installer includes Node.js for the local service and hooks. Quit via the notification area before installing an update. The installed app can be removed from Windows Settings.
+
+For development, build the setup EXE on macOS or Linux with `bash windows/build.sh`. The script lists its build tools at the top.
+
 ### What you'll see
 
 | Your agent… | In the office |
@@ -215,6 +221,12 @@ OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 **Codex 用户**需要在「设置 → Hooks」里信任 OfficePals 的 hooks，也可以在 Codex 终端里用 `/hooks`。以后想添加或卸载 hooks，可以打开 OfficePals 的菜单栏菜单。
 
 用过旧版 **cozy-agents** 的用户，打开 Mac 版后会迁移原有 hooks 和每日统计。
+
+### Windows 预览版
+
+在 Windows 10 或 11 上运行 x64 WebView2 安装程序，系统需有 .NET Framework 4.8 或更新版本。如果系统缺少 WebView2，安装器会联网补装。从「开始」菜单打开 OfficePals，再在系统托盘菜单里选「添加 hooks」。安装包自带本地服务和 hooks 所需的 Node.js。升级前请从托盘退出应用，也可以在 Windows「设置」中卸载。
+
+开发者可在 macOS 或 Linux 运行 `bash windows/build.sh` 生成安装包。构建依赖见脚本开头。
 
 ### 你会看到什么
 
