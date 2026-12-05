@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3 — 2026-12-05
+
+- Coworkers no longer share the sofa when the office gets busy. A visitor reserves it on the way over and frees it after walking away. When the sofa is a coworker’s assigned seat, it stays reserved while they work elsewhere.
+
 ## 0.11.2 — 2026-12-05
 
 - On Mac, clicking the Dock completion checkmark acknowledges that turn once its host app opens. Other sessions and newer completions keep their own reminders.
