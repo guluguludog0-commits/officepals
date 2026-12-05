@@ -4,7 +4,7 @@
 
 A cozy 3D office for your Claude Code and Codex sessions. Each session is a little coworker; keep them waiting too long and they go on strike.
 
-Download 0.11.3 / 下载安装包　**[Mac · Apple Silicon](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.3/officepals-0.11.3-arm64.dmg)** · **[Windows · x64 preview / 预览版](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.3/officepals-0.11.3-windows-x64-webview2-setup.exe)**
+Download 0.11.4 / 下载安装包　**[Mac · Apple Silicon](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.4/officepals-0.11.4-arm64.dmg)** · **[Windows · x64 preview / 预览版](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.4/officepals-0.11.4-windows-x64-webview2-setup.exe)**
 
 Watch **Release-check** ask for approval while two other sessions keep working. One Dock click brings its terminal forward.
 

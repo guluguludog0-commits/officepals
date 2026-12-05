@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.4 — 2026-12-05
+
+- Watch a three-session recording from the empty office while waiting for the first live coworker to arrive.
+- Crowded coworkers show shorter labels while waiting coworkers keep their requests visible.
+- The light under the corridor’s home door turns pink when a coworker needs a decision. Approach to see who is waiting, then step through to return to the office.
+- The README links to a bilingual exploration guide and notes on wait estimates, seat reservations and mirror rendering.
+
 ## 0.11.3 — 2026-12-05
 
 - Coworkers no longer share the sofa when the office gets busy. A visitor reserves it on the way over and frees it after walking away. When the sofa is a coworker’s assigned seat, it stays reserved while they work elsewhere.
