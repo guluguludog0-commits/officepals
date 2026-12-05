@@ -14,6 +14,19 @@ Watch **Release-check** ask for approval while two other sessions keep working. 
 
 [English](#english) · [中文](#中文)
 
+### A sub-agent joins the office · 子智能体也有自己的小人
+
+In this demo, watch Atlas by the globe. When it delegates to **Explore**, a smaller coworker appears beside it and heads to the bookshelf to read.
+
+这段演示用示例会话事件驱动。看地球仪旁的 **Atlas**：它派出子智能体 **Explore** 时，身边会冒出一位带着「小助手 Explore」标签的小同事。接到读文件的任务后，小助手会自己走向书架。
+
+![OfficePals handling sample hook events: Atlas stays by the globe while Explore appears and starts walking to the bookshelf.](docs/media/subagent-arrival.gif)
+
+| Step into the office · 附身助理 | Send a postcard · 办公室明信片 |
+| --- | --- |
+| ![Third-person view from behind the assistant at her desk](docs/media/assistant-third-person.png) | ![An exported postcard with five numbered coworkers and one waiting for approval](docs/media/office-postcard.png) |
+| Double-click your assistant to explore. 双击自己的助理，就能从她的工位出发逛办公室。 | Five coworkers, one waiting. 这张明信片里有 5 位同事、1 位等批准。导出的 PNG 用编号代替会话名。 |
+
 ---
 
 ## English
