@@ -333,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// (longest first) and of the finished jobs you haven't seen, from the page.
   private var dockWait: [String] = []
   private var dockDone: [String] = []
+  private var dockCompletionIds: [String: String] = [:]
   private var dockSeenTimer: Timer?
 
   private let resources = Bundle.main.resourceURL!
@@ -414,10 +415,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// Otherwise (or when the app isn't known), the office as usual.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
     let apps = dockWait.isEmpty ? dockDone : dockWait
-    if let url = apps.lazy
-      .filter({ !$0.isEmpty && $0 != Bundle.main.bundleIdentifier })
-      .compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) })
-      .first {
+    for bundle in apps where !bundle.isEmpty && bundle != Bundle.main.bundleIdentifier {
+      guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { continue }
+      // Capture the clicked turn before activation. A new turn may finish while
+      // Launch Services is restoring the host's windows.
+      let completionId = dockWait.isEmpty ? dockCompletionIds[bundle] : nil
       // Let AppKit finish reopening this app before bringing the host forward.
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
@@ -427,7 +429,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         // Opening an already running app also sends it a reopen event, so it
         // can restore its window even if all of its windows were hidden.
         NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, error in
-          if app == nil || error != nil { DispatchQueue.main.async { self.showCurrent() } }
+          DispatchQueue.main.async {
+            guard app != nil, error == nil else { self.showCurrent(); return }
+            if let id = completionId {
+              self.web.callAsyncJavaScript("window.__dockOpened?.(id)", arguments: ["id": id],
+                                           in: nil, in: .page, completionHandler: nil)
+            }
+          }
         }
       }
       return false
@@ -1019,6 +1027,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       }
       dockWait = (msg["wait"] as? [String]) ?? []
       dockDone = (msg["done"] as? [String]) ?? []
+      dockCompletionIds = (msg["completionIds"] as? [String: String]) ?? [:]
       updateDock()
       updateDockSeenTimer()
     case "askNotify":

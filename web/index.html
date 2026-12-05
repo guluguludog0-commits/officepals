@@ -358,6 +358,7 @@
 // three.js ships with the package (web/vendor/three), so the office works
 // offline and loads nothing from third parties.
 const THREE = await import('three');
+const { DockCompletions } = await import('/dock-completions.js');
 const { kindOfTool, STAY_KINDS } = await import('/tool-kinds.js');
 const { dressUp, ME_MODEL, VRM_MODELS } = await import('/characters.js'); // anime-style coworkers over the little figures (and you)
 
@@ -3226,7 +3227,7 @@ function portrait(ch) {
 // first, and of the turns that finished and you haven't seen yet. "Seen":
 // its window was identified in the foreground, you opened its card here,
 // you sent it something, or it left.
-const doneUnseen = new Map(); // session -> its app
+const doneUnseen = new DockCompletions();
 let dockSent = null, faceSent = false;
 function dockHost(agent) {
   const host = agent.parent ?? agent;
@@ -3241,16 +3242,18 @@ function dockSync() {
   const on = alerts.on;
   const waiting = on ? [...agents, ...subs].filter((a) => a.wait).sort((a, b) => (a.wait.since ?? 0) - (b.wait.since ?? 0)) : [];
   const wait = [...new Set(waiting.map(dockHost))];
-  const done = on ? [...new Set(doneUnseen.values())] : [];
+  const targets = on ? doneUnseen.targets() : new Map();
+  const done = [...targets.keys()];
+  const completionIds = Object.fromEntries(targets);
   let image = null;
   if ((wait.length || done.length) && !faceSent) {
     try { image = portrait(me.ch); } catch (e) { console.warn('[dock] no portrait', e); }
     faceSent = !!image;
   }
-  const key = JSON.stringify([wait, done]);
+  const key = JSON.stringify([wait, done, completionIds]);
   if (key === dockSent && !image) return;
   dockSent = key;
-  toApp({ type: 'dock', wait, done, image });
+  toApp({ type: 'dock', wait, done, completionIds, image });
 }
 /** You've seen this coworker's finished job. */
 function dockSeen(a) {
@@ -3274,7 +3277,7 @@ async function alertDone(agent, ms, title, onlySession) {
     return;
   }
   if (IN_APP && ALERTS_OWNER && agent.session) {
-    doneUnseen.set(agent.session, bundle);
+    doneUnseen.add(agent.session, bundle);
     dockSync();
   }
   chime('done', agent);
@@ -5965,6 +5968,9 @@ function runLive() {
     return matches[0];
   }
 
+  window.__dockOpened = (id) => {
+    if (doneUnseen.acknowledge(id)) dockSync();
+  };
   window.__dockSeen = (bundle, title) => {
     if (alerts.on) dockSeen(sessionForWindow(bundle, title));
   };

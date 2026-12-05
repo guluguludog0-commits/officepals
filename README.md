@@ -45,7 +45,7 @@ OfficePals runs on Apple Silicon Macs. The app includes its own Node.js runtime.
 3. It asks once to add the hooks, then sits in the Dock and the menu bar:
    - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner; double-click it (or ↗) and it grows into the full office; × hides it;
    - the **full office** has a **Mini window** button next to the traffic lights (⌘1), and closing it shrinks it back into the mini window; the two show the very same office;
-   - the **Dock icon** counts waiting agents. A speech bubble shows your assistant with a “!” for a wait or a ✓ for an unseen completed turn. Click it to switch to the app of the longest-waiting session, then to a finished job’s app once nobody is waiting. If the host is unknown or there is no alert, it opens the office. When the foreground window uniquely matches a session, it acknowledges that session. If the window can’t be identified, open the coworker’s card or start their next turn to acknowledge it. The bubble is silent and follows the alerts switch;
+   - the **Dock icon** counts waiting agents. A speech bubble shows your assistant with a “!” for a wait or a ✓ for an unseen completed turn. Click it to switch to the app of the longest-waiting session, then to a finished job’s app once nobody is waiting. If the host is unknown or there is no alert, it opens the office. Clicking ✓ acknowledges that completion once its host app opens. Other pending completions keep the checkmark visible. When the foreground window uniquely matches a session, it acknowledges that session. If the window can’t be identified, open the coworker’s card or start their next turn to acknowledge it. The bubble is silent and follows the alerts switch;
    - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, switches the alert level, adds or removes the hooks;
    - alerts come as native notifications, and by default only for sessions no app tells you about (see Alerts below).
 
@@ -216,7 +216,7 @@ OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 3. 第一次运行会询问是否添加 hooks，之后它会出现在程序坞和菜单栏里：
    - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小；双击小窗（或点 ↗）会平滑放大成完整办公室，× 隐藏；
    - **大窗**左上角红黄绿旁边有"缩成小窗"按钮（⌘1），关掉大窗也会平滑缩回小窗；大小窗显示的是同一个办公室；
-   - **程序坞图标**显示等待人数。助理头像上的「!」代表有人在等你，✓ 代表有任务完成、还没看过。点图标会切到等待最久的会话所在的应用；没人等待时，会切到一个有完成提醒的应用。应用未知或没有提醒时，点图标就打开办公室。前台窗口能唯一匹配到一个会话时，只把该会话的完成提醒标为已看。无法识别窗口时，可以打开对应同事的卡片，或给它发起下一轮任务来标为已看。气泡不发声，关闭提醒时隐藏；
+   - **程序坞图标**显示等待人数。助理头像上的「!」代表有人在等你，✓ 代表有任务完成、还没看过。点图标会切到等待最久的会话所在的应用；没人等待时，会切到一个有完成提醒的应用。应用未知或没有提醒时，点图标就打开办公室。点击 ✓ 并成功切到宿主应用后，本次完成提醒标为已看；还有其他完成提醒时，✓ 会继续显示。前台窗口能唯一匹配到一个会话时，只把该会话的完成提醒标为已看。无法识别窗口时，可以打开对应同事的卡片，或给它发起下一轮任务来标为已看。气泡不发声，关闭提醒时隐藏；
    - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、切换提醒档位、添加或卸载 hooks；
    - 提醒以系统原生通知的形式弹出；默认只给没有其他应用提醒你的会话弹（见下面的"提醒"）。
 
