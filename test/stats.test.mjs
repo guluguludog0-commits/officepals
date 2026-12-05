@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { toEvent } from '../src/hook.mjs';
 import { startServer } from '../src/server.mjs';
 import { apply, createState } from '../src/state.mjs';
 import { KEEP_DAYS, MAX_PROJECTS, createStats, dayKey, loadStats, record, saveStats, today, week } from '../src/stats.mjs';
@@ -18,7 +19,7 @@ describe('daily stats', () => {
     record(st, { type: 'wait', ms: 30_000 }, NOON);
     record(st, { type: 'wait', ms: 90_000 }, NOON + 1000);
     record(st, { type: 'turn', ms: 300_000 }, NOON + 2000);
-    assert.deepEqual(today(st, NOON), { day: '2026-11-30', waits: 2, waitMs: 120_000, longestWaitMs: 90_000, turns: 1, workMs: 300_000 });
+    assert.deepEqual(today(st, NOON), { day: '2026-11-30', closedWaits: 0, closedWaitMs: 0, unknownWaits: 0, waits: 2, waitMs: 120_000, longestWaitMs: 90_000, turns: 1, workMs: 300_000 });
     assert.equal(today(st, NOON + 24 * 3600_000).waits, 0, 'a new day starts at zero');
     assert.equal(record(st, { type: 'nonsense' }, NOON), false);
   });
@@ -40,7 +41,7 @@ describe('daily stats', () => {
     fs.writeFileSync(file, '{ not json');
     assert.deepEqual(loadStats(file).days, {});
     fs.writeFileSync(file, JSON.stringify({ days: { 'bad-key': {}, '2026-11-30': { waits: -3, turns: 'x', waitMs: 10 } } }));
-    assert.deepEqual(loadStats(file).days, { '2026-11-30': { waits: 0, waitMs: 10, longestWaitMs: 0, turns: 0, workMs: 0 } });
+    assert.deepEqual(loadStats(file).days, { '2026-11-30': { closedWaits: 0, closedWaitMs: 0, unknownWaits: 0, waits: 0, waitMs: 10, longestWaitMs: 0, turns: 0, workMs: 0 } });
   });
 
   it('keeps waiting by the hour it began and by project', () => {
@@ -82,7 +83,50 @@ describe('daily stats', () => {
     apply(st, { session: 's', event: 'PermissionRequest', tool: 'Bash' }, 1000, out);
     apply(st, { session: 's', event: 'PostToolUse', tool: 'Bash' }, 21_000, out);
     apply(st, { session: 's', event: 'Stop' }, 60_000, out);
-    assert.deepEqual(out, [{ type: 'wait', ms: 20_000, project: null }, { type: 'turn', ms: 60_000 }]);
+    assert.deepEqual(out, [{ type: 'wait', ms: null, since: 1000, closed: false, project: null }, { type: 'turn', ms: 60_000 }]);
+  });
+
+  it('subtracts execution from approval waits and keeps the original start hour', () => {
+    for (const result of ['PostToolUse', 'PostToolUseFailure']) {
+      const st = createState(), stats = createStats(), facts = [];
+      const raw = { session_id: 's', tool_name: 'Bash', tool_use_id: 'a', cwd: '/shop' };
+      apply(st, toEvent({ ...raw, hook_event_name: 'PermissionRequest' }), NOON - 1000, facts);
+      const finish = { ...raw, hook_event_name: result, duration_ms: 60_000 };
+      apply(st, toEvent({ ...finish, tool_use_id: 'other' }), NOON, facts);
+      assert.equal(facts.length, 0);
+      apply(st, toEvent(finish), NOON + 64_000, facts);
+      for (const f of facts) record(stats, f, NOON + 64_000);
+      const w = week(stats, NOON);
+      assert.equal(w.totals.waitMs, 5000);
+      assert.equal(w.hours[11], 5000);
+      assert.equal(w.totals.unknownWaits, 0);
+    }
+  });
+
+  it('keeps an approval with no runtime out of duration aggregates', () => {
+    for (const provider of ['claude', 'codex']) {
+      const st = createState(), stats = createStats(), facts = [];
+      const raw = { session_id: 's', tool_name: 'Bash' };
+      apply(st, toEvent({ ...raw, hook_event_name: 'PermissionRequest' }, provider), NOON, facts);
+      apply(st, toEvent({ ...raw, hook_event_name: 'PostToolUse' }, provider), NOON + 65_000, facts);
+      record(stats, facts[0], NOON + 65_000);
+      const t = week(stats, NOON).totals;
+      assert.deepEqual([t.waits, t.unknownWaits, t.waitMs, t.longestWaitMs], [1, 1, 0, 0]);
+    }
+  });
+
+  it('settles open parent and helper waits once, separately from response times', () => {
+    const st = createState(), stats = createStats(), facts = [];
+    const ev = (event, extra = {}) => ({ session: 's', event, ...extra });
+    apply(st, ev('PermissionRequest'), NOON, facts);
+    apply(st, ev('PermissionRequest', { agent: 'helper' }), NOON + 5000, facts);
+    apply(st, ev('SessionEnd'), NOON + 20_000, facts);
+    apply(st, ev('SessionEnd'), NOON + 21_000, facts);
+    for (const f of facts) record(stats, f, NOON + 20_000);
+    const file = path.join(tmp(), 'stats.json');
+    saveStats(file, stats);
+    const t = week(loadStats(file), NOON).totals;
+    assert.deepEqual([t.waits, t.closedWaits, t.closedWaitMs, t.waitMs], [2, 2, 35_000, 0]);
   });
 
   it('survives a server restart', async () => {
@@ -97,12 +141,17 @@ describe('daily stats', () => {
     await new Promise((r) => setTimeout(r, 30));
     await post(a, { session: 's', event: 'PostToolUse', tool: 'Bash' });
     await new Promise((r) => setTimeout(r, 30));
+    await post(a, { session: 's2', event: 'PermissionRequest' });
+    await post(a, { session: 's2', event: 'PermissionRequest', agent: 'h' });
+    await post(a, { session: 's2', event: 'SessionEnd' });
     await a.close(); // saves what's pending
     const b = await startServer(opts);
     try {
-      assert.equal(today(b.stats, Date.now()).waits, 1);
+      assert.equal(today(b.stats, Date.now()).waits, 3);
       const w = await (await fetch(`http://127.0.0.1:${b.port}/stats/week`)).json();
-      assert.equal(w.totals.waits, 1);
+      assert.equal(w.totals.waits, 3);
+      assert.equal(w.totals.unknownWaits, 1);
+      assert.equal(w.totals.closedWaits, 2);
       assert.equal(w.days.length, 7);
       const old = await (await fetch(`http://127.0.0.1:${b.port}/stats/week?until=${Date.now() - 8 * 24 * 3600_000}`)).json();
       assert.equal(old.totals.waits, 0, 'the week before: none of today\'s waits');

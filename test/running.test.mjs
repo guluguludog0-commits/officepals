@@ -81,11 +81,16 @@ describe('server: sessions that were already open, and ones that closed', () => 
     try {
       const id = `s-${process.pid}`;
       assert.equal(srv.state.sessions[id]?.title, 'Already open');
+      apply(srv.state, { session: id, event: 'PermissionRequest' }, Date.now() - 5000);
       fs.unlinkSync(path.join(dir, `${process.pid}.json`)); // the process exits
       srv.syncRunning();
       assert.ok(srv.state.sessions[id], 'one miss could be a file mid-write');
       srv.syncRunning();
       assert.equal(srv.state.sessions[id], undefined);
+      const day = Object.values(srv.stats.days)[0];
+      assert.equal(day.closedWaits, 1);
+      assert.ok(day.closedWaitMs >= 5000);
+      assert.equal(day.waitMs, 0);
     } finally {
       await srv.close();
     }

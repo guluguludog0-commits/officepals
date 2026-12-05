@@ -290,6 +290,8 @@ export function toEvent(raw, provider = 'claude') {
   if (typeof raw.agent_type === 'string') out.agentType = clip(raw.agent_type);
   if (typeof raw.tool_name === 'string') out.tool = raw.tool_name;
   if (typeof raw.tool_use_id === 'string') out.toolUseId = raw.tool_use_id;
+  if (provider === 'claude' && (event === 'PostToolUse' || event === 'PostToolUseFailure') &&
+      Number.isFinite(raw.duration_ms) && raw.duration_ms >= 0) out.executionMs = raw.duration_ms;
   if (typeof raw.notification_type === 'string') out.notification = raw.notification_type;
   if (typeof raw.source === 'string') out.source = raw.source;
   const project = base(raw.cwd);

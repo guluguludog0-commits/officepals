@@ -105,7 +105,9 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       misses.delete(id);
       titleReadAt.delete(id);
       registryName.delete(id);
-      delete state.sessions[id];
+      const facts = [];
+      apply(state, { session: id, event: 'SessionEnd' }, now, facts);
+      recordFacts(facts, now);
       changed = true;
       log(`session gone · ${s.project ?? id.slice(0, 8)}`);
     }
@@ -175,6 +177,13 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     });
   }
 
+  function recordFacts(facts, ts) {
+    if (!facts.length) return;
+    for (const fact of facts) record(stats, fact, ts);
+    broadcast(statsUpdate());
+    if (statsPath && !saveTimer) saveTimer = setTimeout(saveNow, SAVE_STATS_AFTER_MS);
+  }
+
   function receiveHook(req, res) {
     if (req.headers['x-officepals-token'] !== token) return void res.writeHead(401).end();
     let body = '';
@@ -194,10 +203,7 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       const facts = [];
       apply(state, ev, ts, facts);
       broadcast({ type: 'update', ts, event: ev, session: state.sessions[ev.session] ?? null });
-      if (facts.some((f) => record(stats, f, ts))) {
-        broadcast(statsUpdate());
-        if (statsPath && !saveTimer) saveTimer = setTimeout(saveNow, SAVE_STATS_AFTER_MS);
-      }
+      recordFacts(facts, ts);
       log(`${ev.event}${ev.tool ? ' ' + ev.tool : ''} · ${ev.project ?? ev.session.slice(0, 8)}`);
       if (ev.event === 'SessionEnd') {
         titleReadAt.delete(ev.session);

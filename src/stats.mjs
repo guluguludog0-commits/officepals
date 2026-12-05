@@ -16,7 +16,7 @@ export function dayKey(ts) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const emptyDay = () => ({ waits: 0, waitMs: 0, longestWaitMs: 0, turns: 0, workMs: 0 });
+const emptyDay = () => ({ waits: 0, waitMs: 0, unknownWaits: 0, closedWaits: 0, closedWaitMs: 0, longestWaitMs: 0, turns: 0, workMs: 0 });
 /** The day's extras: waiting by hour (24 × ms) and by project (name -> { waits, waitMs }). */
 const emptyExtra = () => ({ hours: Array(24).fill(0), projects: {} });
 /** Projects kept per day (the rest go under "…"). */
@@ -35,16 +35,24 @@ export function record(stats, fact, ts) {
   const ms = Math.max(0, Math.round(Number(fact.ms) || 0));
   if (fact.type === 'wait') {
     d.waits++;
-    d.waitMs += ms;
-    d.longestWaitMs = Math.max(d.longestWaitMs, ms);
+    if (fact.closed) {
+      d.closedWaits++;
+      d.closedWaitMs += ms;
+    } else if (fact.ms === null) {
+      d.unknownWaits++;
+    } else {
+      d.waitMs += ms;
+      d.longestWaitMs = Math.max(d.longestWaitMs, ms);
+    }
     // when it began (its own hour, even if it ran on past it) and whose it was
     const x = (stats.extra[key] ??= emptyExtra());
-    x.hours[new Date(ts - ms).getHours()] += ms;
+    const timedMs = fact.closed ? 0 : ms;
+    x.hours[new Date(fact.since ?? ts - ms).getHours()] += timedMs;
     let name = typeof fact.project === 'string' && fact.project ? fact.project.slice(0, 60) : OTHER;
     if (!(name in x.projects) && Object.keys(x.projects).filter((k) => k !== OTHER).length >= MAX_PROJECTS) name = OTHER; // ("…" not counted)
     const p = (x.projects[name] ??= { waits: 0, waitMs: 0 });
     p.waits++;
-    p.waitMs += ms;
+    p.waitMs += timedMs;
   } else {
     d.turns++;
     d.workMs += ms;
@@ -71,7 +79,16 @@ export function week(stats, ts) {
     const t = { ...emptyDay(), hours: Array(24).fill(0), projects: {} };
     for (const k of keys) {
       const d = stats.days[k];
-      if (d) { t.waits += d.waits; t.waitMs += d.waitMs; t.turns += d.turns; t.workMs += d.workMs; t.longestWaitMs = Math.max(t.longestWaitMs, d.longestWaitMs); }
+      if (d) {
+        t.waits += d.waits;
+        t.waitMs += d.waitMs;
+        t.unknownWaits += d.unknownWaits ?? 0;
+        t.closedWaits += d.closedWaits ?? 0;
+        t.closedWaitMs += d.closedWaitMs ?? 0;
+        t.turns += d.turns;
+        t.workMs += d.workMs;
+        t.longestWaitMs = Math.max(t.longestWaitMs, d.longestWaitMs);
+      }
       const x = stats.extra[k];
       if (!x) continue;
       x.hours.forEach((ms, h) => (t.hours[h] += ms));
@@ -124,6 +141,6 @@ export function loadStats(file) {
 export function saveStats(file, stats) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ version: 2, days: stats.days, extra: stats.extra }, null, 2) + '\n', { mode: 0o600 });
+  fs.writeFileSync(tmp, JSON.stringify({ version: 3, days: stats.days, extra: stats.extra }, null, 2) + '\n', { mode: 0o600 });
   fs.renameSync(tmp, file);
 }

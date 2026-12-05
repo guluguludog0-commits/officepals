@@ -113,10 +113,10 @@ const params = new URLSearchParams(location.search);
 const LANG = (params.get('lang') || localStorage.getItem('officepals-lang') || navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 const T = {
   zh: {
-    title: '本周', heroK: '这周 Agent 干等了你', none: '这周还没有人等过你 🎉',
-    heroSub: (n, avg, max) => `${n} 次 · 平均 ${avg} 才回应 · 最长 ${max}`,
+    title: '本周', heroK: '本周可计时的等待', none: '这周还没有人等过你 🎉',
+    heroSub: (n, avg, max) => `可计时 ${n} 次 · 平均 ${avg} · 最长 ${max}`,
+    unknown: (n) => `时长未知 ${n} 次`, closed: (n, d) => `等待中关闭 ${n} 次（观察到 ${d}）`,
     less: (d) => `比上周少 ${d} ↓`, more: (d) => `比上周多 ${d} ↑`, same: '和上周差不多', first: '第一周，还没有上周可比',
-    share: (w, p) => `它们这周一共干活 <b>${w}</b>，其中 <b>${p}</b> 的时间是卡在你这里。`,
     peak: (h) => `最容易在 <b>${h}</b> 卡住`, top: (p) => `<b>${p}</b> 等你最久`,
     daysH: '每天干等多久', daysNote: '柱子：那天 Agent 等你的总时长；悬停看次数和完成了几轮',
     hoursH: '哪个钟点最容易卡住', hoursNote: '按开始等你的时间，一格一小时，越深等得越久',
@@ -124,16 +124,16 @@ const T = {
     noProj: '这周还没有按项目记下的等待（本版本起开始记录）', noHours: '这周还没有按钟点记下的等待（本版本起开始记录）',
     tableS: '查看数据表', tDay: '日期', tWait: '干等', tTimes: '次数', tTurns: '完成轮数', tWork: '干活',
     times: (n) => `${n} 次`, turns: (n) => `${n} 轮`, waited: '干等',
-    foot: '只记数字和文件夹名，存在你电脑上的 ~/.officepals/stats.json，不含代码和对话。',
+    foot: '等待按 Agent 分别累计，归入结束当天。授权等待按请求至工具完成的间隔扣除执行耗时估算；缺少执行耗时只计次数。关闭时仍挂起的区间单列。旧版记录沿用原口径。只记数字和文件夹名，存在你电脑上的 ~/.officepals/stats.json，不含代码和对话。',
     off: '连不上本地服务：打开 officepals 后再看。',
     week: ['日', '一', '二', '三', '四', '五', '六'], today: '今天',
     s: (n) => `${n} 秒`, m: (n) => `${n} 分`, h: (h, m) => (m ? `${h} 小时 ${m} 分` : `${h} 小时`),
   },
   en: {
-    title: 'This week', heroK: 'Your agents were kept waiting on you', none: 'Nobody waited on you this week 🎉',
-    heroSub: (n, avg, max) => `${n}× · ${avg} to answer on average · longest ${max}`,
+    title: 'This week', heroK: 'Timed waits this week', none: 'Nobody waited on you this week 🎉',
+    heroSub: (n, avg, max) => `${n} timed · average ${avg} · longest ${max}`,
+    unknown: (n) => `${n} of unknown duration`, closed: (n, d) => `${n} open at close (${d} observed)`,
     less: (d) => `${d} less than last week ↓`, more: (d) => `${d} more than last week ↑`, same: 'about the same as last week', first: 'first week: nothing to compare yet',
-    share: (w, p) => `They worked <b>${w}</b> this week; <b>${p}</b> of it was spent stuck on you.`,
     peak: (h) => `you hold them up most around <b>${h}</b>`, top: (p) => `<b>${p}</b> waited longest`,
     daysH: 'Kept waiting, day by day', daysNote: 'Each column: how long agents waited on you that day; hover for counts and turns',
     hoursH: 'When they get stuck', hoursNote: 'By the hour a wait began; the darker, the longer',
@@ -141,7 +141,7 @@ const T = {
     noProj: 'No waits by project yet this week (recorded from this version on)', noHours: 'No waits by hour yet this week (recorded from this version on)',
     tableS: 'Show the numbers', tDay: 'Day', tWait: 'Waiting', tTimes: 'Times', tTurns: 'Turns', tWork: 'Worked',
     times: (n) => `${n}×`, turns: (n) => `${n} turn${n === 1 ? '' : 's'}`, waited: 'waiting',
-    foot: 'Numbers and folder names only, kept on your computer in ~/.officepals/stats.json. No code, no conversations.',
+    foot: 'Waits are added per agent on the day they end. Approval time is estimated by subtracting tool runtime from the request-to-result interval. Missing runtimes count as untimed. Intervals still open at closure are shown separately. Older records retain their original timing. Numbers and folder names only, kept on your computer in ~/.officepals/stats.json. No code, no conversations.',
     off: "Can't reach the local server: open officepals, then look again.",
     week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], today: 'Today',
     s: (n) => `${n}s`, m: (n) => `${n} min`, h: (h, m) => (m ? `${h} h ${m} min` : `${h} h`),
@@ -156,7 +156,6 @@ function dur(ms) {
   const m = Math.round(s / 60);
   return m < 60 ? T.m(m) : T.h(Math.floor(m / 60), m % 60);
 }
-const pct = (x) => `${Math.round(x * 100)}%`;
 const dayOf = (key) => new Date(`${key}T12:00:00`);
 const dayLabel = (key, i) => (i === 6 ? T.today : LANG === 'zh' ? `周${T.week[dayOf(key).getDay()]}` : T.week[dayOf(key).getDay()]);
 const hourLabel = (h) => (LANG === 'zh' ? `${h}–${h + 1} 点` : `${h}:00–${h + 1}:00`);
@@ -185,23 +184,29 @@ function render(w) {
   const t = w.totals;
   // the headline
   $('hero-k').textContent = T.heroK;
-  $('hero-v').textContent = t.waits ? dur(t.waitMs) : '0';
-  $('hero-sub').textContent = t.waits ? T.heroSub(t.waits, dur(t.waitMs / t.waits), dur(t.longestWaitMs)) : T.none;
+  const unknown = t.unknownWaits ?? 0, closed = t.closedWaits ?? 0;
+  const timed = t.waits - unknown - closed;
+  $('hero-v').textContent = timed ? dur(t.waitMs) : t.waits ? '—' : '0';
+  const summary = [];
+  if (timed) summary.push(T.heroSub(timed, dur(t.waitMs / timed), dur(t.longestWaitMs)));
+  if (unknown) summary.push(T.unknown(unknown));
+  if (closed) summary.push(T.closed(closed, dur(t.closedWaitMs)));
+  $('hero-sub').textContent = summary.join(' · ') || T.none;
   const delta = $('delta');
   const hadBefore = w.before.waits || w.before.turns;
   const diff = t.waitMs - w.before.waitMs;
-  delta.hidden = false;
+  const previousTimed = w.before.waits - (w.before.unknownWaits ?? 0) - (w.before.closedWaits ?? 0);
+  delta.hidden = !timed || (hadBefore && !previousTimed);
   delta.className = 'delta';
   if (!hadBefore) delta.textContent = T.first;
   else if (Math.abs(diff) < 60_000) delta.textContent = T.same;
   else { delta.textContent = diff < 0 ? T.less(dur(-diff)) : T.more(dur(diff)); delta.classList.add(diff < 0 ? 'good' : 'bad'); }
   // what it means
   const bits = [];
-  if (t.workMs > 0 && t.waitMs > 0) bits.push(T.share(dur(t.workMs), pct(Math.min(1, t.waitMs / t.workMs))));
   const peakH = w.hours.indexOf(Math.max(...w.hours));
   const more = [];
   if (w.hours[peakH] > 0) more.push(T.peak(hourLabel(peakH)));
-  if (w.projects[0] && w.projects[0].name !== '…') more.push(T.top(escape(w.projects[0].name)));
+  if (w.projects[0]?.waitMs > 0 && w.projects[0].name !== '…') more.push(T.top(escape(w.projects[0].name)));
   if (more.length) bits.push((LANG === 'zh' ? more.join('，') + '。' : more.join('; ').replace(/^./, (c) => c.toUpperCase()) + '.'));
   $('insight').innerHTML = bits.join(' ');
 
@@ -246,7 +251,7 @@ function render(w) {
   // the projects: horizontal bars from one baseline, top five
   $('proj-h').textContent = T.projH; $('proj-note').textContent = T.projNote;
   const pj = $('proj'); pj.replaceChildren();
-  const ps = w.projects.slice(0, 5), pmax = ps[0]?.waitMs || 1;
+  const ps = w.projects.filter((p) => p.waitMs > 0).slice(0, 5), pmax = ps[0]?.waitMs || 1;
   if (!ps.length) { const e = document.createElement('div'); e.className = 'empty'; e.style.gridColumn = '1 / -1'; e.textContent = T.noProj; pj.append(e); }
   for (const p of ps) {
     const name = document.createElement('div'); name.className = 'name'; name.textContent = p.name; name.title = p.name;

@@ -143,19 +143,26 @@ function countTool(s, ev) {
 // Facts for the daily stats (see apply's `facts`).
 let facts = null;
 
-/** A wait is over (answered or abandoned): add it to the session's tally. */
-function endWait(s, w, ts) {
-  if (!w.waiting) return;
-  const ms = Math.max(0, ts - w.waiting.since);
+/** A tool result can arrive long after approval. Only subtract a known runtime;
+ * an unresolved prompt at shutdown has its own observed interval. */
+function endWait(s, w, ts, { closed = false, executionMs } = {}) {
+  if (!w?.waiting) return;
+  const { since, kind } = w.waiting;
+  const elapsed = Math.max(0, ts - since);
+  let ms = elapsed;
+  if (!closed && kind === 'permission') {
+    ms = Number.isFinite(executionMs) && executionMs >= 0 ? Math.max(0, elapsed - executionMs) : null;
+  }
   s.waits.count++;
-  s.waits.ms += ms;
-  facts?.push({ type: 'wait', ms, project: s.project ?? null });
+  if (!closed && ms !== null) s.waits.ms += ms;
+  facts?.push({ type: 'wait', ms, since, closed, project: s.project ?? null });
   w.waiting = null;
 }
 
 function wait(w, kind, ev, ts) {
   if (!w.waiting) {
     w.waiting = { kind, tool: ev.tool ?? w.tool, label: ev.label ?? w.label, cmd: ev.cmd ?? null, risk: ev.risk ?? null, since: ts };
+    if (ev.toolUseId) w.waiting.toolUseId = ev.toolUseId;
   }
 }
 
@@ -176,7 +183,11 @@ function applyEvent(state, ev, ts) {
   if (!ev || typeof ev.session !== 'string' || typeof ev.event !== 'string') return state;
 
   if (ev.event === 'SessionEnd') {
-    delete state.sessions[ev.session];
+    const s = state.sessions[ev.session];
+    if (s) {
+      for (const w of [s, ...Object.values(s.subagents)]) endWait(s, w, ts, { closed: true });
+      delete state.sessions[ev.session];
+    }
     return state;
   }
 
@@ -202,7 +213,7 @@ function applyEvent(state, ev, ts) {
 
     case 'PreToolUse': {
       const w = target(s, ev, ts);
-      endWait(s, w, ts); // moving on means whatever it waited for was answered
+      if (!w.waiting?.toolUseId || !ev.toolUseId || w.waiting.toolUseId === ev.toolUseId) endWait(s, w, ts);
       countTool(s, ev);
       w.tool = ev.tool ?? null;
       w.label = ev.label ?? null;
@@ -226,7 +237,9 @@ function applyEvent(state, ev, ts) {
     case 'PostToolUse':
     case 'PostToolUseFailure': {
       const w = target(s, ev, ts);
-      endWait(s, w, ts);
+      if (w.waiting?.toolUseId && ev.toolUseId && w.waiting.toolUseId !== ev.toolUseId) break;
+      if (w.waiting?.tool && ev.tool && w.waiting.tool !== ev.tool) break;
+      endWait(s, w, ts, ev);
       w.tool = null;
       w.cmd = null;
       break;
@@ -237,7 +250,10 @@ function applyEvent(state, ev, ts) {
       break;
 
     case 'SubagentStop':
-      if (ev.agent) delete s.subagents[ev.agent];
+      if (ev.agent) {
+        endWait(s, s.subagents[ev.agent], ts, { closed: true });
+        delete s.subagents[ev.agent];
+      }
       break;
 
     case 'Stop':

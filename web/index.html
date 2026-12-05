@@ -423,7 +423,7 @@ const STRINGS = {
       ],
     },
     card: { turn: '这一轮', lastTurn: '上一轮用时', steps: '待办进度', waited: '等过你', onDuty: '在岗', tools: '这一轮用过的工具',
-      noTools: '这一轮还没用过工具', times: (n, d) => `${n} 次 · 共 ${d}`, never: '还没等过', none: '—', close: '关闭（Esc）',
+      noTools: '这一轮还没用过工具', times: (n, d) => `${n} 次 · 可计时合计 ${d}`, never: '还没等过', none: '—', close: '关闭（Esc）',
       waitingNow: (what, d) => `⏳ ${what} · 已等 ${d}` },
     hours: (h, m) => `${h}小时${m ? m + '分' : ''}`,
     statSub: (n, d) => `${n} 次 · 最长 ${d}`,
@@ -487,7 +487,7 @@ const STRINGS = {
     idleActs: { sip: '☕ 喝杯咖啡，等你的下一个指令', lounge: '🛋 窝在沙发上玩手机', stretch: '🙆 在窗边伸个懒腰', chat: '💬 和同事闲聊', phone: '📱 摸鱼玩手机，等你的下一个指令', game: '🎮 偷偷打游戏，等你的下一个指令' }, boardCols: ['待办', '进行中', '已完成'],
     testPass: (n) => `🧪 ${n} 的测试通过了 ✓`, testFail: (n) => `🧪 ${n} 的测试没通过 ✗`,
     secs: (s) => `${s}秒`, mins: (m, s) => `${m}分${s ? s + '秒' : ''}`,
-    weekTitle: '📊 上周小结', weekBody: (w, n, d) => `Agent 干等了你 ${w}（${n} 次）${d}。点开看是哪几天、哪个钟点`,
+    weekTitle: '📊 上周小结', weekBody: (w, n, d) => `记录到 ${n} 次等待，可计时部分共 ${w}${d}。点开看是哪几天、哪个钟点`,
     weekReportLess: (d) => `，比前一周少 ${d}`, weekReportMore: (d) => `，比前一周多 ${d}`,
     doneTitle: (n) => `${n} 干完了 ✅`, doneBody: (d) => `用时 ${d}`, doneLog: (n, d) => `✅ ${n} 干完了（用时 ${d}）`,
     justArrived: '刚到岗', thinking: '💭 思考中', newTask: '📝 接到新任务', idle: '☕ 等你的下一个指令', cheer: '🎉 好嘞，继续干活',
@@ -563,7 +563,7 @@ const STRINGS = {
       ],
     },
     card: { turn: 'This turn', lastTurn: 'Last turn took', steps: 'To-do progress', waited: 'Waited on you', onDuty: 'On duty', tools: 'Tools used this turn',
-      noTools: 'No tools yet this turn', times: (n, d) => `${n}× · ${d} in all`, never: 'Never yet', none: '—', close: 'Close (Esc)',
+      noTools: 'No tools yet this turn', times: (n, d) => `${n}× · ${d} timed`, never: 'Never yet', none: '—', close: 'Close (Esc)',
       waitingNow: (what, d) => `⏳ ${what} · waiting ${d}` },
     hours: (h, m) => `${h}h${m ? ' ' + m + 'm' : ''}`,
     statSub: (n, d) => `${n}× · longest ${d}`,
@@ -627,7 +627,7 @@ const STRINGS = {
     idleActs: { sip: '☕ Coffee, waiting for your next prompt', lounge: '🛋 On its phone on the sofa', stretch: '🙆 Stretching by the window', chat: '💬 Chatting with a coworker', phone: '📱 On its phone, waiting for your next prompt', game: '🎮 Sneaking a game, waiting for your next prompt' }, boardCols: ['To do', 'Doing', 'Done'],
     testPass: (n) => `🧪 ${n}'s tests passed ✓`, testFail: (n) => `🧪 ${n}'s tests failed ✗`,
     secs: (s) => `${s}s`, mins: (m, s) => `${m}m${s ? ' ' + s + 's' : ''}`,
-    weekTitle: '📊 Last week', weekBody: (w, n, d) => `Your agents waited on you ${w} (${n}×)${d}. Open it to see which days and hours`,
+    weekTitle: '📊 Last week', weekBody: (w, n, d) => `${n} waits recorded, totaling ${w} for timed waits${d}. Open it to see which days and hours`,
     weekReportLess: (d) => `, ${d} less than the week before`, weekReportMore: (d) => `, ${d} more than the week before`,
     doneTitle: (n) => `${n} is done ✅`, doneBody: (d) => `Took ${d}`, doneLog: (n, d) => `✅ ${n} finished (took ${d})`,
     justArrived: 'Just arrived', thinking: '💭 Thinking', newTask: '📝 New task', idle: '☕ Waiting for your next prompt', cheer: '🎉 Thanks! Back to work',
@@ -2133,6 +2133,7 @@ function span(sec) {
 }
 
 /** Today's numbers from the server (live mode); the demo counts its own. */
+const timedCount = (day) => day.waits - (day.unknownWaits ?? 0) - (day.closedWaits ?? 0);
 const statsToday = { live: false, waits: 0, waitMs: 0, longestWaitMs: 0, turns: 0, workMs: 0 };
 const css = (c) => '#' + new THREE.Color(c).getHexString();
 
@@ -2959,17 +2960,19 @@ function renderApprovals(force) {
   const working = agents.filter((a) => !a.wait && !a.idling && !a.exiting).length;
   pipChip.textContent = T.pipChip(waiting.length, working, agents.length);
   pipChip.classList.toggle('alert', waiting.length > 0);
-  // Kept waiting today: the server's tally (it survives reloads) plus the waits under way.
+  // Kept waiting today: the server's tally (it survives reloads) for settled waits.
   const ongoing = waiting.reduce((n, a) => n + a.wait.sec, 0);
-  const kept = (statsToday.live ? statsToday.waitMs / 1000 : totalWaitSec) + ongoing;
-  document.getElementById('s-total').textContent = span(kept);
-  const sub = statsToday.live && (statsToday.waits || waiting.length)
-    ? T.statSub(statsToday.waits + waiting.length, fmt(Math.max(statsToday.longestWaitMs / 1000, ...waiting.map((a) => a.wait.sec))))
+  const kept = statsToday.live ? statsToday.waitMs / 1000 : totalWaitSec + ongoing;
+  const settled = statsToday.live && statsToday.waits > 0;
+  const displayTime = settled && !timedCount(statsToday) ? '—' : span(kept);
+  document.getElementById('s-total').textContent = displayTime;
+  const sub = statsToday.live && statsToday.waits
+    ? T.statSub(statsToday.waits, timedCount(statsToday) ? fmt(statsToday.longestWaitMs / 1000) : '—')
     : '';
   document.getElementById('s-total-sub').textContent = sub;
   document.querySelector('#s-total-tile .more').hidden = !statsToday.live; // (the week page needs the live server)
   document.getElementById('s-total-tile').title = statsToday.live
-    ? T.statTip(statsToday.turns, span(statsToday.workMs / 1000)).replace('{w}', span(kept))
+    ? T.statTip(statsToday.turns, span(statsToday.workMs / 1000)).replace('{w}', displayTime)
     : '';
 }
 // This week: the "kept waiting" tile opens web/week.html over the office (Esc, ×
@@ -3003,8 +3006,8 @@ async function weeklyReport() {
     localStorage.setItem(WEEK_SENT_KEY, key);
     if (!w.totals?.waits) return;
     const diff = w.totals.waitMs - w.before.waitMs;
-    const d = !(w.before.waits || w.before.turns) || Math.abs(diff) < 60_000 ? '' : diff < 0 ? T.weekReportLess(span(-diff / 1000)) : T.weekReportMore(span(diff / 1000));
-    const body = T.weekBody(span(w.totals.waitMs / 1000), w.totals.waits, d);
+    const d = (!timedCount(w.before) || !timedCount(w.totals)) || Math.abs(diff) < 60_000 ? '' : diff < 0 ? T.weekReportLess(span(-diff / 1000)) : T.weekReportMore(span(diff / 1000));
+    const body = T.weekBody(timedCount(w.totals) ? span(w.totals.waitMs / 1000) : '—', w.totals.waits, d);
     if (IN_APP) toApp({ type: 'notify', title: T.weekTitle, body, tag: `week-${key}` });
     else if (canNotify && Notification.permission === 'granted') {
       const n = new Notification(T.weekTitle, { body, tag: `week-${key}` });

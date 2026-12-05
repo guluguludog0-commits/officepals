@@ -21,7 +21,7 @@ describe('state: what the coworker card shows', () => {
   it('tallies how often and how long it waited on you', () => {
     const st = createState();
     apply(st, ev('PermissionRequest', { tool: 'Bash' }), 1000);
-    apply(st, ev('PostToolUse', { tool: 'Bash' }), 31_000);           // approved after 30 s
+    apply(st, ev('PostToolUse', { tool: 'Bash', executionMs: 0 }), 31_000);           // approved after 30 s
     apply(st, ev('PreToolUse', { tool: 'AskUserQuestion' }), 40_000);
     apply(st, ev('UserPromptSubmit'), 50_000);                        // you typed instead: still a wait
     assert.deepEqual(st.sessions.s.waits, { count: 2, ms: 40_000 });
@@ -31,6 +31,6 @@ describe('state: what the coworker card shows', () => {
     const st = createState();
     apply(st, ev('PermissionRequest', { agent: 'h1', tool: 'Bash' }), 0);
     apply(st, ev('PreToolUse', { agent: 'h1', tool: 'Read' }), 5000);
-    assert.deepEqual(st.sessions.s.waits, { count: 1, ms: 5000 });
+    assert.deepEqual(st.sessions.s.waits, { count: 1, ms: 0 });
   });
 });

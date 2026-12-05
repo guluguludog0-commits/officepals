@@ -28,7 +28,7 @@ officepals turns that into a glance. A small window in the corner of your screen
 
 ### What it's worth
 
-1. **Agents stop waiting on you unnoticed.** Every minute an agent waits on you is wasted. Whoever is waiting walks to your desk and gets more and more impatient, in plain sight, without another chime: Claude's desktop app and Codex already notify you, so officepals only sounds for sessions nothing else tells you about (Claude Code in a terminal or an editor). "Kept waiting today" puts a number on it; the week page shows which days, hours and projects it piles up on, and every Monday one notification sums up the week before.
+1. **Agents stop waiting on you unnoticed.** Whoever is waiting walks to your desk and gets more and more impatient, in plain sight, without another chime: Claude's desktop app and Codex already notify you, so officepals only sounds for sessions nothing else tells you about (Claude Code in a terminal or an editor). "Kept waiting today" adds up timed waits; the week page shows which days, hours and projects it piles up on, and every Monday one notification sums up the week before.
 2. **You know what kind of work each one is on** — testing, committing, installing, editing — from where it stands, not from reading logs.
 3. **Made for running several agents at once**, the way AI coding is heading: Claude Code and Codex, in the terminal and in their apps, side by side in one place. Each app's badge only knows its own sessions; the office shows all of them, and what each one is on.
 4. **Private.** It runs on your computer and sees only labels like "which tool, what kind of work". Your code, your commands and your conversations never leave it.
@@ -126,6 +126,8 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 - **English and 中文** — follows your browser; the button by the status badge switches it.
 - **Light on your laptop** — it draws less when nothing moves and nothing at all when hidden; works offline.
 
+Approval waits are estimated from the request-to-result interval minus tool execution time when the host reports it. Other approval waits count as duration unknown. The week page shows intervals still open at session or helper closure separately. Parallel agents accumulate time independently. Older totals keep their original timing.
+
 ### Privacy
 
 Everything stays on your computer. The hook relay sends a server on `127.0.0.1` only what the office shows:
@@ -197,7 +199,7 @@ officepals 把这件事变成"扫一眼"：桌面角落一个小窗，谁在忙�
 
 ### 它的价值
 
-1. **不让 Agent 白等你**：Agent 干等你的每一分钟都是浪费。等你的同事会走到你的工位旁，越等越着急，一直摆在你眼前，但不会再多响一声：Claude 桌面端和 Codex 自己已经会通知你，officepals 只给没人提醒你的会话（终端、编辑器里跑的 Claude Code）出声。"今日干等"把浪费了多少时间直接算出来；本周统计页能看出是哪几天、哪个钟点、哪个项目最容易卡在你这里，每周一还会推一条上周小结。
+1. **不让 Agent 白等你**：等你的同事会走到你的工位旁，越等越着急，一直摆在你眼前，但不会再多响一声：Claude 桌面端和 Codex 自己已经会通知你，officepals 只给没人提醒你的会话（终端、编辑器里跑的 Claude Code）出声。“今日干等”汇总可计时的等待；本周统计页能看出是哪几天、哪个钟点、哪个项目最容易卡在你这里，每周一还会推一条上周小结。
 2. **随时知道每个会话在干哪一类活**：跑测试、提交代码、装依赖、改代码，看它站在哪就知道，不用读日志。
 3. **为"一个人同时管好几个 Agent"而做**：这是 AI 编程现在的方向；Claude Code 和 Codex、终端里的和应用里的，都汇总在一个地方。每个应用的角标只管自己的会话，办公室能一眼看全所有会话，以及每个都在干什么。
 4. **隐私友好**：全在你的电脑上运行，只用"在用什么工具、哪一类活"这样的标签。你的代码、命令内容和对话都不会离开电脑。
@@ -294,6 +296,8 @@ OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 - **昼夜变化**：跟着办公室墙上的钟（24 分钟一整天）或你电脑的时间；夜里也不压抑。
 - **中英文界面**：默认跟随浏览器，左上角按钮可以切换。
 - **不费电**：画面不动时降低帧率，看不见时完全不画；断网也能用。
+
+宿主提供工具执行耗时时，授权等待按请求到结果的间隔减去执行耗时估算。其余授权等待只计次数，时长未知。周报单列会话或子 Agent 关闭时仍挂起的次数和观察时长。并行 Agent 分别累计，旧版汇总保留原口径。
 
 ### 隐私
 
