@@ -14,6 +14,8 @@ before(async () => {
   process.env.OFFICEPALS_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-home-'));
   // An empty session list, so the real one on this machine stays out of the tests.
   process.env.OFFICEPALS_CLAUDE_SESSIONS = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-sessions-'));
+  process.env.OFFICEPALS_CLAUDE_SETTINGS = path.join(process.env.OFFICEPALS_HOME, 'settings.json');
+  process.env.OFFICEPALS_CODEX_HOOKS = path.join(process.env.OFFICEPALS_HOME, 'hooks.json');
   srv = await startServer({ port: 0, webDir });
 });
 after(() => srv.close());
@@ -35,6 +37,23 @@ describe('server', () => {
     const s = JSON.parse(fs.readFileSync(path.join(process.env.OFFICEPALS_HOME, 'server.json'), 'utf-8'));
     assert.equal(s.port, srv.port);
     assert.equal(s.token, srv.token);
+  });
+
+  it('reports configuration and the most recent authenticated session event after a session closes', async () => {
+    const check = async () => JSON.parse((await request({ path: '/diagnostics' })).data);
+    const headers = { 'x-officepals-token': srv.token };
+    const end = JSON.stringify({ event: 'SessionEnd', session: 'closing' });
+    const initial = { claude: 'missing', codex: 'missing', lastEventAt: null };
+    assert.deepEqual(await check(), initial);
+    await request({ method: 'POST', path: '/hooks', body: end });
+    await request({ method: 'POST', path: '/hooks', headers, body: 'null' });
+    assert.deepEqual(await check(), initial);
+    const before = Date.now();
+    await request({ method: 'POST', path: '/hooks', headers, body: end });
+    const result = await check();
+    assert.ok(result.lastEventAt >= before && result.lastEventAt <= Date.now());
+    assert.deepEqual(await check(), result);
+    assert.equal(srv.state.sessions.closing, undefined);
   });
 
   it('accepts hook events with the token and updates state', async () => {

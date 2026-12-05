@@ -186,6 +186,33 @@ export function areHooksInstalled(file = claudeSettingsPath(), script = hookScri
   );
 }
 
+/** Read the on-disk setup without installing, migrating or trusting hooks. */
+export function hookSetup(provider, file = fileFor(provider), script = hookScriptPath()) {
+  let settings;
+  try {
+    settings = readSettings(file);
+  } catch {
+    return 'invalid';
+  }
+  if (settings.disableAllHooks === true) return 'disabled';
+  const events = EVENTS[provider];
+  let count = 0;
+  for (const event of events) {
+    const groups = settings.hooks?.[event] ?? [];
+    if (!Array.isArray(groups)) return 'invalid';
+    if (groups.some(g => Array.isArray(g?.hooks) && g.hooks.some(h => h?.type === 'command' && isOurs(h, script, provider)))) count++;
+  }
+  if (!count) return 'missing';
+  if (count < events.length) return 'partial';
+  try {
+    fs.accessSync(script, fs.constants.R_OK);
+    if (!IS_WIN(process.platform)) fs.accessSync(launcherFor(script), fs.constants.X_OK);
+  } catch {
+    return 'partial';
+  }
+  return 'configured';
+}
+
 export function installHooks({ provider = 'claude', file = fileFor(provider), script = hookScriptPath(), node = null } = {}) {
   const events = EVENTS[provider];
   const data = readSettings(file);

@@ -69,6 +69,7 @@
   #title > button, #title > .badge, #title #gear, #gear-wrap {
     display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 23px; line-height: 1; vertical-align: middle;
   }
+  #title > button[hidden] { display: none; }
   body.mini #postcard, body.pip #postcard { display: none; }
   #gear-wrap { height: auto; margin-top: 10px; }
   #title #gear { margin-top: 0; }
@@ -270,18 +271,21 @@
 
   #title .badge.live { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.3); }
   #title .badge.down { color: var(--red); border-color: rgba(229, 72, 77, 0.3); }
-  #empty { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; max-width: 420px; }
+  #empty { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; width: min(420px, 92vw); max-height: 84vh; overflow: auto; pointer-events: auto; }
   #empty-close { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 20px; cursor: pointer; pointer-events: auto; }
   #empty-close:hover, #empty-close:focus-visible { background: rgba(120, 100, 160, 0.12); }
   #empty b { font-size: 16px; }
   #empty p { margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.6; }
-  #preview-button, #office-preview button {
+  #simulate-office, #preview-button, #office-preview button {
     margin-top: 10px; border: 0; border-radius: 8px; padding: 7px 12px;
     background: #6953bd; color: white; font: inherit; cursor: pointer; pointer-events: auto;
   }
   #office-preview::backdrop { background: rgba(37, 28, 59, 0.55); }
   #office-preview { margin: auto; max-width: 88vw; border: 0; border-radius: 12px; padding: 12px; }
   #office-preview img { display: block; max-width: 80vw; max-height: 70vh; }
+  #empty dl { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 13px; text-align: left; }
+  #empty dd { margin: 0; text-align: right; }
+  #empty h2 { margin-top: 12px; }
   #empty .hint { font-size: 12px; }
   #empty code { font-family: var(--mono); font-size: 11.5px; background: rgba(255, 255, 255, 0.7); padding: 1px 6px; border-radius: 6px; }
   .req .go { grid-column: 2; grid-row: 1 / span 3; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -333,6 +337,7 @@
   <h1><span data-t="brand"></span> <span class="dot">·</span> officepals</h1>
   <p data-t="subtitle"></p>
   <span class="badge" id="mode-badge" data-t="connecting"></span>
+  <button id="return-live" data-t="returnLive" hidden></button>
   <button id="lang-toggle" title="Language / 语言"></button>
   <button id="alert-toggle"></button>
   <button id="time-toggle"></button>
@@ -361,7 +366,15 @@
   <button id="empty-close" type="button">×</button>
   <b data-t="emptyTitle"></b>
   <p data-t="emptyBody"></p>
-  <p class="hint" data-t="emptyHint"></p>
+  <h2 data-t="checkTitle"></h2>
+  <dl>
+    <dt data-t="checkService"></dt><dd id="check-service"></dd>
+    <dt data-t="claudeHooks"></dt><dd id="check-claude"></dd>
+    <dt data-t="codexHooks"></dt><dd id="check-codex"></dd>
+    <dt data-t="checkEvent"></dt><dd id="check-event"></dd>
+  </dl>
+  <p class="hint" id="check-hint"></p>
+  <button id="simulate-office" data-t="simulateOffice"></button>
   <button id="preview-button" data-t="previewDemo"></button>
 </div>
 
@@ -392,7 +405,11 @@ const STRINGS = {
     connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
     statRun: '在岗', statWait: '等你中', statTotal: '今日干等', weekMore: '本周统计 ›',
     logTitle: '办公室动态', approvalsTitle: '等你处理',
-    previewDemo: '看三会话实录', previewBack: '回到实时办公室', previewAlt: '一个会话等待批准，点击 Dock 切回终端，其余两个会话继续工作。', emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。', emptyHint: '还没看到会话？在 OfficePals 菜单中添加 hooks，再开始一段对话。Codex 用户还需要信任这些 hooks。',
+    simulateOffice: '模拟办公', returnLive: '返回实时办公室',
+    previewDemo: '看三会话实录', previewBack: '回到实时办公室', previewAlt: '一个会话等待批准，点击 Dock 切回终端，其余两个会话继续工作。', emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。',
+    checkTitle: '接入自检', checkService: '本地服务', claudeHooks: 'Claude Code hooks（钩子）', codexHooks: 'Codex hooks（钩子）', checkEvent: '最近会话事件',
+    check: { online: '已连接', offline: '已断开，重连中', pending: '检查中…', unknown: '暂时无法检查', configured: '已配置', missing: '未配置', partial: '配置不完整', invalid: '无法读取配置', disabled: '钩子已停用', none: '本次服务启动后尚未收到' },
+    checkHelp: { offline: '请重新打开 OfficePals，本页会自动重连。', retry: '稍后会自动重查；若持续失败，请重新打开 OfficePals。', install: '需要接入的工具若缺少钩子，请在 OfficePals 菜单中选择「添加 hooks」。', invalid: '请检查对应工具的钩子配置文件能否读取，以及 JSON 格式是否正确。', disabled: '请在对应工具的设置中启用钩子。', trust: '使用 Codex 时，请在「设置 → Hooks」或 /hooks 中信任 OfficePals。', start: '在已配置的工具里新开会话，发送一条消息即可验证接入。' },
     nameplate: '你的工位', strike: '罢工！',
     laptop: { today: '今日', turns: (n) => `${n} 轮`, worked: '干活', team: '同事', nobody: '还没人来上班', busy: (n) => `${n} 位在忙`, waitHead: (n) => `🔔 ${n} 位同事在等你`, more: (n) => `还有 ${n} 位…`, away: '离开一下 ☕', awaySub: '马上回来', allGood: '一切顺利 ✨' },
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
@@ -532,7 +549,11 @@ const STRINGS = {
     connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
     statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting', weekMore: 'This week ›',
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
-    previewDemo: 'Watch three live sessions', previewBack: 'Back to the live office', previewAlt: 'One session requests approval. A Dock click brings its terminal forward while the others work.', emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.', emptyHint: 'No coworker yet? Add hooks in the OfficePals menu, trust them in Codex, then start a conversation.',
+    simulateOffice: 'Simulate office', returnLive: 'Return to live office',
+    previewDemo: 'Watch three live sessions', previewBack: 'Back to the live office', previewAlt: 'One session requests approval. A Dock click brings its terminal forward while the others work.', emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.',
+    checkTitle: 'Connection check', checkService: 'Local service', claudeHooks: 'Claude Code hooks', codexHooks: 'Codex hooks', checkEvent: 'Last session event',
+    check: { online: 'Connected', offline: 'Disconnected · reconnecting', pending: 'Checking…', unknown: 'Unavailable', configured: 'Configured', missing: 'Not configured', partial: 'Incomplete', invalid: 'Cannot read configuration', disabled: 'Hooks disabled', none: 'None since service startup' },
+    checkHelp: { offline: 'Reopen OfficePals. This page reconnects automatically.', retry: 'Checking again shortly. If this persists, reopen OfficePals.', install: 'To connect a tool with missing hooks, choose Add hooks in the OfficePals menu.', invalid: 'Check that the affected tool’s hook settings file is readable and contains valid JSON.', disabled: 'Enable hooks in the affected tool’s settings.', trust: 'For Codex, trust OfficePals in Settings → Hooks or /hooks.', start: 'Start a new session in a configured tool and send a message to verify the connection.' },
     nameplate: 'YOUR DESK', strike: 'STRIKE!',
     laptop: { today: 'Today', turns: (n) => `${n} turn${n === 1 ? '' : 's'}`, worked: 'worked', team: 'Team', nobody: 'Nobody in yet', busy: (n) => `${n} busy`, waitHead: (n) => `🔔 ${n} waiting on you`, more: (n) => `${n} more…`, away: 'Back in a sec ☕', awaySub: 'stepped away', allGood: 'All good ✨' },
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
@@ -3076,7 +3097,8 @@ const alertBtn = document.getElementById('alert-toggle');
 // app for chimes and notifications, which the app plays and shows natively.
 const appBridge = window.officepalsBridge ?? window.webkit?.messageHandlers?.officepals ?? null;
 const IN_APP = !!appBridge;
-const ALERTS_OWNER = !IN_APP || new URLSearchParams(location.search).has('owner');
+const DEMO = new URLSearchParams(location.search).has('demo');
+const ALERTS_OWNER = !DEMO && (!IN_APP || new URLSearchParams(location.search).has('owner'));
 function toApp(msg) {
   try {
     appBridge?.postMessage(msg);
@@ -3141,7 +3163,7 @@ function chime(kind = 'wait', agent = null) {
 }
 
 function notify(title, body, tag, agent = null) {
-  if (agent && !alertFor(agent)) return;
+  if (DEMO || (agent && !alertFor(agent))) return;
   if (IN_APP) {
     if (alerts.on && ALERTS_OWNER) toApp({ type: 'notify', title, body, tag });
     return;
@@ -5888,14 +5910,24 @@ const badge = document.getElementById('mode-badge');
 const emptyCard = document.getElementById('empty');
 
 // ── Demo mode (?demo): scripted agents, time ×8 ─────────────────
-function runDemo() {
+async function runDemo() {
   badge.textContent = T.demo;
-  const atlas = new Agent({ name: 'Atlas', color: 0x6ec6ff, look: { hairColor: 0x3b2f2f }, home: DESKS[0].spot, project: 'pixel-office' });
-  const nova = new Agent({ name: 'Nova', color: 0xff8fc8, look: { hairColor: 0xf3c56b }, home: DESKS[1].spot, project: 'api-server' });
-  const echo = new Agent({ name: 'Echo', color: 0x9be38a, look: { hairColor: 0x6b4430 }, home: DESKS[2].spot, project: 'blog' });
-  deskOf.set(atlas, DESKS[0]).set(nova, DESKS[1]).set(echo, DESKS[2]);
-  for (const a of [atlas, nova, echo]) {
+  async function welcome(name, color, hairColor, project, desk, delay) {
+    if (delay) await sleep(delay);
+    const a = new Agent({ name, color, look: { hairColor }, home: desk.spot, homeFace: desk.face, project });
+    deskOf.set(a, desk);
     a.demo = true;
+    a.enter(desk.spot, desk.face);
+    await new Promise(resolve => { a.arrived = resolve; });
+    a.activity = 'type';
+    return a;
+  }
+  const [atlas, nova, echo] = await Promise.all([
+    welcome('Atlas', 0x6ec6ff, 0x3b2f2f, 'pixel-office', DESKS[0], 0),
+    welcome('Nova', 0xff8fc8, 0xf3c56b, 'api-server', DESKS[1], 800),
+    welcome('Echo', 0x9be38a, 0x6b4430, 'blog', DESKS[2], 1600),
+  ]);
+  for (const a of [atlas, nova, echo]) {
     a.firstSeenAt = Date.now() - (20 + Math.random() * 90) * 60_000;
     a.info = { turnTools: { Read: 4, Edit: 6, 'Bash:test': 2, Grep: 3 }, waits: { count: 1, ms: 42_000 }, lastTurnMs: null };
   }
@@ -6040,8 +6072,57 @@ function runLive() {
     updateEmpty();
   });
 
+  let connection = 'pending';
+  let diagnostics = null;
+  let request = null;
+  const checkField = (key, value) => { document.getElementById('check-' + key).textContent = value; };
+  function renderCheck() {
+    const labels = T.check, help = T.checkHelp;
+    const unknown = connection === 'offline' || diagnostics === false ? labels.unknown : labels.pending;
+    checkField('service', labels[connection]);
+    for (const tool of ['claude', 'codex']) checkField(tool, labels[diagnostics?.[tool]] ?? unknown);
+    checkField('event', diagnostics ? (diagnostics.lastEventAt
+      ? new Date(diagnostics.lastEventAt).toLocaleString(LANG) : labels.none) : unknown);
+    const hints = [];
+    if (connection === 'offline') hints.push(help.offline);
+    else if (diagnostics === false) hints.push(help.retry);
+    else if (diagnostics) {
+      const states = [diagnostics.claude, diagnostics.codex];
+      if (states.includes('invalid')) hints.push(help.invalid);
+      if (states.includes('disabled')) hints.push(help.disabled);
+      if (states.includes('missing') || states.includes('partial')) hints.push(help.install);
+      if (diagnostics.codex === 'configured' && !diagnostics.lastEventAt) hints.push(help.trust);
+      if (states.includes('configured') && !diagnostics.lastEventAt) hints.push(help.start);
+    }
+    checkField('hint', hints.join(' '));
+  }
+
+  async function refreshCheck() {
+    if (request || connection !== 'online' || emptyCard.hidden || document.hidden || document.body.classList.contains('mini')) return;
+    const controller = new AbortController();
+    request = controller;
+    try {
+      const response = await fetch('/diagnostics', { signal: controller.signal });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (!controller.signal.aborted) diagnostics = result;
+    } catch {
+      if (!controller.signal.aborted) diagnostics = false;
+    } finally {
+      if (request === controller) request = null;
+      renderCheck();
+    }
+  }
+  setInterval(refreshCheck, 5000);
+
   function updateEmpty() {
-    emptyCard.hidden = firstSnapshot || emptyDismissed || bySession.size > 0;
+    const wasHidden = emptyCard.hidden;
+    emptyCard.hidden = (firstSnapshot && connection !== 'offline') || emptyDismissed || bySession.size > 0;
+    if (wasHidden && !emptyCard.hidden) {
+      diagnostics = null;
+      renderCheck();
+      refreshCheck();
+    }
     if (bySession.size && preview.open) preview.close();
     OVERFLOW.n = overflow.size;
     renderApprovals(true);
@@ -6319,13 +6400,21 @@ function runLive() {
   function connect() {
     const es = new EventSource('/events');
     es.onopen = () => {
+      connection = 'online';
+      renderCheck();
+      refreshCheck();
       badge.textContent = T.live;
       badge.className = 'badge live';
     };
     es.onerror = () => {
       badge.textContent = T.down;
       badge.className = 'badge down';
-      emptyCard.hidden = true;
+      connection = 'offline';
+      request?.abort();
+      request = null;
+      diagnostics = null;
+      updateEmpty();
+      renderCheck();
     };
     es.onmessage = (m) => {
       const msg = JSON.parse(m.data);
@@ -6341,8 +6430,22 @@ function runLive() {
   connect();
 }
 
-if (new URLSearchParams(location.search).has('demo')) runDemo();
-else runLive();
+function switchOffice(demo) {
+  const url = new URL(location.href);
+  if (demo) url.searchParams.set('demo', '');
+  else url.searchParams.delete('demo');
+  location.replace(url);
+}
+
+if (DEMO) {
+  const back = document.getElementById('return-live');
+  back.hidden = false;
+  back.onclick = () => switchOffice(false);
+  runDemo();
+} else {
+  document.getElementById('simulate-office').onclick = () => switchOffice(true);
+  runLive();
+}
 
 const { drawPostcard, postcardStatus } = await import('/postcard.js');
 const photo = document.getElementById('postcard');

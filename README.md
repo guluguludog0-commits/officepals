@@ -53,6 +53,8 @@ OfficePals runs on Apple Silicon Macs. The app includes its own Node.js runtime.
    - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, switches the alert level, adds or removes the hooks;
    - alerts come as native notifications, and by default only for sessions no app tells you about (see Alerts below).
 
+With no sessions open, the office shows the local connection, hook configuration for each agent, and the last event received since the service started. It refreshes automatically as you set up hooks. Choose **Simulate office** to watch Atlas, Nova and Echo walk in one by one and start working. Choose **Return to live office** at any time to see your current sessions, including ones started during the demo.
+
 **Codex:** Trust the OfficePals hooks once in Settings → Hooks in the Codex app or via `/hooks` in the Codex CLI. To add or remove hooks later, use the OfficePals menu bar menu.
 
 If you used **cozy-agents**, the Mac app carries over its hooks and daily stats.
@@ -156,6 +158,8 @@ npm test
 bash mac/build.sh
 ```
 
+To include the browser regression in `npm test`, install `playwright-core` locally and set `OFFICEPALS_TEST_CHROME` to your Chrome or Chromium executable.
+
 For local development, run `node bin/officepals.mjs --demo` or add `?time=21` to preview an hour of the day.
 </details>
 
@@ -217,6 +221,8 @@ OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
    - **程序坞图标**显示等待人数。助理头像上的「!」代表有人在等你，✓ 代表有任务完成、还没看过。点图标会切到等待最久的会话所在的应用；没人等待时，会切到一个有完成提醒的应用。应用未知或没有提醒时，点图标就打开办公室。点击 ✓ 并成功切到宿主应用后，本次完成提醒标为已看；还有其他完成提醒时，✓ 会继续显示。前台窗口能唯一匹配到一个会话时，只把该会话的完成提醒标为已看。无法识别窗口时，可以打开对应同事的卡片，或给它发起下一轮任务来标为已看。气泡不发声，关闭提醒时隐藏；
    - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、切换提醒档位、添加或卸载 hooks；
    - 提醒以系统原生通知的形式弹出；默认只给没有其他应用提醒你的会话弹（见下面的"提醒"）。
+
+办公室无人时，「接入自检」会显示本地服务连接状态、Claude Code 和 Codex 各自的 hooks（钩子）配置，以及本次服务启动以来最近一次收到会话事件的时间。配置变更后会自动复查。点击 **「模拟办公」**，Atlas、Nova 和 Echo 会依次进门、开始工作。随时点击 **「返回实时办公室」**，就能看到当前会话，包括演示期间新开的会话。
 
 **Codex 用户**需要在「设置 → Hooks」里信任 OfficePals 的 hooks，也可以在 Codex 终端里用 `/hooks`。以后想添加或卸载 hooks，可以打开 OfficePals 的菜单栏菜单。
 

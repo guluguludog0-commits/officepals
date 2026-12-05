@@ -13,6 +13,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { codexIndexPath, serverFile, statsFile } from './paths.mjs';
+import { hookSetup } from './install.mjs';
 import { runningSessions, registryDir } from './sessions.mjs';
 import { adopt, apply, createState, prune, setTitle } from './state.mjs';
 import { createStats, dayKey, loadStats, record, saveStats, today, week } from './stats.mjs';
@@ -52,6 +53,7 @@ function loopbackHost(hostHeader, port) {
 export async function startServer({ port, webDir, log = () => {}, writeServerFile = true, sessionsDir = registryDir(), stats: statsPath = statsFile(), codexIndex = codexIndexPath() }) {
   const token = crypto.randomBytes(24).toString('hex');
   const state = createState();
+  let lastEventAt = null;
   // Daily stats: loaded from disk, saved shortly after each change.
   const stats = statsPath ? loadStats(statsPath) : createStats();
   let statsDay = dayKey(Date.now());
@@ -200,7 +202,9 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
       } catch {
         return;
       }
+      if (!ev || typeof ev.session !== 'string' || !ev.session || typeof ev.event !== 'string' || !ev.event) return;
       const ts = Date.now();
+      lastEventAt = ts;
       const facts = [];
       apply(state, ev, ts, facts);
       broadcast({ type: 'update', ts, event: ev, session: state.sessions[ev.session] ?? null });
@@ -232,6 +236,10 @@ export async function startServer({ port, webDir, log = () => {}, writeServerFil
     if (!loopbackHost(req.headers.host, actualPort)) return void res.writeHead(403).end();
     if (req.method === 'POST' && req.url === '/hooks') return receiveHook(req, res);
     if (req.method === 'GET' && req.url === '/events') return streamEvents(req, res);
+    if (req.method === 'GET' && req.url === '/diagnostics') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return void res.end(JSON.stringify({ claude: hookSetup('claude'), codex: hookSetup('codex'), lastEventAt }));
+    }
     if (req.method === 'GET' && req.url.split('?')[0] === '/stats/week') {
       // ?until=<ms>: the week ending on that day (the weekly report asks for last week)
       const until = Number(new URL(req.url, 'http://x').searchParams.get('until'));
