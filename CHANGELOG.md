@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2 — 2026-12-05
+
+- On Mac, clicking the Dock completion checkmark acknowledges that turn once its host app opens. Other sessions and newer completions keep their own reminders.
+- Approval wait estimates exclude tool execution time when the host reports it. Weekly reports list unknown durations and waits still open at closure separately.
+- The Windows x64 WebView2 preview installer now ships the same updated office and weekly report.
+
 ## 0.11.1 — 2026-12-05
 
 - GitHub Releases is now the download channel for the Mac app. The app bundles Node.js for its local server and hooks.
