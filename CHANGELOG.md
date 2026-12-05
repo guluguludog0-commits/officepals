@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.5 — 2026-12-05
+
+- Save an office postcard from the overview or press P in first person, third person or the corridor. PNGs keep poses, status and headcount, hide project and session details, and go into `Pictures/OfficePals图片`.
+- The empty office shows the local connection, Claude Code and Codex hook configuration, the last session event since startup and the next step if setup needs attention.
+- Choose **Simulate office** to watch three coworkers arrive and work. **Return to live office** brings back current sessions, including ones opened during the demo.
+
 ## 0.11.4 — 2026-12-05
 
 - Watch a three-session recording from the empty office while waiting for the first live coworker to arrive.
