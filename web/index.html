@@ -69,6 +69,7 @@
   #title > button, #title > .badge, #title #gear, #gear-wrap {
     display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 23px; line-height: 1; vertical-align: middle;
   }
+  body.mini #postcard, body.pip #postcard { display: none; }
   #gear-wrap { height: auto; margin-top: 10px; }
   #title #gear { margin-top: 0; }
   #title button:hover, #pip-back:hover { background: #fff; }
@@ -336,6 +337,7 @@
   <button id="alert-toggle"></button>
   <button id="time-toggle"></button>
   <button id="pip-toggle"></button>
+  <button id="postcard" data-t="postcard"></button>
   <span id="gear-wrap">
     <button id="gear"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.30 9.90 L22.05 10.27 L22.05 13.73 L19.30 14.10 L18.65 15.68 L20.33 17.89 L17.89 20.33 L15.68 18.65 L14.10 19.30 L13.73 22.05 L10.27 22.05 L9.90 19.30 L8.32 18.65 L6.11 20.33 L3.67 17.89 L5.35 15.68 L4.70 14.10 L1.95 13.73 L1.95 10.27 L4.70 9.90 L5.35 8.32 L3.67 6.11 L6.11 3.67 L8.32 5.35 L9.90 4.70 L10.27 1.95 L13.73 1.95 L14.10 4.70 L15.68 5.35 L17.89 3.67 L20.33 6.11 L18.65 8.32Z M15.3 12 A3.3 3.3 0 1 0 8.7 12 A3.3 3.3 0 1 0 15.3 12Z"/></svg></button>
     <div id="gear-menu" class="panel" hidden>
@@ -385,7 +387,7 @@ const LANG = (() => {
 })();
 const STRINGS = {
   zh: {
-    brand: 'AI 小办公室',
+    brand: 'AI 小办公室', postcard: '拍照',
     subtitle: '每个 Codex 或 Claude Code 会话，都是办公室里的一位同事',
     connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
     statRun: '在岗', statWait: '等你中', statTotal: '今日干等', weekMore: '本周统计 ›',
@@ -524,6 +526,7 @@ const STRINGS = {
     pipChip: (waiting, working, here) => (waiting ? `${waiting} 位在等你` : working ? `${working} 位在干活` : here ? '都在歇着' : '办公室空着'),
   },
   en: {
+    postcard: 'Take photo',
     brand: 'Agent Office',
     subtitle: 'Every Codex or Claude Code session is a coworker in your office',
     connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
@@ -6338,6 +6341,52 @@ function runLive() {
 
 if (new URLSearchParams(location.search).has('demo')) runDemo();
 else runLive();
+
+const { drawPostcard, postcardStatus } = await import('/postcard.js');
+const photo = document.getElementById('postcard');
+const zhPhoto = LANG === 'zh';
+photo.title = zhPhoto ? '保存匿名办公室明信片（PNG）' : 'Save an anonymous office postcard (PNG)';
+window.officepalsPhotoSaved = (ok) => showOfficeToast(ok
+  ? (zhPhoto ? '明信片已保存到图片文件夹' : 'Postcard saved to Pictures')
+  : (zhPhoto ? '明信片保存失败' : 'Could not save the postcard'));
+photo.onclick = () => {
+  if (MINI || pipWindow || HALL.on || doorTrip || ROAM.on || dive || flip || depth) {
+    return showOfficeToast(zhPhoto ? '请回到完整办公室拍照' : 'Return to the office overview to take a photo');
+  }
+  // The laptop itself displays names. A desk monitor can show a live feed of it.
+  // Hide both surfaces for this render, including their underside copies.
+  const hidden = [];
+  try {
+    scene.traverse(o => {
+      const map = o.material?.map;
+      if (o.visible && (map === laptopTex || map?.isRenderTargetTexture)) {
+        hidden.push(o);
+        o.visible = false;
+      }
+    });
+    renderer.render(scene, camera);
+    const all = agents.concat(subs).filter(a => !a.exiting);
+    const people = all.filter(a => a.side === shownSide).map(a => {
+      const pos = a.tag.getWorldPosition(new THREE.Vector3()).project(camera);
+      return { x: (1 + pos.x) / 2, y: (1 - pos.y) / 2,
+        onScreen: Math.abs(pos.x) < 1 && Math.abs(pos.y) < 1 && Math.abs(pos.z) < 1,
+        waits: !!a.wait, status: postcardStatus(a, zhPhoto) };
+    });
+    const canvas = drawPostcard(renderer.domElement, people, all.length + OVERFLOW.n, all.filter(a => a.wait).length, zhPhoto);
+    const png = canvas.toDataURL('image/png');
+    if (IN_APP) appBridge.postMessage({ type: 'postcard', png });
+    else {
+      const link = document.createElement('a');
+      link.href = png;
+      link.download = 'OfficePals-' + Date.now() + '.png';
+      link.click();
+    }
+  } catch { window.officepalsPhotoSaved(false); }
+  finally {
+    for (const o of hidden) o.visible = true;
+    renderer.render(scene, camera);
+  }
+};
 
 // ── Loop ────────────────────────────────────────────────────────
 const clock = new THREE.Clock();

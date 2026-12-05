@@ -46,7 +46,7 @@ internal sealed class OfficeWindow : Form
     private static readonly string Backend = Path.Combine(Resources, "app", "windows", "backend.mjs");
     private static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
     private readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill };
-    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 2 * 1024 * 1024 };
+    private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 24_000_000 };
     private readonly NotifyIcon tray;
     private readonly Icon officeIcon;
     private Process server;
@@ -215,6 +215,26 @@ internal sealed class OfficeWindow : Form
         if (message == null || !message.TryGetValue("type", out var type)) return;
         switch (type as string)
         {
+            case "postcard":
+                const string prefix = "data:image/png;base64,";
+                bool saved = false;
+                if (message.TryGetValue("png", out var value) && value is string png && png.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        var bytes = Convert.FromBase64String(png.Substring(prefix.Length));
+                        if (bytes.Length >= 8 && BitConverter.ToString(bytes, 0, 8) == "89-50-4E-47-0D-0A-1A-0A")
+                        {
+                            var dir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                            Directory.CreateDirectory(dir);
+                            File.WriteAllBytes(Path.Combine(dir, "OfficePals-" + Guid.NewGuid() + ".png"), bytes);
+                            saved = true;
+                        }
+                    }
+                    catch (Exception error) { Trace.WriteLine(error.Message); }
+                }
+                _ = Page("window.officepalsPhotoSaved?.(" + (saved ? "true" : "false") + ")");
+                break;
             case "showMini": ShowOffice(true); break;
             case "showOffice": ShowOffice(false); break;
             case "fullscreen":

@@ -1012,6 +1012,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard let msg = message.body as? [String: Any], let type = msg["type"] as? String else { return }
     switch type {
+    case "postcard":
+      let origin = message.frameInfo.securityOrigin
+      guard message.frameInfo.isMainFrame, origin.protocol == "http", origin.host == "127.0.0.1", origin.port == PORT else { return }
+      let prefix = "data:image/png;base64,"
+      var saved = false
+      if let png = msg["png"] as? String, png.hasPrefix(prefix), png.utf8.count < 24_000_000,
+         let data = Data(base64Encoded: String(png.dropFirst(prefix.count))),
+         data.starts(with: [137,80,78,71,13,10,26,10]),
+         let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first {
+        do {
+          try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+          try data.write(to: dir.appendingPathComponent("OfficePals-" + UUID().uuidString + ".png"), options: .atomic)
+          saved = true
+        } catch { saved = false }
+      }
+      web.evaluateJavaScript("window.officepalsPhotoSaved?.(\(saved))")
     case "waiting":
       waiting = msg["count"] as? Int ?? 0
       updateStatusTitle()
