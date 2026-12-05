@@ -22,6 +22,14 @@ In this demo, watch Atlas by the globe. When it delegates to **Explore**, a smal
 
 ![OfficePals handling sample hook events: Atlas stays by the globe while Explore appears and starts walking to the bookshelf.](docs/media/subagent-arrival.gif)
 
+### Waiting for your approval · 当 Agent 一直等你批准
+
+Atlas raises a hand at your desk. After 20 seconds it starts sweating, at 1 minute it lets off steam, and at 3 minutes it lies down on strike. This demo skips ahead between stages.
+
+同一个批准请求一直没处理，Atlas 就在你的桌前等着：先举手，等满 20 秒开始冒汗，1 分钟气得冒烟，3 分钟索性躺下罢工。动图跳过了各阶段之间的等待。
+
+![Atlas 在助理桌前举手等批准，随后冒汗、冒烟，最后躺下，旁边出现罢工牌。](docs/media/approval-wait.gif)
+
 | Step into the office · 附身助理 | Send a postcard · 办公室明信片 |
 | --- | --- |
 | ![Third-person view from behind the assistant at her desk](docs/media/assistant-third-person.png) | ![An exported postcard with five numbered coworkers and one waiting for approval](docs/media/office-postcard.png) |
