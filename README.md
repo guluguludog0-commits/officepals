@@ -86,7 +86,7 @@ Not sure what a spot is for? **Click it** — the bookshelf, the whiteboard, the
 
 Before you leave, try the office door. You may have to find a mirror to see who you are. [Office field guide](docs/exploration.md) · [Design decisions](docs/design.md)
 
-**Take a photo** in the full office to save a PNG postcard. The picture keeps the current poses, anonymous numbered statuses and headcount. The desktop apps save to Pictures. While exploring as your assistant, press **P** for a postcard from your current first-person, third-person or corridor view.
+**Take a photo** in the full office to save a PNG postcard. The picture keeps the current poses, anonymous numbered statuses and headcount. The desktop apps save postcards in `Pictures/OfficePals图片`, creating the folder on the first save. While exploring as your assistant, press **P** for a postcard from your current first-person, third-person or corridor view.
 
 ### What each part tells you
 
@@ -251,7 +251,7 @@ OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 
 离开前推开一次门。你可能要走到第一面镜子前，才知道自己是谁。[办公室探索手册](docs/exploration.md#中文) · [三个设计决定](docs/design.md)
 
-在完整办公室点 **拍照**，即可保存 PNG 明信片。明信片保留当前动作、匿名编号、状态和人数，桌面版会存到系统的「图片」文件夹。附身助理后，按 **P** 可直接从当前第一人称、第三人称或走廊视角拍照。
+在完整办公室点 **拍照**，即可保存 PNG 明信片。明信片保留当前动作、匿名编号、状态和人数，桌面版首次保存时会在系统「图片」目录下创建 `OfficePals图片` 文件夹，以后的明信片也会存到这里。附身助理后，按 **P** 可直接从当前第一人称、第三人称或走廊视角拍照。
 
 ### 每个部分告诉你什么
 

@@ -6349,7 +6349,7 @@ const photo = document.getElementById('postcard');
 const zhPhoto = LANG === 'zh';
 photo.title = zhPhoto ? '保存匿名办公室明信片（PNG）' : 'Save an anonymous office postcard (PNG)';
 window.officepalsPhotoSaved = (ok) => showOfficeToast(ok
-  ? (zhPhoto ? '明信片已保存到图片文件夹' : 'Postcard saved to Pictures')
+  ? (zhPhoto ? '明信片已保存到「图片/OfficePals图片」' : 'Postcard saved to Pictures/OfficePals图片')
   : (zhPhoto ? '明信片保存失败' : 'Could not save the postcard'));
 function photoShortcut(e) {
   if (e.key.toLowerCase() !== 'p' || e.ctrlKey || e.metaKey || e.altKey) return false;

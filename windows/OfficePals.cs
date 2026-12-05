@@ -225,7 +225,9 @@ internal sealed class OfficeWindow : Form
                         var bytes = Convert.FromBase64String(png.Substring(prefix.Length));
                         if (bytes.Length >= 8 && BitConverter.ToString(bytes, 0, 8) == "89-50-4E-47-0D-0A-1A-0A")
                         {
-                            var dir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                            var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.Create);
+                            if (string.IsNullOrEmpty(pictures)) throw new DirectoryNotFoundException("Pictures");
+                            var dir = Path.Combine(pictures, "OfficePals图片");
                             Directory.CreateDirectory(dir);
                             File.WriteAllBytes(Path.Combine(dir, "OfficePals-" + Guid.NewGuid() + ".png"), bytes);
                             saved = true;

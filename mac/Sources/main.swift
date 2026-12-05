@@ -1020,7 +1020,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       if let png = msg["png"] as? String, png.hasPrefix(prefix), png.utf8.count < 24_000_000,
          let data = Data(base64Encoded: String(png.dropFirst(prefix.count))),
          data.starts(with: [137,80,78,71,13,10,26,10]),
-         let dir = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first {
+         let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first {
+        let dir = pictures.appendingPathComponent("OfficePals图片", isDirectory: true)
         do {
           try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
           try data.write(to: dir.appendingPathComponent("OfficePals-" + UUID().uuidString + ".png"), options: .atomic)
