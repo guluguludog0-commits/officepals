@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npx officepals [install | uninstall | status] [--port N] [--no-open] [--demo]
+// node bin/officepals.mjs [install | uninstall | status] [--port N] [--no-open] [--demo]
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -16,11 +16,11 @@ const webDir = fileURLToPath(new URL('../web/', import.meta.url));
 const HELP = `officepals ${pkg.version} — a cozy 3D office for your AI coding agents
 
 Usage:
-  npx officepals              start the office (asks to install hooks the first time)
-  npx officepals install      add officepals' hooks to ~/.claude/settings.json
+  node bin/officepals.mjs              start the office (asks to install hooks the first time)
+  node bin/officepals.mjs install      add officepals' hooks to ~/.claude/settings.json
                                (and ~/.codex/hooks.json when Codex is installed)
-  npx officepals uninstall    remove them again (nothing else is touched)
-  npx officepals status       show whether the hooks are installed
+  node bin/officepals.mjs uninstall    remove them again (nothing else is touched)
+  node bin/officepals.mjs status       show whether the hooks are installed
 
 Options:
   --port <n>    port to listen on (default ${DEFAULT_PORT})
@@ -65,7 +65,7 @@ and, for Codex, to ${codexHooksPath()}` : ''}:
   • events stay on this machine and carry only ids, tool names and short
     labels (a file's name, a host) — never prompts, code or command lines
   • the hooks run in the background and never slow Claude Code down
-  • undo any time with: npx officepals uninstall
+  • undo any time with: node bin/officepals.mjs uninstall
 `;
 
 async function confirm(question) {
@@ -140,14 +140,14 @@ async function start(args) {
     const { added } = installHooks();
     if (added > 0) console.log(`✓ Updated the hooks (${added} new event${added > 1 ? 's' : ''}).`);
     if (areHooksInstalled(codexHooksPath(), undefined, 'codex')) installHooks({ provider: 'codex' });
-    else if (hasCodex()) console.log('Codex found: run `npx officepals install` to bring Codex sessions into the office too.');
+    else if (hasCodex()) console.log('Codex found: run `node bin/officepals.mjs install` to bring Codex sessions into the office too.');
   } else {
     if (process.stdin.isTTY) {
       console.log(DISCLOSURE());
       if (await confirm('Install the hooks now? [Y/n] ')) doInstall();
-      else console.log('Skipped. The office will stay empty until you run: npx officepals install\n');
+      else console.log('Skipped. The office will stay empty until you run: node bin/officepals.mjs install\n');
     } else {
-      console.log('Hooks are not installed yet. Run: npx officepals install');
+      console.log('Hooks are not installed yet. Run: node bin/officepals.mjs install');
     }
   }
 
@@ -208,11 +208,11 @@ async function main() {
       const removed = uninstallHooks().removed + uninstallHooks({ provider: 'codex' }).removed;
       console.log(removed > 0 ? `✓ Removed ${removed} officepals hook entries.` : 'Nothing to remove.');
     } else if (args.cmd === 'status') {
-      console.log(areHooksInstalled() ? '✓ Claude Code hooks are installed.' : '✗ Claude Code hooks are not installed. Run: npx officepals install');
+      console.log(areHooksInstalled() ? '✓ Claude Code hooks are installed.' : '✗ Claude Code hooks are not installed. Run: node bin/officepals.mjs install');
       if (hasCodex()) {
         console.log(areHooksInstalled(codexHooksPath(), undefined, 'codex')
           ? '✓ Codex hooks are installed (trust them in Codex: /hooks, or Settings → Hooks).'
-          : '✗ Codex hooks are not installed. Run: npx officepals install');
+          : '✗ Codex hooks are not installed. Run: node bin/officepals.mjs install');
       }
     } else await start(args);
   } catch (err) {

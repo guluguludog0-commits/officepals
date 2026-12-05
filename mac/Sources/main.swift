@@ -438,8 +438,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   // MARK: The office server
 
-  /// Run the office with the bundled Node, unless one is already running
-  /// (say, `npx officepals` in a terminal): then just use that one.
+  /// Use an existing local office server or start one with the bundled Node.
   private func startServer() {
     officeIsUp { [weak self] up in
       guard let self, !up else { return }

@@ -351,7 +351,7 @@
   <button id="empty-close" type="button">×</button>
   <b data-t="emptyTitle"></b>
   <p data-t="emptyBody"></p>
-  <p class="hint"><span data-t="emptyHint"></span> <code>npx officepals status</code></p>
+  <p class="hint" data-t="emptyHint"></p>
 </div>
 
 <script type="module">
@@ -375,7 +375,7 @@ const STRINGS = {
     connecting: '连接中…', live: '● 实时 · 已连接', down: '● 连接断开，重连中…', demo: '演示数据 · 时间 ×8 加速',
     statRun: '在岗', statWait: '等你中', statTotal: '今日干等', weekMore: '本周统计 ›',
     logTitle: '办公室动态', approvalsTitle: '等你处理',
-    emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认 hooks 已安装：',
+    emptyClose: '关闭空办公室提示', emptyTitle: '办公室还空着', emptyBody: '在 Codex 或 Claude Code 里开始一段对话，你的 AI 同事就会来上班。', emptyHint: '已启动但没人来？确认已添加 hooks。Codex 用户还需要信任这些 hooks。',
     nameplate: '你的工位', strike: '罢工！',
     laptop: { today: '今日', turns: (n) => `${n} 轮`, worked: '干活', team: '同事', nobody: '还没人来上班', busy: (n) => `${n} 位在忙`, waitHead: (n) => `🔔 ${n} 位同事在等你`, more: (n) => `还有 ${n} 位…`, away: '离开一下 ☕', awaySub: '马上回来', allGood: '一切顺利 ✨' },
     mood: { calm: '✋ 等你批准', antsy: '💦 老板，在吗？', steaming: '💢 快点啊老板！', strike: '🪧 罢工中…' },
@@ -514,7 +514,7 @@ const STRINGS = {
     connecting: 'Connecting…', live: '● Live', down: '● Disconnected, reconnecting…', demo: 'Demo data · time ×8',
     statRun: 'On duty', statWait: 'Waiting on you', statTotal: 'Kept waiting', weekMore: 'This week ›',
     logTitle: 'Office feed', approvalsTitle: 'Needs you',
-    emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.', emptyHint: 'Started it and nobody came? Check the hooks:',
+    emptyClose: 'Dismiss empty office hint', emptyTitle: 'The office is empty', emptyBody: 'Start a conversation in Codex or Claude Code and your AI coworker will clock in.', emptyHint: 'Started a session? Check that the hooks are installed and trusted in Codex.',
     nameplate: 'YOUR DESK', strike: 'STRIKE!',
     laptop: { today: 'Today', turns: (n) => `${n} turn${n === 1 ? '' : 's'}`, worked: 'worked', team: 'Team', nobody: 'Nobody in yet', busy: (n) => `${n} busy`, waitHead: (n) => `🔔 ${n} waiting on you`, more: (n) => `${n} more…`, away: 'Back in a sec ☕', awaySub: 'stepped away', allGood: 'All good ✨' },
     mood: { calm: '✋ Waiting for approval', antsy: '💦 Boss? You there?', steaming: '💢 Come ON, boss!', strike: '🪧 On strike…' },
@@ -2064,6 +2064,7 @@ function confetti() {
 }
 /** How far a seated agent's body rises to sit on its chair. */
 const SIT_LIFT = 0.3;
+const VIEWER_WAVE_SEC = 2;
 const SIT_ANIMS = new Set(['type', 'read', 'think', 'oops', 'idle', 'phone', 'game', 'lounge']);
 /** Work "at its desk" for someone whose place has no desk (more sessions than
  *  desks): at the whiteboard it writes on the board; on the sofa, or a step
@@ -2201,7 +2202,13 @@ class Agent {
         headYaw = Math.sin(T * 2.2) * 0.5;
         break;
       case 'wave':
-        armRz = 2.55 + Math.sin(T * 4) * 0.15;
+        if (EGG.watchViewer && this.viewerWaveUntil !== undefined) {
+          const elapsed = VIEWER_WAVE_SEC - (this.viewerWaveUntil - T);
+          armRx = -0.35;
+          armRz = 2.4 + Math.sin(elapsed * 10) * 0.3;
+        } else {
+          armRz = 2.55 + Math.sin(T * 4) * 0.15;
+        }
         break;
       case 'cheer':
         bob = Math.abs(Math.sin(T * 8)) * 0.25;
@@ -2759,6 +2766,7 @@ class Agent {
     // On level 9, the ones who have noticed hold their gaze on the camera.
     if (EGG.watchViewer) this.noticeAt ??= this.t + 0.9;
     const watching = EGG.watchViewer && !walking && this.t >= this.noticeAt;
+    const greeting = watching && this.t < (this.viewerWaveUntil ??= this.t + VIEWER_WAVE_SEC);
     if (watching) {
       const gazeYaw = Math.atan2(camera.position.x - this.pos.x, camera.position.z - this.pos.z);
       root.rotation.y = turnTo(root.rotation.y, gazeYaw, dt, 4.8);
@@ -2771,7 +2779,7 @@ class Agent {
     const atDesk = !this.sub && this.pos.distanceTo(this.home) < 0.3;
     let anim;
     if (walking) anim = this.sub ? 'run' : 'walk';
-    else if (watching) anim = 'idle';
+    else if (watching) anim = greeting ? 'wave' : 'idle';
     else if (mood === 'strike') anim = 'strike';
     else if (mood === 'steaming') anim = 'steaming';
     else if (mood === 'antsy') anim = 'antsy';
@@ -2789,7 +2797,7 @@ class Agent {
     else anim = 'idle';
     // At its own desk it sits down (helpers have no chair).
     const seatHere = this.pos.distanceTo(this.home) < 0.05 ? this.home : anim === 'lounge' && this.claim && this.pos.distanceTo(this.claim) < 0.05 ? this.claim : null;
-    const seated = !this.sub && !walking && seatHere && SIT_ANIMS.has(anim) && seatAt(seatHere);
+    const seated = !this.sub && !walking && seatHere && (greeting || SIT_ANIMS.has(anim)) && seatAt(seatHere);
     this.sitK = (this.sitK ?? 0) + ((seated ? 1 : 0) - (this.sitK ?? 0)) * (1 - Math.exp(-dt * 10));
     this.pose(anim, dt);
     if (anim === 'phone') {
@@ -4132,7 +4140,10 @@ function applyDepth() {
       coworkers.sort((a, b) => a.pos.distanceToSquared(feedCam.position) - b.pos.distanceToSquared(feedCam.position));
       coworkers.forEach((coworker, i) => { coworker.noticeAt = coworker.t + 0.9 + Math.min(i * 0.23, 3); });
     } else {
-      for (const coworker of coworkers) coworker.noticeAt = undefined;
+      for (const coworker of coworkers) {
+        coworker.noticeAt = undefined;
+        coworker.viewerWaveUntil = undefined;
+      }
     }
   }
   me.ch.root.visible = !EGG.watchViewer;

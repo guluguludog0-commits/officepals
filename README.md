@@ -6,7 +6,7 @@ A cozy 3D office for your Claude Code and Codex sessions. Each session is a litt
 
 [English](#english) · [中文](#中文)
 
-> Formerly **cozy-agents**. Already had it? Just run `npx officepals`: it moves your hooks and stats over. 原名 cozy-agents；之前装过的话，直接运行 `npx officepals`，会自动把 hooks 和统计搬过来。
+**[Download for Mac · 下载 Mac 安装包](https://github.com/guluguludog0-commits/officepals/releases/latest)**
 
 <!-- A short GIF of the office goes here. -->
 
@@ -36,30 +36,11 @@ officepals turns that into a glance. A small window in the corner of your screen
 
 **What it doesn't do:** it doesn't show the exact lines changed or a command's output (your terminal does that), and you approve or answer in your terminal, not on a coworker. officepals tells you *what kind of work* and *whether it needs you*, the moment it does.
 
-### Quick start
+### Install on Mac
 
-Needs Node.js 18+ and [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or Codex.
+OfficePals runs on Apple Silicon Macs. The app includes its own Node.js runtime.
 
-```bash
-npx officepals
-```
-
-The first run asks to add officepals' hooks to `~/.claude/settings.json` — and to `~/.codex/hooks.json` if Codex is installed — then opens the office at `http://127.0.0.1:4747`. Your existing settings are kept and backed up. Start a session and your new coworker walks in through the door.
-
-**Codex:** Codex asks you to trust new hooks once. Run `/hooks` in the Codex CLI, or open Settings → Hooks in the Codex app, and trust the officepals entries.
-
-| Command | |
-| --- | --- |
-| `npx officepals --demo` | scripted demo coworkers, nothing to install |
-| `npx officepals status` | are the hooks installed? |
-| `npx officepals uninstall` | remove the hooks (nothing else is touched) |
-| `npx officepals --help` | all options |
-
-### Mac app
-
-Prefer an app to a terminal? **officepals for Mac** (Apple Silicon) brings its own Node.js, so there's nothing else to install.
-
-1. Download `officepals-<version>-arm64.dmg` from [Releases](https://github.com/guluguludog0-commits/officepals/releases) and drag officepals into Applications.
+1. Download `officepals-<version>-arm64.dmg` from [Releases](https://github.com/guluguludog0-commits/officepals/releases/latest) and drag officepals into Applications.
 2. The app isn't signed by Apple yet, so the first time macOS says it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** (once).
 3. It asks once to add the hooks, then sits in the Dock and the menu bar:
    - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner; double-click it (or ↗) and it grows into the full office; × hides it;
@@ -68,7 +49,9 @@ Prefer an app to a terminal? **officepals for Mac** (Apple Silicon) brings its o
    - the **menu bar icon** shows that count too; its menu shows or hides the mini window, opens the office, switches the alert level, adds or removes the hooks;
    - alerts come as native notifications, and by default only for sessions no app tells you about (see Alerts below).
 
-The app and `npx officepals` share the same hooks; if an office is already running, the app uses it. Build it yourself with `mac/build.sh` (needs the Xcode Command Line Tools).
+**Codex:** Trust the OfficePals hooks once in Settings → Hooks in the Codex app or via `/hooks` in the Codex CLI. To add or remove hooks later, use the OfficePals menu bar menu.
+
+If you used **cozy-agents**, the Mac app carries over its hooks and daily stats.
 
 ### What you'll see
 
@@ -156,16 +139,18 @@ Claude Code / Codex ──hooks──▶ relay (node, async) ──HTTP──▶
 
 No dependencies beyond Node: the relay and server are plain Node.js, the office is one page with three.js bundled in. Tested on macOS.
 
-<details><summary>Run from source</summary>
+<details><summary>Build and test from source</summary>
+
+Use Node.js 18+ and the Xcode Command Line Tools.
 
 ```bash
 git clone https://github.com/guluguludog0-commits/officepals.git
 cd officepals
 npm test
-node bin/officepals.mjs
+bash mac/build.sh
 ```
 
-Add `?demo` for demo coworkers or `?time=21` to preview an hour of the day.
+For local development, run `node bin/officepals.mjs --demo` or add `?time=21` to preview an hour of the day.
 </details>
 
 ### Roadmap
@@ -214,30 +199,11 @@ officepals 把这件事变成"扫一眼"：桌面角落一个小窗，谁在忙�
 
 **它不做什么：** 不显示具体改了哪几行代码、命令输出了什么（那些还是看终端）；批准或回答也还是回终端操作，不能在小人身上点。它负责的是：告诉你**在干哪一类活**、**需不需要你**，并且第一时间告诉你。
 
-### 快速开始
+### 安装 Mac 版
 
-需要 Node.js 18+，以及 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 或 Codex（两个都有更好）。
+OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 
-```bash
-npx officepals
-```
-
-第一次运行会询问是否把 hooks 加到 `~/.claude/settings.json`（装了 Codex 的话，也加到 `~/.codex/hooks.json`），然后打开 `http://127.0.0.1:4747`。你原有的配置会保留并备份。开一个会话，你的新同事就会从门口走进来。
-
-**Codex：** Codex 要求新 hooks 先经你信任一次。在 Codex 命令行里输入 `/hooks`，或在 Codex 应用的"设置 → Hooks"里，把 officepals 的几条信任上。
-
-| 命令 | |
-| --- | --- |
-| `npx officepals --demo` | 演示模式，不用装任何东西 |
-| `npx officepals status` | 查看 hooks 装好了没有 |
-| `npx officepals uninstall` | 卸载 hooks（其他配置不动） |
-| `npx officepals --help` | 全部选项 |
-
-### Mac 小程序
-
-不想开终端？**officepals Mac 版**（Apple 芯片）自带 Node.js，不用再装别的。
-
-1. 从 [Releases](https://github.com/guluguludog0-commits/officepals/releases) 下载 `officepals-<版本>-arm64.dmg`，把 officepals 拖进"应用程序"。
+1. 从 [Releases](https://github.com/guluguludog0-commits/officepals/releases/latest) 下载 `officepals-<版本>-arm64.dmg`，把 officepals 拖进"应用程序"。
 2. 这个应用还没有经过苹果签名，第一次打开时 macOS 会提示"无法验证开发者"。打开**系统设置 → 隐私与安全性**，往下翻，点**仍要打开**（只需一次）。
 3. 第一次运行会询问是否添加 hooks，之后它会出现在程序坞和菜单栏里：
    - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小；双击小窗（或点 ↗）会平滑放大成完整办公室，× 隐藏；
@@ -246,7 +212,9 @@ npx officepals
    - **菜单栏图标**也显示这个数字；菜单里可以显示或隐藏小窗、打开办公室、切换提醒档位、添加或卸载 hooks；
    - 提醒以系统原生通知的形式弹出；默认只给没有其他应用提醒你的会话弹（见下面的"提醒"）。
 
-小程序和 `npx officepals` 用的是同一套 hooks；如果已经有办公室在运行，小程序会直接用它。想自己打包，运行 `mac/build.sh`（需要 Xcode Command Line Tools）。
+**Codex 用户**需要在「设置 → Hooks」里信任 OfficePals 的 hooks，也可以在 Codex 终端里用 `/hooks`。以后想添加或卸载 hooks，可以打开 OfficePals 的菜单栏菜单。
+
+用过旧版 **cozy-agents** 的用户，打开 Mac 版后会迁移原有 hooks 和每日统计。
 
 ### 你会看到什么
 

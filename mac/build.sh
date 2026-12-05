@@ -83,7 +83,7 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 DMG="$DIST/officepals-$VERSION-$ARCH.dmg"
 rm -f "$DMG"
-hdiutil create -quiet -volname "officepals" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+hdiutil create -quiet -volname "officepals" -srcfolder "$STAGE" -format ULMO -ov "$DMG"
 rm -rf "$STAGE" # its copy of the app would show up in Spotlight next to the real one
 
 echo "✓ $APP"

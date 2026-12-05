@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 — 2026-12-05
+
+- GitHub Releases is now the download channel for the Mac app. The app bundles Node.js for its local server and hooks.
+- The Mac disk image uses LZMA compression to reduce the download size.
+- On the ninth screen level, coworkers wave as they turn to look at you.
+
 ## 0.11.0 — 2026-12-05
 
 - **Completion reminders per session.** Visiting an identifiable Codex or Claude Code window clears only that session’s completion reminder. Ambiguous window titles leave reminders pending.
@@ -100,7 +106,7 @@
 
 ## 0.3.0 — 2026-11-30
 
-**cozy-agents is now officepals.** Run `npx officepals`: it replaces cozy-agents' hooks (Claude Code and Codex) and copies your daily stats over by itself.
+**cozy-agents became officepals.** It migrates hooks for Claude Code and Codex and copies over daily stats.
 
 - **Codex** (CLI and app): its sessions join the office with their titles, plans on the whiteboard and a small "Codex" tag. `install`, `uninstall` and `status` cover `~/.codex/hooks.json`; Codex asks you to trust the hooks once.
 - The installed relay is now `~/.officepals/hooks/relay.mjs`.
@@ -130,4 +136,4 @@
 
 ## 0.1.0 — 2026-11-30 (cozy-agents)
 
-- `npx cozy-agents`: a 3D office that fills with your Claude Code sessions, live from hooks. Coworkers walk to the bookshelf, desks and server rack, get impatient when they wait on you, and go on strike after three minutes. English and Chinese.
+- The first release of cozy-agents, a 3D office that fills with your Claude Code sessions, live from hooks. Coworkers walk to the bookshelf, desks and server rack, get impatient when they wait on you, and go on strike after three minutes. English and Chinese.

@@ -1,20 +1,9 @@
 {
   "name": "officepals",
-  "version": "0.11.0",
+  "version": "0.11.1",
+  "private": true,
   "description": "See at a glance what every AI coding agent is doing — a cozy 3D office for Claude Code and Codex sessions.",
   "type": "module",
-  "bin": {
-    "officepals": "bin/officepals.mjs"
-  },
-  "files": [
-    "bin/",
-    "src/",
-    "web/",
-    "!web/_try/",
-    "LICENSE",
-    "README.md",
-    "CHANGELOG.md"
-  ],
   "scripts": {
     "start": "node bin/officepals.mjs",
     "test": "env -u CLAUDE_CODE_ENTRYPOINT -u __CFBundleIdentifier node --test test/"
@@ -22,16 +11,6 @@
   "engines": {
     "node": ">=18"
   },
-  "keywords": [
-    "claude-code",
-    "codex",
-    "ai-agents",
-    "coding-agents",
-    "three.js",
-    "visualization",
-    "hooks",
-    "developer-tools"
-  ],
   "license": "MIT",
   "repository": {
     "type": "git",
