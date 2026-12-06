@@ -4,7 +4,7 @@
 
 A cozy 3D office for your Claude Code and Codex sessions. Each session is a little coworker; keep them waiting too long and they go on strike.
 
-Download 0.11.6 / 下载安装包　**[Mac · Apple Silicon](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.6/officepals-0.11.6-arm64.dmg)** · **[Windows · x64](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.6/officepals-0.11.6-windows-x64-hidpi-custom-setup.exe)**
+Download 0.11.7 / 下载安装包　**[Mac · Apple Silicon](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.7/officepals-0.11.7-arm64.dmg)** · **[Windows · x64](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.7/officepals-0.11.7-windows-x64-hidpi-custom-setup.exe)**
 
 Watch **Release-check** ask for approval while two other sessions keep working. One Dock click brings its terminal forward.
 
@@ -65,7 +65,7 @@ officepals turns that into a glance. A small window in the corner of your screen
 
 OfficePals runs on Apple Silicon Macs. The app includes its own Node.js runtime.
 
-1. Download the [Apple Silicon disk image](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.6/officepals-0.11.6-arm64.dmg) and drag officepals into Applications.
+1. Download the [Apple Silicon disk image](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.7/officepals-0.11.7-arm64.dmg) and drag officepals into Applications.
 2. The app isn't signed by Apple yet, so the first time macOS says it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** (once).
 3. It asks once to add the hooks, then sits in the Dock and the menu bar:
    - a **mini window** floats above your other windows — no title bar; drag it by its top edge, resize it from the corner; double-click it (or ↗) and it grows into the full office; × hides it;
@@ -82,7 +82,7 @@ If you used **cozy-agents**, the Mac app carries over its hooks and daily stats.
 
 ### Windows preview
 
-Run the [x64 HiDPI installer](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.6/officepals-0.11.6-windows-x64-hidpi-custom-setup.exe) on Windows 10 or 11 with .NET Framework 4.8 or later. Choose the drive and folder on the **Choose Install Location** page. A fresh install suggests a non-system drive when one is available. Updates start with your current install folder. Setup installs Microsoft's WebView2 Runtime if needed, which requires an internet connection. Open OfficePals using its desktop shortcut or the Start menu, then choose **Add hooks…** from its notification area menu. The installer includes Node.js for the local service and hooks. Quit via the notification area before installing an update. The installed app can be removed from Windows Settings.
+Run the [x64 HiDPI installer](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.7/officepals-0.11.7-windows-x64-hidpi-custom-setup.exe) on Windows 10 or 11 with .NET Framework 4.8 or later. Choose the drive and folder on the **Choose Install Location** page. A fresh install suggests a non-system drive when one is available. Updates start with your current install folder. Setup installs Microsoft's WebView2 Runtime if needed, which requires an internet connection. Open OfficePals using its desktop shortcut or the Start menu, then choose **Add hooks…** from its notification area menu. The installer includes Node.js for the local service and hooks. Quit via the notification area before installing an update. The installed app can be removed from Windows Settings.
 
 For development, build the setup EXE on macOS or Linux with `bash windows/build.sh`. The script lists its build tools at the top.
 
@@ -238,7 +238,7 @@ officepals 把这件事变成"扫一眼"：桌面角落一个小窗，谁在忙�
 
 OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 
-1. 下载 [Apple Silicon 磁盘映像](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.6/officepals-0.11.6-arm64.dmg)，把 officepals 拖进"应用程序"。
+1. 下载 [Apple Silicon 磁盘映像](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.7/officepals-0.11.7-arm64.dmg)，把 officepals 拖进"应用程序"。
 2. 这个应用还没有经过苹果签名，第一次打开时 macOS 会提示"无法验证开发者"。打开**系统设置 → 隐私与安全性**，往下翻，点**仍要打开**（只需一次）。
 3. 第一次运行会询问是否添加 hooks，之后它会出现在程序坞和菜单栏里：
    - **小窗**浮在其他窗口上方，没有标题栏；拖顶部边缘移动，拖右下角调整大小；双击小窗（或点 ↗）会平滑放大成完整办公室，× 隐藏；
@@ -255,7 +255,7 @@ OfficePals 支持 Apple 芯片 Mac。安装包自带 Node.js。
 
 ### Windows 预览版
 
-在 Windows 10 或 11 上运行 [x64 高清修复版安装程序](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.6/officepals-0.11.6-windows-x64-hidpi-custom-setup.exe)，系统需有 .NET Framework 4.8 或更新版本。在「选择安装位置」页可更改盘符和文件夹。首次安装优先推荐可用的非系统固定磁盘，升级时会显示上次的安装位置。如果系统缺少 WebView2，安装器会联网补装。双击桌面的 OfficePals 快捷方式，或从「开始」菜单打开应用，再在系统托盘菜单里选「添加 hooks」。安装包自带本地服务和 hooks 所需的 Node.js。升级前请从托盘退出应用，也可以在 Windows「设置」中卸载。
+在 Windows 10 或 11 上运行 [x64 高清修复版安装程序](https://github.com/guluguludog0-commits/officepals/releases/download/v0.11.7/officepals-0.11.7-windows-x64-hidpi-custom-setup.exe)，系统需有 .NET Framework 4.8 或更新版本。在「选择安装位置」页可更改盘符和文件夹。首次安装优先推荐可用的非系统固定磁盘，升级时会显示上次的安装位置。如果系统缺少 WebView2，安装器会联网补装。双击桌面的 OfficePals 快捷方式，或从「开始」菜单打开应用，再在系统托盘菜单里选「添加 hooks」。安装包自带本地服务和 hooks 所需的 Node.js。升级前请从托盘退出应用，也可以在 Windows「设置」中卸载。
 
 开发者可在 macOS 或 Linux 运行 `bash windows/build.sh` 生成安装包。构建依赖见脚本开头。
 
