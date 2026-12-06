@@ -24,6 +24,7 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        Application.EnableVisualStyles();
         using (var mutex = new Mutex(true, @"Local\io.github.guluguludog0-commits.officepals", out bool first))
         {
             if (!first)
@@ -32,7 +33,6 @@ internal static class Program
                 if (window != IntPtr.Zero) PostMessage(window, ShowOfficeMessage, IntPtr.Zero, IntPtr.Zero);
                 return;
             }
-            Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var office = new OfficeWindow()) Application.Run(office);
         }
@@ -59,12 +59,12 @@ internal sealed class OfficeWindow : Form
         Text = "OfficePals";
         officeIcon = new Icon(Path.Combine(Resources, "app", "windows", "officepals.ico"));
         Icon = officeIcon;
-        MinimumSize = new Size(170, 135);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.Manual;
         Controls.Add(web);
         Opacity = 0;
-        ApplyLayout(true);
+        ShowInTaskbar = false;
+        Load += (s, e) => ApplyLayout(mini);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(T("Open office", "打开办公室"), null, (s, e) => ShowOffice(false));
@@ -155,9 +155,12 @@ internal sealed class OfficeWindow : Form
     private void ApplyLayout(bool compact)
     {
         var screen = Screen.FromControl(this).WorkingArea;
-        Size = new Size(Math.Min(compact ? 230 : 1150, screen.Width), Math.Min(compact ? 180 : 790, screen.Height));
+        var size = LogicalToDeviceUnits(compact ? new Size(230, 180) : new Size(1150, 790));
+        var margin = LogicalToDeviceUnits(14);
+        MinimumSize = LogicalToDeviceUnits(new Size(170, 135));
+        Size = new Size(Math.Min(size.Width, screen.Width), Math.Min(size.Height, screen.Height));
         Location = compact
-            ? new Point(Math.Max(screen.Left, screen.Right - Width - 14), Math.Max(screen.Top, screen.Bottom - Height - 14))
+            ? new Point(Math.Max(screen.Left, screen.Right - Width - margin), Math.Max(screen.Top, screen.Bottom - Height - margin))
             : new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
         TopMost = compact;
         ShowInTaskbar = !compact;

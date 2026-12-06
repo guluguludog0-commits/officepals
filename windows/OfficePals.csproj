@@ -5,6 +5,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <EnableDefaultItems>false</EnableDefaultItems>
     <AssemblyName>OfficePals</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AppConfig>App.config</AppConfig>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="OfficePals.cs" />

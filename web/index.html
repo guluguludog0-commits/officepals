@@ -12,14 +12,14 @@
     --muted: #8a84a3;
     --amber: #e8912d;
     --red: #e5484d;
-    --mono: "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%;
     overflow: hidden;
     color: var(--text);
-    font-family: -apple-system, "SF Pro Rounded", "PingFang SC", "Helvetica Neue", sans-serif;
+    font-family: -apple-system, "SF Pro Rounded", "PingFang SC", "Helvetica Neue", "Segoe UI", "Microsoft YaHei UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     background:
       radial-gradient(ellipse at 20% 10%, #fff3e3 0%, transparent 55%),
@@ -707,7 +707,12 @@ const { Reflector } = await import('/vendor/three/Reflector.js'); // (the corrid
 // ── Renderer, camera, light ─────────────────────────────────────
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let pixelScale = 1; // The weak-signal and old-TV effects reduce this in applyDepth.
+function syncPixelRatio(host) {
+  const ratio = (host.devicePixelRatio || 1) * pixelScale;
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+}
+syncPixelRatio(window);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -791,7 +796,7 @@ function fitTo(w, h) {
   labels.setSize(w, h);
   if (hallCam) { hallCam.aspect = w / h; hallCam.updateProjectionMatrix(); }
   roamCam.aspect = w / h; roamCam.updateProjectionMatrix();
-  applyQuality(w);
+  syncPixelRatio(pipWindow ?? window);
 }
 // Below this width the labels over heads would cover the room.
 const COMPACT_BELOW_PX = 760;
@@ -3420,22 +3425,6 @@ document.getElementById('pip-back').addEventListener('click', () => pipWindow?.c
 renderPipButton();
 
 // ── Power: the loop draws only as often as needed ──────────────
-// Sharpness: every window, the pop-out included, renders at the screen's own
-// pixel density (up to 2×). A small window is few pixels even at 2×, so
-// dropping the density there saved little and made it blurry on Retina.
-const SHADOW_SIZE = 2048;
-let pixelScale = 1; // below 1 deep inside the screens (see applyDepth)
-function applyQuality() {
-  const dpr = (pipWindow ?? window).devicePixelRatio || 1;
-  renderer.setPixelRatio(Math.min(dpr, 2) * pixelScale);
-  if (sun.shadow.mapSize.x !== SHADOW_SIZE) {
-    sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
-    sun.shadow.map?.dispose();
-    sun.shadow.map = null; // rebuilt at the new size on the next draw
-  }
-}
-applyQuality(innerWidth);
-
 // Frame rate by what's happening. Busy (someone walking, popping in, cheering,
 // fretting at your desk, a puff in the air, you turning the camera): every
 // display frame. Calm (agents sitting and typing): 30 fps, 20 while you're
@@ -4199,7 +4188,6 @@ function applyDepth() {
   renderer.domElement.style.filter = egg.filter ?? (depth ? `hue-rotate(${depth * 12}deg) saturate(${1 + depth * 0.05})` : '');
   scan.style.opacity = String(egg.scan ?? Math.min(0.05 * depth, 0.35));
   pixelScale = egg.pixel ?? 1;
-  applyQuality();
   fitTo(viewW, viewH);
   lastDaylight = null;
   applyDaylight();
@@ -6518,6 +6506,8 @@ function frame(now = performance.now()) {
   if (host.document.hidden) return;          // nobody can see it
   const fps = targetFps(now);
   if (fps && now - lastDraw < 1000 / fps - 2) return;
+  // Moving between monitors can change density without a CSS resize.
+  syncPixelRatio(host);
   lastDraw = now;
   fpsMeter.frames++;
   if (now - fpsMeter.since >= 1000) {
