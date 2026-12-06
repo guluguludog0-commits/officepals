@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Media;
@@ -83,6 +84,8 @@ internal sealed class OfficeWindow : Form
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = true;
         Load += (s, e) => ApplyLayout(mini);
+        SizeChanged += (s, e) => UpdateMiniCorners();
+        DpiChanged += (s, e) => UpdateMiniCorners();
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(T("Open office", "打开办公室"), null, (s, e) => ShowOffice(false));
@@ -188,6 +191,31 @@ internal sealed class OfficeWindow : Form
             ? new Point(Math.Max(screen.Left, screen.Right - Width - margin), Math.Max(screen.Top, screen.Bottom - Height - margin))
             : new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
         TopMost = compact;
+        UpdateMiniCorners();
+    }
+
+    private void UpdateMiniCorners()
+    {
+        if (!mini)
+        {
+            if (Region != null) Region = null;
+            return;
+        }
+        if (WindowState != FormWindowState.Normal || ClientSize.IsEmpty) return;
+
+        // Match the Mac mini window's 14-point radius at the current display scale.
+        int width = ClientSize.Width, height = ClientSize.Height;
+        int diameter = Math.Min(LogicalToDeviceUnits(28), Math.Min(width, height));
+        if (diameter <= 0) return;
+        using (var outline = new GraphicsPath())
+        {
+            outline.AddArc(0, 0, diameter, diameter, 180, 90);
+            outline.AddArc(width - diameter, 0, diameter, diameter, 270, 90);
+            outline.AddArc(width - diameter, height - diameter, diameter, diameter, 0, 90);
+            outline.AddArc(0, height - diameter, diameter, diameter, 90, 90);
+            outline.CloseFigure();
+            Region = new Region(outline);
+        }
     }
 
     private void MinimizeToTaskbar() => WindowState = FormWindowState.Minimized;

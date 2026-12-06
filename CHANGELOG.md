@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.7 — 2026-12-06
+
+- The Windows mini window now has four rounded corners that match the Mac mini window and adapt when you resize it or move it between displays with different scaling.
+
 ## 0.11.6 — 2026-12-06
 
 - On Windows, the taskbar icon stays visible in mini mode and when minimized. A red exclamation mark shows a waiting session and a green check shows an unseen completion. The full office now has a mini-window button, and the mini window has expand and minimize controls inside the scene.
