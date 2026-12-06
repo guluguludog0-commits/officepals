@@ -1,0 +1,70 @@
+name: Verify Windows release installer
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+      asset:
+        description: Windows x64 installer filename
+        required: true
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download released installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $env:ASSET
+      - name: Check install, move, upgrade and uninstall
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem -File *.exe -ErrorAction Stop).FullName
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficePals'
+          $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'OfficePals.lnk'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OfficePals.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          function RunSetup($arguments) {
+            $result = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru
+            if ($result.ExitCode -ne 0) { throw "Setup exited with $($result.ExitCode)" }
+          }
+          function CheckInstall($dir) {
+            $exe = Join-Path $dir 'OfficePals.exe'
+            if (!(Test-Path -LiteralPath $exe)) { throw "Missing app in $dir" }
+            if ((Get-ItemPropertyValue $key InstallLocation) -ne $dir) { throw 'Incorrect InstallLocation' }
+            foreach ($link in $desktop, $menu) {
+              if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) { throw "Invalid shortcut $link" }
+            }
+          }
+
+          RunSetup '/S'
+          $first = Get-ItemPropertyValue $key InstallLocation
+          CheckInstall $first
+          $otherDrives = [IO.DriveInfo]::GetDrives() | Where-Object {
+            $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.Name -ne "$env:SystemDrive\"
+          }
+          if ($otherDrives -and [IO.Path]::GetPathRoot($first) -eq "$env:SystemDrive\") { throw 'Expected a non-system drive' }
+
+          $custom = Join-Path $env:RUNNER_TEMP 'OfficePals 自选位置'
+          Set-Content (Join-Path $first 'keep.txt') 'user file'
+          RunSetup "/S /D=$custom"
+          CheckInstall $custom
+          if (Test-Path (Join-Path $first 'OfficePals.exe')) { throw 'Previous app still installed' }
+          if (!(Test-Path (Join-Path $first 'keep.txt'))) { throw 'Migration removed user file' }
+          RunSetup '/S'
+          CheckInstall $custom
+
+          $keep = Join-Path $custom 'resources\app\web\keep.txt'
+          Set-Content $keep 'user file'
+          $uninstaller = Join-Path $custom 'Uninstall.exe'
+          $result = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Uninstall exited with $($result.ExitCode)" }
+          foreach ($item in $desktop, $menu, $key, $uninstaller, (Join-Path $custom 'OfficePals.exe')) {
+            if (Test-Path $item) { throw "Uninstall left $item" }
+          }
+          if (!(Test-Path $keep)) { throw 'Uninstall removed user file' }

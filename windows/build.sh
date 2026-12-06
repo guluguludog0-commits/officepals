@@ -10,10 +10,11 @@ MAKENSIS="${MAKENSIS:-makensis}"
 DOTNET="${DOTNET:-dotnet}"
 DIST="$PWD/windows/dist"
 CACHE="$DIST/cache"
-OUTPUT="$DIST/officepals-$VERSION-windows-x64-webview2-setup.exe"
+OUTPUT="$DIST/officepals-$VERSION-windows-x64-hidpi-custom-setup.exe"
 mkdir -p "$CACHE"
 STAGE="$(mktemp -d "$DIST/stage.XXXXXX")"
-trap 'rm -r "$STAGE"' EXIT
+cleanup="$STAGE-cleanup.nsh"
+trap 'rm -r "$STAGE"; rm -f "$cleanup"' EXIT
 
 checksum() {
   if command -v shasum >/dev/null; then shasum -a 256 "$1" | cut -d' ' -f1
@@ -70,6 +71,22 @@ DOTNET_CLI_TELEMETRY_OPTOUT=1 "$DOTNET" build windows/OfficePals.csproj -c Relea
   "-p:BaseIntermediateOutputPath=$DIST/obj/" "-p:Version=$VERSION" "-p:ApplicationIcon=$app/windows/officepals.ico"
 cp "$DIST/native/OfficePals.exe" "$DIST/native/OfficePals.exe.config" "$DIST/native/"Microsoft.Web.WebView2.*.dll \
   "$DIST/native/WebView2Loader.dll" "$DIST/native/WebView2-LICENSE.txt" "$STAGE/"
-"$MAKENSIS" -V2 "-DVERSION=$VERSION" "-DSTAGE=$STAGE" "-DOUTPUT=$OUTPUT" "-DBOOTSTRAPPER=$bootstrapper" windows/installer.nsi
+# Generate exact removal instructions from the payload so a custom directory can
+# retain files the user adds, including files inside OfficePals subdirectories.
+python3 - "$STAGE" "$cleanup" <<'PY_CLEANUP'
+from pathlib import Path
+import sys
+
+stage, output = map(Path, sys.argv[1:])
+entries = sorted(stage.rglob('*'), reverse=True)
+lines = ['!macro RemoveInstalledFiles root', r'  Delete "${root}\Uninstall.exe"']
+for entry in entries:
+    relative = str(entry.relative_to(stage)).replace('/', '\\').replace('$', '$$')
+    command = 'RMDir' if entry.is_dir() else 'Delete'
+    lines.append(f'  {command} "${{root}}\\{relative}"')
+lines += ['  RMDir "${root}"', '!macroend']
+output.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+PY_CLEANUP
+"$MAKENSIS" -V2 "-DCLEANUP=$cleanup" "-DVERSION=$VERSION" "-DSTAGE=$STAGE" "-DOUTPUT=$OUTPUT" "-DBOOTSTRAPPER=$bootstrapper" windows/installer.nsi
 printf 'Installer: %s\n' "$OUTPUT"
 checksum "$OUTPUT"
