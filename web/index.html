@@ -100,6 +100,8 @@
   @keyframes home-in { from { opacity: 0; } }
   #title #gear-menu button { margin: 0; text-align: left; white-space: nowrap; padding: 5px 10px; font-size: 12px; }
   #title #gear-menu button[hidden] { display: none; }
+  #update-status { max-width: 230px; padding: 0 10px 4px; color: var(--text); font-size: 12px; }
+  #update-status:empty { display: none; }
   #title #side-toggle.alert { color: var(--red); border-color: rgba(229, 72, 77, 0.4); background: rgba(255, 238, 238, 0.9); }
   #title button.on { color: #2f9e5b; border-color: rgba(47, 158, 91, 0.35); }
   #pip-note { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 28px; text-align: center; pointer-events: auto; }
@@ -116,6 +118,19 @@
   body.in-app #title { top: 40px; }
   /* There the window's title bar has the "Mini window" button. */
   body.in-app #pip-toggle { display: none; }
+  #mini-tools { display: none; }
+  body.windows-mini #mini-tools { display: block; }
+  #mini-tools button { position: fixed; z-index: 40; top: 5px; width: 22px; height: 22px; padding: 0;
+    display: grid; place-items: center; border: 0; border-radius: 50%; background: #fffc;
+    color: #524b61; font: 600 15px/1 "Segoe UI", sans-serif; cursor: pointer; opacity: 0.55; }
+  body:hover #mini-tools button, #mini-tools:focus-within button { opacity: 1; }
+  #mini-expand { right: 34px; }
+  #mini-hide { right: 6px; }
+  #mini-drag, #mini-resize { position: fixed; z-index: 39; touch-action: none; }
+  #mini-drag { inset: 0 60px auto 0; height: 26px; cursor: grab; }
+  #mini-resize { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize;
+    background: repeating-linear-gradient(135deg, transparent 0 3px, #fff9 3px 4px);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%); }
   /* Small windows (?mini, the pop-out, a narrow main window): no text labels
      over heads, so you can see what everyone is doing. */
   body.compact .tag { display: none !important; }
@@ -332,6 +347,11 @@
 <body>
 <div id="back-sky"></div>
 <div id="app"></div>
+<div id="mini-tools">
+  <div id="mini-drag"></div>
+  <button id="mini-expand">⤢</button><button id="mini-hide">×</button>
+  <div id="mini-resize"></div>
+</div>
 
 <div id="title" class="hud">
   <h1><span data-t="brand"></span> <span class="dot">·</span> officepals</h1>
@@ -348,6 +368,8 @@
     <div id="gear-menu" class="panel" hidden>
       <button id="side-toggle"></button>
       <button id="side-mode"></button>
+      <button id="update-action" hidden></button>
+      <span id="update-status" role="status"></span>
     </div>
   </span>
 </div>
@@ -780,9 +802,10 @@ controls.addEventListener('change', () => {
   roamV.set(Math.max(-PAN_ROAM, Math.min(PAN_ROAM, t.x)) - t.x, 0, Math.max(-PAN_ROAM, Math.min(PAN_ROAM, t.z)) - t.z);
   if (roamV.lengthSq() > 1e-8) { t.add(roamV); camera.position.add(roamV); }
 });
-let userTook = false, lastMoved = 0;
-controls.addEventListener('start', () => (userTook = true));
-controls.addEventListener('change', () => { if (userTook) lastMoved = performance.now(); });
+let userTook = false, dragging = false, lastMoved = -Infinity;
+controls.addEventListener('start', () => { dragging = true; lastMoved = performance.now(); });
+controls.addEventListener('change', () => { if (dragging) userTook = true; });
+controls.addEventListener('end', () => { dragging = false; lastMoved = performance.now(); });
 
 function fitTo(w, h) {
   viewW = w;
@@ -2736,6 +2759,9 @@ class Agent {
     deskOf.delete(this);
     this.path = route(this.pos, DOOR_OUT);
     this.finalFace = -Math.PI / 2;
+    // A minimized window may not animate the walk out for a while.
+    this.pendingCompletion = null;
+    doneUnseen.delete(this.session);
     renderApprovals(true);
   }
 
@@ -2963,7 +2989,7 @@ function log(html) {
   while (logList.children.length > 5) logList.lastChild.remove();
 }
 const reqList = document.getElementById('req-list');
-let hudTick = 0;
+let nextHudUpdate = 0;
 const PROVIDER_NAME = { codex: 'Codex' };
 /** A small "Codex" tag for coworkers that aren't Claude Code sessions. */
 const provBadge = (a) => (PROVIDER_NAME[a.provider] ? `<span class="prov">${PROVIDER_NAME[a.provider]}</span>` : '');
@@ -2981,8 +3007,9 @@ function askDetail(tool, cmd, label) {
 
 let lastWaitingSent = -1;
 function renderApprovals(force) {
-  if (!force && --hudTick > 0) return;
-  hudTick = 8;
+  const now = performance.now();
+  if (!force && now < nextHudUpdate) return;
+  nextHudUpdate = now + 250;
   const waiting = [...agents, ...subs].filter((a) => a.wait);
   reqList.innerHTML = waiting.length === 0
     ? `<div class="empty">${agents.some((a) => !a.idling && !a.exiting) ? T.allGood : T.allResting}</div>`
@@ -3102,6 +3129,7 @@ const alertBtn = document.getElementById('alert-toggle');
 // app for chimes and notifications, which the app plays and shows natively.
 const appBridge = window.officepalsBridge ?? window.webkit?.messageHandlers?.officepals ?? null;
 const IN_APP = !!appBridge;
+const WINDOWS_APP = !!window.officepalsBridge;
 const DEMO = new URLSearchParams(location.search).has('demo');
 const ALERTS_OWNER = !DEMO && (!IN_APP || new URLSearchParams(location.search).has('owner'));
 function toApp(msg) {
@@ -3294,7 +3322,7 @@ function dockSync() {
   const done = [...targets.keys()];
   const completionIds = Object.fromEntries(targets);
   let image = null;
-  if ((wait.length || done.length) && !faceSent) {
+  if (!WINDOWS_APP && (wait.length || done.length) && !faceSent) {
     try { image = portrait(me.ch); } catch (e) { console.warn('[dock] no portrait', e); }
     faceSent = !!image;
   }
@@ -3356,6 +3384,7 @@ renderAlertButton();
 addEventListener('storage', (e) => {
   if (e.key !== ALERTS_KEY) return;
   alerts.level = ALERT_LEVELS.includes(e.newValue) ? e.newValue : e.newValue === '1' ? 'all' : 'quiet';
+  dockSync();
   renderAlertButton();
 });
 
@@ -3373,12 +3402,29 @@ let MINI = false;
 function setMini(on) {
   MINI = on;
   document.body.classList.toggle('mini', on);
-  document.body.classList.toggle('in-app', IN_APP && !on);
+  document.body.classList.toggle('in-app', IN_APP && !WINDOWS_APP && !on);
+  document.body.classList.toggle('windows-mini', WINDOWS_APP && on);
   if (on && pipChip.parentNode !== document.body) document.body.append(pipChip); // stays, faded, in the full layout
   document.body.classList.toggle('compact', on || innerWidth < COMPACT_BELOW_PX);
   renderApprovals(true);
 }
 window.officepalsSetMini = setMini;
+if (WINDOWS_APP) {
+  for (const [id, type, label] of [
+    ['mini-expand', 'showOffice', LANG === 'zh' ? '打开办公室' : 'Open the office'],
+    ['mini-hide', 'hideMini', LANG === 'zh' ? '收起到任务栏' : 'Minimize to taskbar'],
+  ]) {
+    const button = document.getElementById(id);
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.onclick = () => toApp({ type });
+  }
+  for (const [id, type] of [['mini-drag', 'moveMini'], ['mini-resize', 'resizeMini']]) {
+    document.getElementById(id).onpointerdown = e => {
+      if (e.button === 0) { e.preventDefault(); toApp({ type }); }
+    };
+  }
+}
 
 function renderPipButton() {
   pipBtn.textContent = IN_APP ? T.pipApp : pipWindow ? T.pipClose : T.pip;
@@ -3428,14 +3474,11 @@ renderPipButton();
 // Frame rate by what's happening. Busy (someone walking, popping in, cheering,
 // fretting at your desk, a puff in the air, you turning the camera): every
 // display frame. Calm (agents sitting and typing): 30 fps, 20 while you're
-// looking at another window. An empty office: 8 fps.
+// looking at another window. An empty office with a stationary camera: 8 fps.
 const FPS_CALM = 30, FPS_CALM_AWAY = 20, FPS_EMPTY = 8;
 const DRAG_SETTLE_MS = 1200; // camera damping after you let go
-let dragging = false, draggedAt = 0;
-controls.addEventListener('start', () => (dragging = true));
-controls.addEventListener('end', () => { dragging = false; draggedAt = performance.now(); });
 function sceneBusy(now) {
-  if (intro < 1 || dive || HALL.on || ROAM.on || doorTrip || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - draggedAt < DRAG_SETTLE_MS || particles.length) return true;
+  if (overviewDrifting(now) || homing || viewKeys.size || intro < 1 || dive || HALL.on || ROAM.on || doorTrip || flip || spring || Math.abs(flipAngle) > 0.002 || dragging || now - lastMoved < DRAG_SETTLE_MS || particles.length) return true;
   for (const a of agents.concat(subs)) {
     if (a.path.length || a.wait || a.t < a.cheerUntil || a.t < (a.oopsUntil ?? 0)) return true;
     if (a.appearAt !== undefined && a.t - a.appearAt < TELEPORT_POP_SEC) return true;
@@ -3951,6 +3994,11 @@ function driftSph(t, out) {
 // Recenter: 🎯 (shown once you've moved the view) or R glides the camera back
 // to the usual overview, which then drifts gently again.
 const HOME_SEC = 0.8;
+const DRIFT_IDLE_MS = 15_000;
+let driftTime = 0;
+function overviewDrifting(now) {
+  return !userTook && !dragging && now - lastMoved >= DRIFT_IDLE_MS;
+}
 let homing = null;
 const homeS = new THREE.Spherical(40, 1.13, Math.PI / 4), homeTmp = new THREE.Spherical();
 // The "back to the whole office" hint shows only once you've really gone
@@ -3960,23 +4008,23 @@ const homeS = new THREE.Spherical(40, 1.13, Math.PI / 4), homeTmp = new THREE.Sp
 const HOME_AFTER_MS = 12_000;
 let homeFree = false;
 const farS = new THREE.Spherical(), farV = new THREE.Vector3();
-function farFromHome(t, k = 1) {
+function farFromHome(k = 1) {
   if (Math.abs(Math.log(camera.zoom)) > 0.4 * k) return true; // ~1.5x in, or out
   if (controls.target.distanceTo(target) > 2.5 * k) return true;
   farS.setFromVector3(farV.subVectors(camera.position, controls.target));
-  driftSph(t, homeS);
+  driftSph(driftTime, homeS);
   const dth = Math.abs(Math.atan2(Math.sin(farS.theta - homeS.theta), Math.cos(farS.theta - homeS.theta)));
   return dth > 0.6 * k || Math.abs(farS.phi - homeS.phi) > 0.3 * k;
 }
 function homeView() {
-  if (MINI || HALL.on || doorTrip || dive || flip || homing) return;
+  if (HALL.on || ROAM.on || doorTrip || dive || flip || homing) return;
   homing = { t: 0, look: controls.target.clone(), s: new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), zoom: camera.zoom };
   controls.enabled = false;
 }
-function updateHoming(dt, t) {
+function updateHoming(dt) {
   homing.t += dt;
   const k = ease(Math.min(1, homing.t / HOME_SEC)), a = homing.s;
-  driftSph(t, homeS);
+  driftSph(driftTime, homeS);
   const dth = Math.atan2(Math.sin(homeS.theta - a.theta), Math.cos(homeS.theta - a.theta)); // the short way round
   homeTmp.set(a.radius + (homeS.radius - a.radius) * k, a.phi + (homeS.phi - a.phi) * k, a.theta + dth * k);
   controls.target.lerpVectors(homing.look, target, k);
@@ -4000,7 +4048,7 @@ const VIEW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'K
 addEventListener('keydown', (e) => {
   if (HALL.on || ROAM.on || MINI || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if (e.code === 'KeyR' || e.code === 'Digit0' || e.code === 'Numpad0') { if (!e.repeat) homeView(); return; }
+  if (e.code === 'KeyR' || e.code === 'Digit0' || e.code === 'Numpad0') { if (!e.repeat) resetOverview(); return; }
   if (VIEW_KEYS.has(e.code)) { viewKeys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', (e) => viewKeys.delete(e.code));
@@ -4474,12 +4522,39 @@ const sideBtn = document.getElementById('side-toggle');
 const sideModeBtn = document.getElementById('side-mode');
 const homeBtn = document.getElementById('home-view');
 const gearBtn = document.getElementById('gear'), gearMenu = document.getElementById('gear-menu');
+if (IN_APP && window.officepalsCanUpdate) {
+  const button = document.getElementById('update-action');
+  const status = document.getElementById('update-status');
+  const zh = LANG === 'zh';
+  let offered = false;
+  window.officepalsUpdateState = (state, current, latest) => {
+    offered = state === 'available';
+    button.disabled = state === 'checking' || state === 'downloading';
+    button.textContent = offered ? (zh ? '下载并安装 v' : 'Download and install v') + latest
+      : state === 'checking' ? (zh ? '正在检查…' : 'Checking…')
+      : state === 'downloading' ? (zh ? '正在下载并校验…' : 'Downloading and verifying…')
+      : (zh ? '检查更新' : 'Check for updates');
+    const installed = current ? (zh ? '当前版本 v' : 'Installed v') + current : '';
+    status.textContent = state === 'current' ? installed + (zh ? '，已是最新版。' : ' is up to date.')
+      : state === 'error' ? (zh ? '更新未完成，请检查网络后重试。' : 'Update failed. Check your connection and retry.')
+      : offered ? installed + (WINDOWS_APP ? (zh ? '。下载完成后将退出并打开安装向导。' : '. The app will quit and open setup.')
+        : (zh ? '。下载完成后将退出，请在磁盘映像中将新版拖入「应用程序」。' : '. The app will quit. Drag the new app into Applications.'))
+      : installed;
+    button.hidden = false;
+  };
+  button.onclick = () => toApp({ type: offered ? 'downloadUpdate' : 'checkUpdate' });
+  toApp({ type: 'updateState' });
+}
 function closeGear() { gearMenu.hidden = true; gearBtn.classList.remove('open'); }
 gearBtn.addEventListener('click', () => { gearMenu.hidden = !gearMenu.hidden; gearBtn.classList.toggle('open', !gearMenu.hidden); });
 addEventListener('pointerdown', (e) => { if (!gearMenu.hidden && !e.target.closest('#gear-wrap')) closeGear(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGear(); });
-homeBtn.addEventListener('click', () => homeView());
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && escFree && homeFree) { escFree = false; homeView(); } }); // (registered after the others: last in line)
+function resetOverview() {
+  lastMoved = performance.now();
+  homeView();
+}
+homeBtn.addEventListener('click', resetOverview);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && escFree && homeFree) { escFree = false; resetOverview(); } }); // (registered after the others: last in line)
 function renderSideButton() {
   const other = agents.filter((a) => a.side !== shownSide);
   const waiting = other.filter((a) => a.wait).length + subs.filter((s) => s.side !== shownSide && s.wait).length;
@@ -6520,7 +6595,7 @@ function frame(now = performance.now()) {
   const t = clock.elapsedTime;
 
   if (intro < 1 && userTook) intro = 1; // you scrolled or dragged first: the opening zoom gives way
-  if (intro < 1) {
+  if (intro < 1 && !dragging) {
     intro = Math.min(1, intro + dt / 2.4);
     camera.zoom = 0.55 + 0.45 * (1 - Math.pow(1 - intro, 3));
     camera.updateProjectionMatrix();
@@ -6528,10 +6603,15 @@ function frame(now = performance.now()) {
   if (updateDive(dt) || updateDoorTrip(dt) || HALL.on || ROAM.on) {
     // a flight (into a screen, out of the door) or the corridor has the camera
   } else {
-    if (homing) updateHoming(dt, t);
+    // A nudge at the overview can ease back on its own. A deliberately
+    // zoomed, panned or rotated view stays where the user put it.
+    if (userTook && !homing && !dragging && !viewKeys.size && !depth && !flip &&
+        now - lastMoved >= DRIFT_IDLE_MS && !farFromHome(0.15)) homeView();
+    if (homing) updateHoming(dt);
     else {
-      if (!userTook) {
-        driftSph(t, sph);
+      if (overviewDrifting(now)) {
+        driftTime += dt;
+        driftSph(driftTime, sph);
         camera.position.setFromSpherical(sph).add(target);
         camera.lookAt(target);
       }
@@ -6540,7 +6620,7 @@ function frame(now = performance.now()) {
     }
   }
   homeFree = userTook && !homing && !HALL.on && !ROAM.on && !doorTrip && !dive && !depth && !flip && !MINI;
-  const homeShown = homeFree && (homeBtn.hidden ? farFromHome(t) && performance.now() - lastMoved > HOME_AFTER_MS : farFromHome(t, 0.6));
+  const homeShown = homeFree && (homeBtn.hidden ? farFromHome() && now - lastMoved > HOME_AFTER_MS : farFromHome(0.6));
   if (homeBtn.hidden === homeShown) homeBtn.hidden = !homeShown;
   chairs(dt);
   fadeWalls(dt);

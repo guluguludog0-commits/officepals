@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.6 — 2026-12-06
+
+- On Windows, the taskbar icon stays visible in mini mode and when minimized. A red exclamation mark shows a waiting session and a green check shows an unseen completion. The full office now has a mini-window button, and the mini window has expand and minimize controls inside the scene.
+- The overview camera follows the display refresh rate while drifting. Clicking or resetting the overview pauses the drift for about 15 seconds. A deliberately moved or zoomed view stays in place.
+- Both desktop apps can check for a newer GitHub release from Settings, download the installer for the current platform and verify its SHA-256 digest before opening it.
+
 ## 0.11.5 — 2026-12-05
 
 - Save an office postcard from the overview or press P in first person, third person or the corridor. PNGs keep poses, status and headcount, hide project and session details, and go into `Pictures/OfficePals图片`.

@@ -313,6 +313,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   private var statusItem: NSStatusItem!
   private var server: Process?
   private var quitting = false
+  private var updateState = "idle"
+  private var offeredVersion = ""
   private var mini: MiniPanel?
   private var miniContent: MiniContent?
   private var office: NSWindow?
@@ -501,15 +503,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   /// Run the officepals CLI with the bundled Node (install, uninstall, status).
   @discardableResult
   private func runCLI(_ args: [String]) -> (ok: Bool, output: String) {
+    runNode([cli] + args)
+  }
+
+  private func runNode(_ args: [String]) -> (ok: Bool, output: String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: node)
-    p.arguments = [cli] + args
+    p.arguments = args
     let pipe = Pipe()
     p.standardOutput = pipe
     p.standardError = pipe
     do { try p.run() } catch { return (false, error.localizedDescription) }
-    p.waitUntilExit()
     let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    p.waitUntilExit()
     return (p.terminationStatus == 0, out.trimmingCharacters(in: .whitespacesAndNewlines))
   }
 
@@ -552,6 +558,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
   private func makeWeb(query: String) -> WKWebView {
     let cfg = WKWebViewConfiguration()
+    cfg.userContentController.addUserScript(WKUserScript(source: "window.officepalsCanUpdate = true",
+                                                         injectionTime: .atDocumentStart, forMainFrameOnly: true))
     cfg.userContentController.add(self, name: "officepals")
     cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "officepalsViewing")
     cfg.mediaTypesRequiringUserActionForPlayback = []
@@ -1009,9 +1017,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                   onlySession: request["onlySession"] as? Bool ?? false), nil)
   }
 
+  private func sendUpdateState() {
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    web.callAsyncJavaScript("window.officepalsUpdateState?.(state, current, latest)",
+                            arguments: ["state": updateState, "current": version, "latest": offeredVersion],
+                            in: nil, in: .page, completionHandler: nil)
+  }
+
+  private func updateApp(download: Bool) {
+    guard updateState != "checking", updateState != "downloading", !download || updateState == "available" else { return }
+    updateState = download ? "downloading" : "checking"
+    sendUpdateState()
+    let helper = resources.appendingPathComponent("app/src/update.mjs").path
+    let args = download ? [helper, "download", offeredVersion] : [helper, "check"]
+    DispatchQueue.global(qos: .utility).async {
+      let result = self.runNode(args)
+      let data = try? JSONDecoder().decode([String: String].self, from: Data(result.output.utf8))
+      DispatchQueue.main.async {
+        guard !self.quitting else { return }
+        if result.ok, let data, let state = data["status"] {
+          if download, let path = data["path"] {
+            if NSWorkspace.shared.open(URL(fileURLWithPath: path)) { NSApp.terminate(nil); return }
+            self.updateState = "error"
+          } else {
+            self.updateState = state
+            self.offeredVersion = state == "available" ? data["version"] ?? "" : ""
+          }
+        } else { self.updateState = "error" }
+        self.sendUpdateState()
+      }
+    }
+  }
+
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard let msg = message.body as? [String: Any], let type = msg["type"] as? String else { return }
     switch type {
+    case "updateState", "checkUpdate", "downloadUpdate":
+      let origin = message.frameInfo.securityOrigin
+      guard message.frameInfo.isMainFrame, origin.protocol == "http", origin.host == "127.0.0.1", origin.port == PORT else { return }
+      if type == "updateState" { sendUpdateState() }
+      else { updateApp(download: type == "downloadUpdate") }
     case "postcard":
       let origin = message.frameInfo.securityOrigin
       guard message.frameInfo.isMainFrame, origin.protocol == "http", origin.host == "127.0.0.1", origin.port == PORT else { return }

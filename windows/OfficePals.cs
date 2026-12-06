@@ -25,6 +25,7 @@ internal static class Program
     private static void Main()
     {
         Application.EnableVisualStyles();
+        string installer = null;
         using (var mutex = new Mutex(true, @"Local\io.github.guluguludog0-commits.officepals", out bool first))
         {
             if (!first)
@@ -34,24 +35,40 @@ internal static class Program
                 return;
             }
             Application.SetCompatibleTextRenderingDefault(false);
-            using (var office = new OfficeWindow()) Application.Run(office);
+            using (var office = new OfficeWindow())
+            {
+                Application.Run(office);
+                installer = office.UpdateInstaller;
+            }
         }
+        if (installer == null) return;
+        try { Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true }); }
+        catch (Exception error) { MessageBox.Show(error.Message + "\n" + installer, "OfficePals"); }
     }
 }
 
 internal sealed class OfficeWindow : Form
 {
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
     private const string Origin = "http://127.0.0.1:4747";
     private static readonly string Resources = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "resources");
     private static readonly string Backend = Path.Combine(Resources, "app", "windows", "backend.mjs");
     private static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
     private readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill };
     private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 24_000_000 };
+    private readonly TaskbarStatus taskbar = new TaskbarStatus();
     private readonly NotifyIcon tray;
     private readonly Icon officeIcon;
     private Process server;
+    internal string UpdateInstaller { get; private set; }
+    private string updateState = "idle", offeredVersion;
+    private static readonly string Version = typeof(OfficeWindow).Assembly.GetName().Version.ToString(3);
     private bool mini = true, quitting, hooksBusy, done, weekBalloon, fullscreen;
     private int waiting;
+    private bool waitingAlert;
     private Rectangle beforeFullscreen;
 
     public OfficeWindow()
@@ -63,13 +80,14 @@ internal sealed class OfficeWindow : Form
         StartPosition = FormStartPosition.Manual;
         Controls.Add(web);
         Opacity = 0;
-        ShowInTaskbar = false;
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = true;
         Load += (s, e) => ApplyLayout(mini);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(T("Open office", "打开办公室"), null, (s, e) => ShowOffice(false));
         menu.Items.Add(T("Show mini window", "显示小窗"), null, (s, e) => ShowOffice(true));
-        menu.Items.Add(T("Hide window", "隐藏窗口"), null, (s, e) => Hide());
+        menu.Items.Add(T("Minimize to taskbar", "收起到任务栏"), null, (s, e) => MinimizeToTaskbar());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(T("Cycle alerts", "切换提醒模式"), null, async (s, e) => await Page("document.getElementById('alert-toggle')?.click()"));
         menu.Items.Add(T("Add hooks…", "添加 hooks…"), null, async (s, e) => await ChangeHooks(true));
@@ -109,16 +127,22 @@ internal sealed class OfficeWindow : Form
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.NavigationStarting += (s, e) => e.Cancel = !IsOfficeUri(e.Uri);
+            core.ContentLoading += (s, e) => {
+                // A fresh document will send its own snapshot. Demo pages never send live alerts.
+                waiting = 0;
+                waitingAlert = done = false;
+                RefreshTaskbar();
+            };
             core.NewWindowRequested += (s, e) => e.Handled = true;
             core.DownloadStarting += (s, e) => e.Cancel = true;
             core.WebMessageReceived += OnMessage;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                "if (window === top) window.officepalsBridge = {postMessage: (msg) => chrome.webview.postMessage(msg)};");
+                "if (window === top) { window.officepalsCanUpdate = true; window.officepalsBridge = {postMessage: (msg) => chrome.webview.postMessage(msg)}; }");
             core.NavigationCompleted += async (s, e) => {
                 if (e.IsSuccess)
                 {
                     Opacity = 1;
-                    await Page(mini ? "window.officepalsSetMini?.(true)" : "window.officepalsSetMini?.(false)");
+                    await SyncMiniLayout();
                 }
                 else if (!quitting) ShowErrorAndQuit(T("The office page could not load.", "无法加载办公室页面。"));
             };
@@ -157,14 +181,16 @@ internal sealed class OfficeWindow : Form
         var screen = Screen.FromControl(this).WorkingArea;
         var size = LogicalToDeviceUnits(compact ? new Size(230, 180) : new Size(1150, 790));
         var margin = LogicalToDeviceUnits(14);
+        FormBorderStyle = compact ? FormBorderStyle.None : FormBorderStyle.Sizable;
         MinimumSize = LogicalToDeviceUnits(new Size(170, 135));
         Size = new Size(Math.Min(size.Width, screen.Width), Math.Min(size.Height, screen.Height));
         Location = compact
             ? new Point(Math.Max(screen.Left, screen.Right - Width - margin), Math.Max(screen.Top, screen.Bottom - Height - margin))
             : new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
         TopMost = compact;
-        ShowInTaskbar = !compact;
     }
+
+    private void MinimizeToTaskbar() => WindowState = FormWindowState.Minimized;
 
     private async void ShowOffice(bool compact)
     {
@@ -179,7 +205,19 @@ internal sealed class OfficeWindow : Form
         }
         Show();
         Activate();
-        await Page(mini ? "window.officepalsSetMini?.(true)" : "window.officepalsSetMini?.(false)");
+        await SyncMiniLayout();
+    }
+
+    private Task SyncMiniLayout() => Page("window.officepalsWantMini = " + (mini ? "true" : "false") +
+        "; window.officepalsSetMini?.(window.officepalsWantMini)");
+
+    private void BeginMiniDrag(bool resize)
+    {
+        if (!mini || MouseButtons != MouseButtons.Left) return;
+        ReleaseCapture();
+        // Enter the system move/size loop from the embedded WebView's pointer event.
+        const int wmSysCommand = 0x0112, moveCaption = 0xF012, sizeBottomRight = 0xF008;
+        SendMessage(Handle, wmSysCommand, (IntPtr)(resize ? sizeBottomRight : moveCaption), IntPtr.Zero);
     }
 
     private void SetFullscreen(bool enabled)
@@ -242,17 +280,24 @@ internal sealed class OfficeWindow : Form
                 break;
             case "showMini": ShowOffice(true); break;
             case "showOffice": ShowOffice(false); break;
+            case "hideMini": if (mini) MinimizeToTaskbar(); break;
+            case "moveMini": BeginInvoke(new Action(() => BeginMiniDrag(false))); break;
+            case "resizeMini": BeginInvoke(new Action(() => BeginMiniDrag(true))); break;
+            case "updateState": _ = SendUpdateState(); break;
+            case "checkUpdate": _ = UpdateApp(false); break;
+            case "downloadUpdate": _ = UpdateApp(true); break;
             case "fullscreen":
                 if (message.TryGetValue("on", out var full) && full is bool enabled) SetFullscreen(enabled);
                 break;
             case "chime": SystemSounds.Asterisk.Play(); break;
             case "waiting":
                 waiting = message.TryGetValue("count", out var count) && count is int number ? Math.Max(0, number) : 0;
-                RefreshTray();
+                RefreshTaskbar();
                 break;
             case "dock":
+                waitingAlert = message.TryGetValue("wait", out var waits) && waits is System.Collections.IList hosts && hosts.Count > 0;
                 done = message.TryGetValue("done", out var jobs) && jobs is System.Collections.IList list && list.Count > 0;
-                RefreshTray();
+                RefreshTaskbar();
                 break;
             case "notify":
                 if (message.TryGetValue("title", out var title) && title is string heading &&
@@ -265,9 +310,17 @@ internal sealed class OfficeWindow : Form
         }
     }
 
-    private void RefreshTray() => tray.Text = waiting > 0
-        ? T($"OfficePals · {waiting} waiting", $"OfficePals · {waiting} 个会话在等你")
-        : done ? T("OfficePals · Task completed", "OfficePals · 任务已完成") : "OfficePals";
+    private void RefreshTaskbar()
+    {
+        if (tray == null || quitting) return;
+        var badge = waitingAlert ? taskbar.Waiting : done ? taskbar.Done : null;
+        var description = waitingAlert ? T($"{waiting} waiting", $"{waiting} 个会话在等你")
+            : done ? T("Task completed", "任务已完成") : "";
+        tray.Text = waiting > 0 ? T($"OfficePals · {waiting} waiting", $"OfficePals · {waiting} 个会话在等你")
+            : done ? T("OfficePals · Task completed", "OfficePals · 任务已完成") : "OfficePals";
+        tray.Icon = badge ?? officeIcon;
+        if (IsHandleCreated) taskbar.SetOverlay(Handle, badge, description);
+    }
 
     private async Task ChangeHooks(bool install)
     {
@@ -287,8 +340,39 @@ internal sealed class OfficeWindow : Form
         finally { hooksBusy = false; }
     }
 
-    private static Task RunHookCommand(string command) => Task.Run(() => {
-        using (var process = Process.Start(StartInfo(command)))
+    private Task SendUpdateState() => Page("window.officepalsUpdateState?.(" + json.Serialize(updateState) +
+        "," + json.Serialize(Version) + "," + json.Serialize(offeredVersion) + ")");
+
+    private async Task UpdateApp(bool download)
+    {
+        if (updateState == "checking" || updateState == "downloading" || (download && updateState != "available")) return;
+        updateState = download ? "downloading" : "checking";
+        try
+        {
+            await SendUpdateState();
+            var info = StartInfo("");
+            var helper = Path.Combine(Resources, "app", "src", "update.mjs");
+            info.Arguments = "\"" + helper + "\" " + (download ? "download " + offeredVersion : "check");
+            info.StandardOutputEncoding = System.Text.Encoding.UTF8;
+            var result = json.Deserialize<Dictionary<string, string>>(await RunCommand(info));
+            if (quitting) return;
+            if (download && result.TryGetValue("path", out var path) && !string.IsNullOrEmpty(path))
+            {
+                UpdateInstaller = path;
+                Quit();
+                return;
+            }
+            updateState = result["status"];
+            offeredVersion = updateState == "available" ? result["version"] : null;
+        }
+        catch (Exception error) { Trace.WriteLine(error.Message); updateState = "error"; }
+        await SendUpdateState();
+    }
+
+    private static Task RunHookCommand(string command) => RunCommand(StartInfo(command));
+
+    private static Task<string> RunCommand(ProcessStartInfo info) => Task.Run(() => {
+        using (var process = Process.Start(info))
         {
             process.StandardInput.Close();
             var output = process.StandardOutput.ReadToEndAsync();
@@ -296,6 +380,7 @@ internal sealed class OfficeWindow : Form
             process.WaitForExit();
             Task.WaitAll(output, errors);
             if (process.ExitCode != 0) throw new InvalidOperationException(errors.Result.Trim());
+            return output.Result;
         }
     });
 
@@ -315,6 +400,17 @@ internal sealed class OfficeWindow : Form
     {
         if (message.Msg == Program.ShowOfficeMessage) ShowOffice(false);
         base.WndProc(ref message);
+        if (message.Msg == TaskbarStatus.ButtonCreated && !quitting)
+        {
+            taskbar.Connect();
+            RefreshTaskbar();
+        }
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        taskbar?.Disconnect();
+        base.OnHandleDestroyed(e);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -322,7 +418,7 @@ internal sealed class OfficeWindow : Form
         if (!quitting && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
-            Hide();
+            MinimizeToTaskbar();
         }
         base.OnFormClosing(e);
     }
@@ -333,6 +429,7 @@ internal sealed class OfficeWindow : Form
         tray.Visible = false;
         tray.ContextMenuStrip.Dispose();
         tray.Dispose();
+        taskbar.Dispose();
         web.Dispose();
         officeIcon.Dispose();
         if (server != null)
