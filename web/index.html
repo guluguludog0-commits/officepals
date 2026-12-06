@@ -5444,9 +5444,33 @@ const ROOM_MIN_X = -7.0, ROOM_MAX_X = 7.45, ROOM_MIN_Z = -4.95, ROOM_MAX_Z = 5.4
 const OFFICE_FLOOR = { x0: -7.7, x1: 7.7, z0: -5.7, z1: 5.7 };
 const FALL_UNLOCK_KEY = 'officepals-fall-unlocked';
 let fallUnlocked = localStorage.getItem(FALL_UNLOCK_KEY) === '1';
-const FALL_LOOP = 29, FALL_WRAP_Y = -7, FALL_STEER = 5, FALL_MISS_LIMIT = 5;
+const FALL_LOOP = 39, FALL_WRAP_Y = -7, FALL_STEER = 5, FALL_MISS_LIMIT = 5;
 const FALL_STREAK_COUNT = 28;
-let fallStreaks, fallDistance = 0;
+let fallStreaks, frontFallTrails, fallDistance = 0;
+function makeFrontFallTrails() {
+  // Give nearby trails a visible width against the front office's pale sky.
+  // Each points up, with a longer tail below it; perspective widens them as they pass.
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 1, 0, -0.5, 0.8, 0, 0, 0, 0, 0.5, 0.8, 0,
+  ], 3));
+  shape.setIndex([0, 1, 2, 0, 2, 3]);
+  const material = new THREE.MeshBasicMaterial({ color: 0x7764ac, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  material.forceSinglePass = true;
+  const trails = new THREE.InstancedMesh(shape, material, 64);
+  const pose = new THREE.Object3D();
+  for (let i = 0; i < trails.count; i++) {
+    const angle = i * 2.39996, radius = 1.9 + (i % 9) * 0.57;
+    pose.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+    pose.rotation.y = Math.PI / 2 - angle;
+    pose.scale.set(0.025 + (i % 3) * 0.015, 1, 1);
+    pose.updateMatrix();
+    trails.setMatrixAt(i, pose.matrix);
+  }
+  trails.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trails.frustumCulled = false;
+  return trails;
+}
 function drawFallStreaks(p, dt) {
   if (!fallStreaks) {
     const geom = new THREE.BufferGeometry();
@@ -5469,6 +5493,21 @@ function drawFallStreaks(p, dt) {
   }
   position.needsUpdate = true;
   fallStreaks.material.opacity = 0.26 * Math.min(1, speed / 12);
+  if (shownSide === 0) {
+    if (!frontFallTrails) {
+      frontFallTrails = makeFrontFallTrails();
+      fallStreaks.add(frontFallTrails);
+    }
+    const matrices = frontFallTrails.instanceMatrix;
+    for (let i = 0; i < frontFallTrails.count; i++) {
+      // Only the vertical scale and translation change as the air rushes past.
+      matrices.array[i * 16 + 5] = 0.22 + speed * (0.045 + (i % 4) * 0.012);
+      matrices.array[i * 16 + 13] = (i * 6.63 + fallDistance) % 16 - 11;
+    }
+    matrices.needsUpdate = true;
+    frontFallTrails.material.opacity = 0.48 * Math.min(1, speed / 9);
+  }
+  if (frontFallTrails) frontFallTrails.visible = shownSide === 0;
   fallStreaks.position.copy(p);
   fallStreaks.visible = true;
 }
@@ -5857,7 +5896,7 @@ function updateRoam(dt) {
   me.ch.root.rotation.y = seated ? turnTo(me.ch.root.rotation.y, ROAM.seat.face, dt)
     : goingR ? turnTo(me.ch.root.rotation.y, Math.atan2(ROAM.vx, ROAM.vz), dt, 10) : me.ch.root.rotation.y;
   me.t += dt;
-  if (EGG.float) p.y = hoverHeight(me.t);
+  if (EGG.float && ROAM.fallSpeed === null) p.y = hoverHeight(me.t);
   me.currentDesk = ROAM.seat?.desk;
   me.desk = ROAM.seat?.desk ?? { kb: yourKeys };
   Agent.prototype.pose.call(me, anim, dt);

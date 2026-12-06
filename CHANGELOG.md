@@ -3,6 +3,7 @@
 ## 0.11.7 — 2026-12-06
 
 - The Windows mini window now has four rounded corners that match the Mac mini window and adapt when you resize it or move it between displays with different scaling.
+- On both Mac and Windows, air streaks make the descent easier to see on the front side of the office. On either side, the office floor reappears about 32 metres below you, giving you more time to steer before landing.
 
 ## 0.11.6 — 2026-12-06
 
