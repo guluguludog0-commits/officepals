@@ -28,7 +28,7 @@ jobs:
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficePals'
           $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'OfficePals.lnk'
           $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OfficePals.lnk'
-          $shell = New-Object -ComObject WScript.Shell
+          $shell = New-Object -ComObject Shell.Application
           function RunSetup($arguments) {
             $result = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru
             if ($result.ExitCode -ne 0) { throw "Setup exited with $($result.ExitCode)" }
@@ -38,7 +38,11 @@ jobs:
             if (!(Test-Path -LiteralPath $exe)) { throw "Missing app in $dir" }
             if ((Get-ItemPropertyValue $key InstallLocation) -ne $dir) { throw 'Incorrect InstallLocation' }
             foreach ($link in $desktop, $menu) {
-              if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) { throw "Invalid shortcut $link" }
+              if (!(Test-Path $link)) { throw "Missing shortcut $link for $exe" }
+              $item = $shell.NameSpace((Split-Path $link)).ParseName((Split-Path $link -Leaf))
+              $target = $item.GetLink.Path
+              Write-Host "$link -> $target (expected $exe)"
+              if ($target -ne $exe) { throw "Incorrect shortcut target" }
             }
           }
 
