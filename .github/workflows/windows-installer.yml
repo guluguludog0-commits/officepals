@@ -1,5 +1,10 @@
 name: Verify Windows release installer
 on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -15,7 +20,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact
+        with:
+          name: ${{ inputs.artifact }}
       - name: Download released installer
+        if: ${{ !inputs.artifact }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a per-user Windows x64 installer from macOS or Linux.
-# Requires the .NET SDK, curl, Python 3, sips (macOS) or magick (Linux), and NSIS.
+# Requires the .NET SDK, curl, Python 3, sips (macOS) or ImageMagick (Linux), and NSIS.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -56,8 +56,10 @@ cp windows/backend.mjs "$app/windows/"
 icon_png="$STAGE/icon.png"
 if command -v sips >/dev/null; then
   sips -z 256 256 mac/icon/icon.png --out "$icon_png" >/dev/null
-else
+elif command -v magick >/dev/null; then
   magick mac/icon/icon.png -resize 256x256 "$icon_png"
+else
+  convert mac/icon/icon.png -resize 256x256 "$icon_png"
 fi
 python3 - "$icon_png" "$app/windows/officepals.ico" <<'PY'
 import pathlib, struct, sys

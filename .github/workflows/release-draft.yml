@@ -1,0 +1,76 @@
+name: Build release draft
+on:
+  workflow_dispatch:
+    inputs:
+      build_only:
+        description: 仅试跑构建和安装验证，跳过创建草稿
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: officepals-release
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: bash mac/build.sh
+      - run: hdiutil verify mac/dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: mac/dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update -qq && sudo apt-get install -y nsis imagemagick
+      - run: bash windows/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows/dist/*.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  verify-windows:
+    needs: windows
+    uses: ./.github/workflows/windows-installer.yml
+    with:
+      artifact: windows
+
+  draft:
+    needs: [mac, verify-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{mac,windows}'
+          path: installers
+          merge-multiple: true
+      - name: Verify both installers and prepare release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ONLY: ${{ inputs.build_only }}
+        run: python3 scripts/release.py draft
