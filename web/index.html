@@ -368,6 +368,7 @@
     <div id="gear-menu" class="panel" hidden>
       <button id="side-toggle"></button>
       <button id="side-mode"></button>
+      <button id="office-mode"></button>
       <button id="update-action" hidden></button>
       <span id="update-status" role="status"></span>
     </div>
@@ -4522,6 +4523,9 @@ const sideBtn = document.getElementById('side-toggle');
 const sideModeBtn = document.getElementById('side-mode');
 const homeBtn = document.getElementById('home-view');
 const gearBtn = document.getElementById('gear'), gearMenu = document.getElementById('gear-menu');
+const officeMode = document.getElementById('office-mode');
+officeMode.textContent = DEMO ? T.returnLive : T.simulateOffice;
+officeMode.onclick = () => switchOffice(!DEMO);
 if (IN_APP && window.officepalsCanUpdate) {
   const button = document.getElementById('update-action');
   const status = document.getElementById('update-status');

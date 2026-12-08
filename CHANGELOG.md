@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.8 — 2026-12-08
+
+- Open **Settings → Simulate office** to watch three demo coworkers, even when you have active sessions. Choose **Return to live office** to see your current sessions again.
+
 ## 0.11.7 — 2026-12-06
 
 - The Windows mini window now has four rounded corners that match the Mac mini window and adapt when you resize it or move it between displays with different scaling.

@@ -120,6 +120,7 @@ def publish():
         check_newer(tag)
         check_source(tag, release["target_commitish"])
         run("gh", "api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/releases/{release['id']}",
+            "-f", f"tag_name={tag}", "-f", f"target_commitish={release['target_commitish']}",
             "-F", "draft=false", "-f", "make_latest=true")
     # Also permits retrying a README push after a successful publication.
     latest = json.loads(run("gh", "api", "repos/{owner}/{repo}/releases/latest"))

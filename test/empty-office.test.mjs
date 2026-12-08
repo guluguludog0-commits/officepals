@@ -54,4 +54,14 @@ it('checks an empty office, simulates three coworkers, then returns to the curre
   await page.waitForFunction(() => window.__office?.agents.some(a => a.session === 'during-demo'));
   assert.equal(page.url(), origin + '/?lang=zh');
   assert.equal(await page.evaluate(() => window.__office.agents.length), 1);
+
+  // The settings shortcut also works once a real session has hidden the empty-office hint.
+  const menu = page.locator('#gear-menu');
+  await page.locator('#gear').click();
+  await menu.getByRole('button', { name: '模拟办公' }).click();
+  await page.waitForFunction(() => window.__office?.agents.length === 3);
+  await page.locator('#gear').click();
+  await menu.getByRole('button', { name: '返回实时办公室' }).click();
+  await page.waitForFunction(() => window.__office?.agents.some(a => a.session === 'during-demo'));
+  assert.equal(page.url(), origin + '/?lang=zh');
 });
